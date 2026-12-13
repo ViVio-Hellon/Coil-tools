@@ -4,18 +4,16 @@
 > 完了した細かい話は消して、決定事項と未完了を優先して残す。
 
 ## 現在の作業目的
-- コイル梱包ツール統合アプリ(梱包明細・資材計算・ペナラベル)の現場不具合対応と改善。最新は統合 1.2.82。
-- いま: Claude Code のコンテキスト圧縮対策(この SESSION_STATE.md + PreCompact / SessionStart hook)を導入中。
+- コイル梱包ツール統合アプリ(梱包明細・資材計算・ペナラベル)の現場不具合対応と改善。最新は統合 1.2.83。
 
 ## 完了した作業(直近のみ・古いものは消す)
-- 1.2.82 梱包明細「該当するﾛｯﾄ情報が見つかりません」表示をロット検索のたびにリセット。
-- 1.2.81 ペナ: 自動更新(pplRefresh)で入力途中の欄を消さない。
-- 1.2.80 LS4 は月を問わずロットごとに最新行を採る(ls4_source.pick_rows)。
-- 1.2.77〜79 15 分おきの参照パス見回り(common/auto_refresh.py)、仕掛ロット_実績の控え、離脱合図の二重送信。
-- CI(Windows + Linux)は 1.2.82 まで緑。e2e-shots は失敗時だけアップロード。
+- 1.2.83 第1パスは3回見てから「無い」と決める(common/source_db.locate)。届かない・読めないときはすぐ第2パスへ移らない
+  (取り込みは手元を保つ、ロット引きは前に写した第1パスの中身 → 無ければ第2パスで引いて知らせる)。E2E 240/240。
+- 1.2.82 梱包明細「見つかりません」表示をロット検索のたびにリセット。
+- 圧縮対策(SESSION_STATE.md + PreCompact/SessionStart hook)導入済み。再開時の読み込みを確認済み。
 
 ## 未完了の作業
-- 圧縮対策: 模擬テストとコミットは済み。実際の /compact のあと、この内容が引き継がれたかを確かめる。
+- 1.2.83 の CI(Windows + Linux)の結果を確かめる。
 
 ## 重要な仕様・設計上の決定
 - 返答は必ず日本語。
@@ -25,6 +23,8 @@
 - 版上げはローカルの E2E 全通過のあと。E2E 実行中はファイルを編集しない。
 - 版の書き換え箇所: config/app.json, src-tauri/tauri.conf.json, Cargo.toml, Cargo.lock, 各モジュールの版, docs(ツール文書 3 行目, README, 4M変化点, 変更履歴, 各モジュール変更履歴)。
 - 読めない≠無い: 参照元が読めないときは手元のデータを消さない。
+- 第1パス→第2パスは「届くが3回とも無い」ときだけ(1.2.83・現場の指示)。試験は各 tests/__init__.py で待ち0。
+- E2E は約30分超かかる。timeout を付けずに回す(1700秒で切れた)。新しいコンテナでは requirements と playwright を入れ直す。
 - Python は標準ライブラリだけ。ACE へは cscript 経由。
 - pytest はモジュールごとに別プロセスで回す(同一プロセスだと干渉する)。
 
@@ -34,10 +34,11 @@
 - `--only alternate` / `multitab` 単独実行は 1.2.69 以降落ちる(試験側の制約・不具合ではない)。
 
 ## 変更したファイル(直近の作業分)
-- .claude/SESSION_STATE.md, .claude/hooks/session_state.py, .claude/settings.json, CLAUDE.md, .gitignore
+- common/source_db.py, common/source_copy.py, modules/packing_details/meisai/{data_sync,lot_lookup}.py,
+  modules/packing_material_calculation/coil_tool/data_sync.py, 試験 test_first_path_three_tries.py ほか, 版・文書
 
 ## 次に実行する作業
-- 利用者が /compact を実行したら、作業目的・未完了・次の作業が読み込まれたかを報告する。
+- CI の結果を見て、落ちていれば直す。
 
 <!-- AUTO:GIT START (圧縮のたびに hook が書き換える。手で書かない) -->
 ## 自動記録(最後の圧縮の直前)

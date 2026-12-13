@@ -474,7 +474,7 @@ dependencies = [
 
 [[package]]
 name = "coil-packing-tools-desktop"
-version = "1.2.82"
+version = "1.2.83"
 dependencies = [
  "serde",
  "serde_json",
