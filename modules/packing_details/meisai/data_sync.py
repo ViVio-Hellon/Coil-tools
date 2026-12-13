@@ -67,7 +67,20 @@ def find_sources(lot_dir: Optional[Path] = None,
     したい**から。LS4LOTだけ届かない端末でも、ロット情報は引ける
     (前工程実績数を手で入れれば作業は進む)。
     """
+    return locate_sources(lot_dir, konpo_dir)[0]
+
+
+def locate_sources(lot_dir: Optional[Path] = None,
+                   konpo_dir: Optional[Path] = None) -> tuple[dict[str, Path], dict[str, Path]]:
+    """`find_sources` と同じ探し方で、(見つかったもの, **第1パスに届かなかった表 → 第1パスのフォルダ**)。
+
+    第1パスは**3回見てから**「無い」と決める(`source_db.locate`。統合 1.2.83・現場の指示)。
+    - 3回とも、フォルダに届いてファイルが無い … 第2パス → アプリのフォルダの写し
+    - 3回とも、フォルダに届かない          … 代わりのファイルを返すが、2つ目の戻り値に載せる。
+      取り込みは `held_back` が、前に第1パスから取り込んでいれば手元を前の中身のまま保つ
+    """
     found: dict[str, Path] = {}
+    unreachable: dict[str, Path] = {}
     konpo_names = config.konpo_db_files()
     pairs = (
         (config.LOT_DB_FILES, lot_dir if lot_dir is not None else config.lot_db_dir()),
@@ -79,15 +92,17 @@ def find_sources(lot_dir: Optional[Path] = None,
     for files, primary in pairs:
         for table, filename in files.items():
             # LS4LOT は名前を変えられる(拡張子まで書けばその名前そのもの)
-            first = (source_db.find_named(primary, filename) if files is konpo_names
-                     else source_db.find(primary, filename))
+            located = source_db.locate(primary, filename, named=files is konpo_names)
+            first = located.path
+            if located.unreachable:
+                unreachable[table] = Path(primary)
             path = first or second.get(table)
             # 次点はアプリのフォルダ(統合アプリの根)。共有に届かない端末は
             # そこに写しを置く(統合版で直した: 機能のフォルダを見ていた)
             path = path or source_db.find(config.APP_DIR, filename)
             if path is not None:
                 found[table] = path
-    return found
+    return found, unreachable
 
 
 def _primary_dir(table: str, lot_dir: Optional[Path] = None,
@@ -124,8 +139,15 @@ def held_back(conn: sqlite3.Connection, table: str, path: Path,
     last = _last_source(conn, table)
     if last is None or _same_file(last, path) or not _same_file(last.parent, primary):
         return ""
-    if source_db.folder_reachable(primary):
+    # 第1パスを3回見て「届くが無い」と決まったときだけ移る(統合 1.2.83)。届かない・いまは見つかる(取り違えの途中)は見送る
+    names = {**config.LOT_DB_FILES, **config.konpo_db_files()}
+    located = source_db.locate(primary, names.get(table, Path(path).name),
+                               named=table in config.konpo_db_files())
+    if located.absent:
         return ""
+    if located.path is not None:
+        return (f"{table}: 第1パス({primary})のファイルが見つかったので、{Path(path).name} では入れ替えず、"
+                "次の取り込みで第1パスから読みます")
     return (f"{table}: 第1パス({primary})に届かないので、手元は前の中身のままにしました"
             f"({Path(path).name} で入れ替えていません。届くようになったら取り込み直します)")
 
@@ -436,6 +458,8 @@ def _import_all(conn: sqlite3.Connection, *,
     result = ImportResult()
     notify = progress or _noop_progress
     wanted = set(only) if only is not None else set(config.source_files())
+    if force:
+        source_db.forget_located()                 # 押したときは「無い・届かない」を覚えたままにしない
     found = {t: p for t, p in find_sources(lot_dir, konpo_dir).items() if t in wanted}
 
     if not found:

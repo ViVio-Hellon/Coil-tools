@@ -45,7 +45,6 @@ import hashlib
 import itertools
 import os
 import sqlite3
-import stat
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -270,7 +269,9 @@ def find_lot_db(table: str) -> Optional[Path]:
     name = config.LOT_DB_FILES.get(table)
     if not name:
         return None
-    found = source_db.find(config.lot_db_dir(), name)
+    # 1つ目は**3回見てから**「無い」と決める(統合 1.2.83・現場の指示)。届かないまま3回なら2つ目を返すが、
+    # 取り込みは `held_back` が、前に1つ目から取り込んでいれば手元を前の中身のまま保つ
+    found = source_db.locate(config.lot_db_dir(), name).path
     if found is not None:
         return found
     return find_second_lot(table)
@@ -648,18 +649,15 @@ def held_back(conn: Any, table: str, path: Path) -> str:
     last = str(row[0]) if row and row[0] else ""
     if not last or Path(last) == Path(path) or Path(last).parent != primary:
         return ""
-    if _folder_reachable(primary):
+    # 1つ目を3回見て「届くが無い」と決まったときだけ2つ目へ移る(統合 1.2.83)
+    located = source_db.locate(primary, config.LOT_DB_FILES.get(table, Path(path).name))
+    if located.absent:
         return ""
+    if located.path is not None:
+        return (f"{table}: 1つ目({primary})のファイルが見つかったので、{Path(path).name} では入れ替えず、"
+                "次の取り込みで1つ目から読みます")
     return (f"{table}: 1つ目のフォルダ({primary})に届かないので、手元は前の中身のままにしました"
             f"({Path(path).name} で入れ替えていません。届くようになったら取り込み直します)")
-
-
-def _folder_reachable(directory: Path) -> bool:
-    """そのフォルダに届くか(あって、フォルダである)。届かない・確かめられないなら False。"""
-    try:
-        return stat.S_ISDIR(os.stat(Path(directory)).st_mode)
-    except (OSError, ValueError):
-        return False
 
 
 def import_all(conn: Optional[Any] = None) -> SyncResult:
@@ -675,7 +673,8 @@ def import_all(conn: Optional[Any] = None) -> SyncResult:
         coil = coil_results.import_results(target)      # 実績の形式を読む設定のときだけ(統合 1.2.29)
         return tables + ([coil] if coil is not None else [])
 
-    # 押したときは、覚えている写しを捨ててから読む(統合 1.2.49)
+    # 押したときは、覚えている写し・「無い・届かない」を捨ててから読む(統合 1.2.49・1.2.83)
+    source_db.forget_located()
     forget_copies(source_paths())
     with _importing():
         if conn is None:

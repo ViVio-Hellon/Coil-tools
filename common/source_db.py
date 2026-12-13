@@ -30,6 +30,8 @@ from __future__ import annotations
 import os
 import sqlite3
 import stat as stat_module
+import threading
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -870,6 +872,83 @@ def find_named(directory: Path, name: str) -> Optional[Path]:
         except OSError:                          # 共有に届かない
             return None
     return find(directory, name)
+
+
+# ==================================================================
+# 第1パスを「無い」と決める前に、3回見る(統合 1.2.83・現場の指示)
+# ==================================================================
+# 以前は1回見て見つからなければ、届かない(ネットワークの一時的な切れ)も・上流が書き直している一瞬も
+# 「無い」とみなし、すぐ第2パスへ移っていた。いまは **3回見て(間に待ちをはさむ)、それでも無いときだけ** 無いとする。
+# 届かないまま3回なら「届かない」として返し、呼ぶ側は第2パスで手元を入れ替えない(読めない≠無い)。
+#: 見る回数
+LOCATE_TRIES = 3
+#: 見直す前に待つ秒
+LOCATE_WAIT_SEC = 1.0
+#: 「無い・届かない」と決めた結果を覚えておく秒(ロット検索のたびに待たないため。「取り込む」を押せば捨てる)
+LOCATE_REMEMBER_SEC = 60.0
+
+
+@dataclass(frozen=True)
+class Located:
+    """第1パスを探した結果。"""
+
+    #: 見つかったファイル(無ければ None)
+    path: Optional[Path]
+    #: 最後に見たとき、フォルダに届いていたか
+    reachable: bool
+    #: 見た回数
+    tries: int = 1
+
+    @property
+    def absent(self) -> bool:
+        """フォルダには届き、3回見てもファイルが無い(= 第2パスへ移ってよい)。"""
+        return self.path is None and self.reachable
+
+    @property
+    def unreachable(self) -> bool:
+        """3回ともフォルダに届かなかった(= 無いとは言えない)。"""
+        return self.path is None and not self.reachable
+
+
+_located_lock = threading.Lock()
+_located: dict[tuple, tuple[float, Located]] = {}
+
+
+def locate(directory: Path, name: str, *, named: bool = False) -> Located:
+    """第1パスのファイルを探す。見つからなければ `LOCATE_TRIES` 回まで見直す。
+
+    `named=True` … `find_named` の探し方(打たれた名前。LS4LOT など)。それ以外は `find`。
+    """
+    directory = Path(directory)
+    key = (os.path.normcase(os.path.abspath(str(directory))), str(name), named)
+    with _located_lock:
+        hit = _located.get(key)
+    if hit is not None and time.monotonic() - hit[0] < LOCATE_REMEMBER_SEC:
+        return hit[1]
+    reachable = False
+    tries = 0
+    for tries in range(1, LOCATE_TRIES + 1):
+        if tries > 1 and LOCATE_WAIT_SEC > 0:
+            time.sleep(LOCATE_WAIT_SEC)
+        reachable = folder_reachable(directory)
+        if reachable:
+            path = find_named(directory, name) if named else find(directory, name)
+            if path is not None:
+                if tries > 1:
+                    log.info("%s: %d回目で見つかりました(%s)", name, tries, directory)
+                return Located(path, True, tries)
+    result = Located(None, reachable, tries)
+    log.warning("%s: %d回見て%s(%s)", name, tries,
+                "ファイルがありません" if reachable else "フォルダに届きません", directory)
+    with _located_lock:
+        _located[key] = (time.monotonic(), result)
+    return result
+
+
+def forget_located() -> None:
+    """覚えた「無い・届かない」を捨てる(試験用・取り込み直しのとき)。"""
+    with _located_lock:
+        _located.clear()
 
 
 def list_source_files(directory: Path) -> list[Path]:

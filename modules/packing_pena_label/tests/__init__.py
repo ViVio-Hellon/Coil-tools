@@ -19,3 +19,8 @@ atexit.register(shutil.rmtree, _ROOT, True)
 _details_config.USER_CONFIG_PATH = _ROOT / "pc" / "user_config.json"
 _details_config.SHARED_DIR = _ROOT / "share" / "【■】_参照用ファイル"
 _shared_settings.reset_for_tests()
+
+# 第1パスを3回見る間の待ち・「無い」を覚える時間は、試験では0(統合 1.2.83。待ちの試験は自分で戻す)
+from common import source_db as _source_db  # noqa: E402
+_source_db.LOCATE_WAIT_SEC = 0
+_source_db.LOCATE_REMEMBER_SEC = 0

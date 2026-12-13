@@ -116,3 +116,43 @@ def test_1表だけの取り込み直しでも入れ替えない(dirs):
     result = data_sync.reimport_table(conn, "仕掛引当")
     assert not result.ok
     assert _lots(conn) == ["A000001", "A000002", "A000009"]
+
+
+# ------------------------------------------------------------------
+# 1つ目を「無い」と決める前に3回見る(統合 1.2.83・現場の指示「すぐ第2パスに行くのは問題」)
+# ------------------------------------------------------------------
+def test_1つ目が一瞬見えなくても2つ目で取り込まない(dirs, monkeypatch):
+    from common import source_db
+    first, second = dirs
+    use_second(second, 仕掛引当="HIKI2")
+    _hiki(first / "SIKAHIKI.sqlite3", ("A000001", "O1"), ("A000002", "O2"))
+    _hiki(second / "HIKI2.sqlite3", ("A000009", "O9"))
+    real = source_db.find
+    misses = {"SIKAHIKI.sqlite3": 1}
+
+    def flaky(directory, *names):
+        if misses.get(names[0], 0) > 0:
+            misses[names[0]] -= 1
+            return None
+        return real(directory, *names)
+
+    monkeypatch.setattr(source_db, "find", flaky)
+    assert data_sync.find_lot_db("仕掛引当") == first / "SIKAHIKI.sqlite3"
+
+
+def test_1つ目は3回見てから2つ目へ移る(dirs, monkeypatch):
+    from common import source_db
+    first, second = dirs
+    use_second(second, 仕掛引当="HIKI2")
+    _hiki(second / "HIKI2.sqlite3", ("A000009", "O9"))
+    looked = []
+    real = source_db.find
+
+    def spy(directory, *names):
+        if Path(directory) == first and names[0] == "SIKAHIKI.sqlite3":
+            looked.append(names)
+        return real(directory, *names)
+
+    monkeypatch.setattr(source_db, "find", spy)
+    assert data_sync.find_lot_db("仕掛引当") == second / "HIKI2.sqlite3"
+    assert len(looked) == 3

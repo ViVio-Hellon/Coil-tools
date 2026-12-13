@@ -23,11 +23,16 @@
 - 外径 = 内径 + 2 × 肉厚(`common/ls4_source.outer_diameter`。どちらも 0 より大きいときだけ)
 - 外径は第2パスを先に見て、出せなければ第1パスの同じロットの行で出す
 - 共有のファイルは手元へ写してから読む(`source_db` が写す)。ファイルの更新日時と大きさが同じあいだは覚えておく
+- **第1パスが読めないとき、すぐ第2パスへ移らない**(統合 1.2.83・現場の指示):
+  - 第1パスを3回見て、フォルダに届いてファイルが無いときだけ「無い」とし、第2パスで引く(`source_db.locate`)
+  - 3回ともフォルダに届かない・ファイルはあるが3回読めない … **前に写した第1パスの中身**で引く。
+    写しが無ければ第2パスで引き、そのことを知らせる(notes)
 """
 from __future__ import annotations
 
 import os
 import threading
+import time
 import unicodedata
 from pathlib import Path
 from typing import Any, Optional
@@ -63,6 +68,49 @@ def sources(table: str = OUTER_TABLE) -> list[Path]:
     if second is not None and all(not _same(second, p) for p in out):
         out.append(Path(second))
     return out
+
+
+def _fallback(table: str, notes: list[str]) -> list[Path]:
+    """第1パスに3回とも届かないとき(統合 1.2.83)、先に読む**前に写した第1パスの中身**。
+
+    写しがあればそれを返し、無ければ空(`sources` の第2パスで引く)。どちらのときも `notes` に書く。
+    """
+    found, unreachable = data_sync.locate_sources()
+    if table not in unreachable:
+        return []
+    folder = unreachable[table]
+    prev = _previous_first(table, folder)
+    if prev is not None:
+        _note(notes, f"{table}: 第1パス({folder})に届かないため、前に写した第1パスの中身で引きました")
+        return [prev]
+    if found.get(table) is not None:
+        _note(notes, f"{table}: 第1パス({folder})に届かず、前の写しも無いため、"
+                     f"{Path(found[table]).name} で引きました")
+    return []
+
+
+def _note(notes: Optional[list[str]], text: str) -> None:
+    if notes is not None and text not in notes:
+        notes.append(text)
+
+
+def _first_names(table: str) -> list[str]:
+    """その表の第1パスのファイル名(拡張子違いも)。"""
+    name = {**config.LOT_DB_FILES, **config.konpo_db_files()}.get(table, "")
+    if not name:
+        return []
+    names = [name] + [Path(name).stem + s for s in source_db.SUFFIXES]
+    return list(dict.fromkeys(names))
+
+
+def _previous_first(table: str, folder: Path, path: Optional[Path] = None) -> Optional[Path]:
+    """前に手元へ写した第1パスのファイル(このアプリが動いている間の写し)。無ければ None。"""
+    candidates = [Path(path)] if path is not None else [Path(folder) / n for n in _first_names(table)]
+    for candidate in candidates:
+        prev = source_copy.previous(candidate)
+        if prev is not None:
+            return prev
+    return None
 
 
 def _norm(name: Any) -> str:
@@ -172,24 +220,41 @@ def lookup(lot: str, *, kensa: bool = True) -> dict:
     hints: list[str] = []           # 名前に「検」を含む列(どれが検査番号かを聞くため)
     rows: dict[str, tuple[Optional[dict], list[str]]] = {}
 
-    def row_of(path: Path):
+    def row_of(path: Path, table: str = ""):
         key = os.path.normcase(os.path.abspath(path))
         if key not in rows:
-            try:
-                rows[key] = _rows_in(path, lot)
-            except Exception as exc:   # noqa: BLE001 - 次のファイルへ
-                log.warning("仕掛のファイルを読めません: %s", path, exc_info=True)
-                problems.append(f"{path.name} を読めません({exc})")
-                rows[key] = ([], [])
+            rows[key] = ([], [])
+            error: Optional[Exception] = None
+            # 読めなくても、すぐ次(第2パス)へ移らない。3回まで読み直す(統合 1.2.83)
+            for attempt in range(1, source_db.LOCATE_TRIES + 1):
+                if attempt > 1 and source_db.LOCATE_WAIT_SEC > 0:
+                    time.sleep(source_db.LOCATE_WAIT_SEC)
+                try:
+                    rows[key] = _rows_in(path, lot)
+                    error = None
+                    break
+                except Exception as exc:   # noqa: BLE001 - 読み直す
+                    error = exc
+            if error is not None:
+                log.warning("仕掛のファイルを読めません: %s", path, exc_info=error)
+                problems.append(f"{path.name} を読めません({error})")
+                prev = _previous_first(table, path.parent, path) if table else None
+                if prev is not None:
+                    try:
+                        rows[key] = _rows_in(prev, lot)
+                        out["notes"].append(f"{table}: {path.name} を3回読めなかったため、"
+                                            "前に写した中身で引きました")
+                    except Exception:      # noqa: BLE001 - 写しも読めなければ次のファイルへ
+                        log.warning("前の写しも読めません: %s", prev, exc_info=True)
         return rows[key]
 
     # 検査番号: 仕掛ロット → 仕掛引当 → 仕掛当工程(それぞれ第1パス → 第2パス)
     for table in (KENSA_TABLES if kensa else ()):
-        for path in sources(table):
+        for path in _fallback(table, out["notes"]) + sources(table):
             if any(_same(path, p) for p in seen):
                 continue
             seen.append(path)
-            found_rows, cols = row_of(path)
+            found_rows, cols = row_of(path, table)
             if not found_rows:
                 continue
             if not out["found"]:
@@ -211,9 +276,9 @@ def lookup(lot: str, *, kensa: bool = True) -> dict:
 
     # コイル外径: 仕掛当工程の**第2パス → 第1パス**(統合 1.2.60・現場の指示「外径は初めから第2パスで見に行ってよい」。
     # 実際の LS4LOT(第1パス)には内径・肉厚の列が無く、第2パスの実績_LS4 にある)
-    outer_files = list(reversed(sources(OUTER_TABLE)))
+    outer_files = list(reversed(_fallback(OUTER_TABLE, out["notes"]) + sources(OUTER_TABLE)))
     for path in outer_files:
-        found_rows, _cols = row_of(path)
+        found_rows, _cols = row_of(path, OUTER_TABLE)
         if not found_rows:
             continue
         if not out["found"]:

@@ -42,3 +42,8 @@ distribution.DIR = Path(_SETTINGS_DIR.name) / "app" / "配布設定"
 
 logging_utils.configure_logging()
 logging.getLogger("meisai").setLevel(logging.WARNING)
+
+# 第1パスを3回見る間の待ち・「無い」を覚える時間は、試験では0(統合 1.2.83。待ちの試験は自分で戻す)
+from common import source_db as _source_db  # noqa: E402
+_source_db.LOCATE_WAIT_SEC = 0
+_source_db.LOCATE_REMEMBER_SEC = 0

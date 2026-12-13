@@ -141,6 +141,15 @@ def local_copy(path: Path) -> Path:
                         f"(上流が書き込み中かもしれません。少し待ってからもう一度)")
 
 
+def previous(path: Path) -> Optional[Path]:
+    """`path` を前に手元へ写したもの(あれば)。元に届かない・読めないときに、前の中身で読むため(統合 1.2.83)。"""
+    with _lock:
+        known = _known.get(os.path.normcase(os.path.abspath(str(path))))
+    if known is not None and known.path.exists():
+        return known.path
+    return None
+
+
 def forget(path: Optional[Path] = None) -> None:
     """覚えている写しを忘れる。次に読むときは必ず写し直す。
 
