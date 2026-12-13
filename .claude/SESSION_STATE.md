@@ -13,7 +13,7 @@
 - 圧縮対策(SESSION_STATE.md + PreCompact/SessionStart hook)導入済み。再開時の読み込みを確認済み。
 
 ## 未完了の作業
-- 1.2.83 の CI(Windows + Linux)の結果を確かめる。
+- なし(1.2.83 の CI は Windows・Linux とも緑)。
 
 ## 重要な仕様・設計上の決定
 - 返答は必ず日本語。
@@ -38,7 +38,7 @@
   modules/packing_material_calculation/coil_tool/data_sync.py, 試験 test_first_path_three_tries.py ほか, 版・文書
 
 ## 次に実行する作業
-- CI の結果を見て、落ちていれば直す。
+- 利用者の次の指示を待つ。
 
 <!-- AUTO:GIT START (圧縮のたびに hook が書き換える。手で書かない) -->
 ## 自動記録(最後の圧縮の直前)
