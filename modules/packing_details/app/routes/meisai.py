@@ -359,8 +359,7 @@ def _guard(conn, board, action: str):
 # ロット (VBA `txtLotNo_Change`)
 # ==================================================================
 def _importing_message(conn) -> str:
-    asof = "・".join(f"{s['table']} {s['as_of_short']}" for s in data_sync.stamps(conn, check=False)
-                    if s.get("as_of_short"))
+    asof = "・".join(f"{s.table} {s.as_of_short}" for s in data_sync.stamps(conn, check=False) if s.imported)
     return ("最新の台帳を取り込んでいる途中です。いま引くと、前に取り込んだ台帳の内容になります"
             f"({asof or 'まだ一度も取り込んでいません'})。\n"
             "このまま引きますか？(「いいえ」なら、取り込み中の帯が消えてからもう一度入れてください)")
@@ -1074,7 +1073,8 @@ def import_check():
         running = _progress["running"]
     # いま手元にある台帳の時点。起動時の取り込みが終わったとき、画面が帯を新しくするのに使う
     conn = get_db()
-    now = {"stamps": data_sync.stamps(conn, check=False), "has_data": data_sync.has_lot_data(conn)}
+    now = {"stamps": [s.to_dict() for s in data_sync.stamps(conn, check=False)],
+           "has_data": data_sync.has_lot_data(conn)}
     if running or data_sync.boot_importing():
         return jsonify({"ok": True, "newer": [], "checked": False, **now})
     box: dict = {}
