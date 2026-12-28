@@ -1,0 +1,118 @@
+# Rust 移行台帳
+
+最終目標は、コイル梱包ツールを全部 Rust にして、ラインPC の Python・Flask の有無に左右されなくすることです。
+**一度に置き換えません。** この台帳は、いま何が Python に残っているか、どの単位で切り替えるか、何をもって「同じ」と言うかを決めるものです。
+第2段で作ったときは**コードを変えていません**(案の順番は、直す用事の出方で入れ替えてよい)。
+
+## 1. 切り替えの決まり
+
+1. 振り分け(`src-tauri/core/src/router.rs`)は「Rust にある道は Rust、無ければ Python へ中継」。窓とブラウザ版で同じ
+2. **作業状態の持ち主を2つにしない。** 下の表の「区切り」は、同じ状態(メモリ・手元DB の表)を読み書きする道をまとめたもの。区切りの中は一度に切り替える
+3. 直す用事のあった区切りから切り替える(第3段)。直しと切替を同じ版でするときも、コミットは分ける
+4. 切り替える前に、いまの Python の答えを**見本**として固める(入力 → 応答の本文・手元DB・帳票の HTML)。Rust の答えと1文字ずつ比べる
+5. 切り替えた版では、Python の側の処理を**1版だけ残す**(`config/app.json` の一覧で戻せる)。次の版で消す
+6. app_id・保存先・DB の形・画面・帳票・印刷の位置は変えない。Access は cscript → VBScript → ADODB → ACE のまま(Rust から同じ `.vbs` を起こす)
+7. 途中のどの版でも、ラインPC に追加の部品は要らない
+
+## 2. いまの大きさ(統合 1.3.0。試験を除く .py の行数)
+
+| まとまり | 行数 | 主なもの |
+|---|---|---|
+| 共通・起動(直下・`common/`) | 約 12,000 | 統合画面・ログ・取り込み元の読み方(`source_db`)・管理者以外停止・起動の基盤 |
+| 梱包明細 | 約 12,900 | 計算・取り込み・履歴・帳票・設定 |
+| ペナラベル | 約 15,300 | 画面(`pages.py` に HTML と JS が入る)・風袋計算・ラベル・Access |
+| 資材計算 | 約 12,200 | 員数の計算・チェックリスト・発注票・取り込み・マスタ管理 |
+
+画面の JS・CSS・テンプレートの見た目は移しません(HTML を組み立てる側だけが Rust になる)。
+
+## 3. 区切り(切り替える単位)
+
+「重さ」は 小・中・大。「見本」は、同じ結果かを確かめるために今あるもの。
+
+### 済んでいるもの(第1段)
+
+| 番号 | 中身 | いまの場所 |
+|---|---|---|
+| 済1 | 窓・印刷プレビューの窓・起動・2つ目の判断・`--status`・`--stop`・通知 | `src-tauri/src/` `src-tauri/core/` |
+| 済2 | ブラウザ版の待ち受け・Host と Origin の確認 | `web.rs` `router.rs` |
+| 済3 | CSS・JS・画像・説明書の写真(`/static` `/details/static` `/pena/static` `/material/static`) | `router.rs` |
+
+### 土台(どの機能より先に要る)
+
+| 番号 | 中身 | 道 | Python の元 | 状態の持ち主 | 見本 | 重さ |
+|---|---|---|---|---|---|---|
+| 土1 | 数の丸め・文字の扱い(VBA の決まり) | なし(部品) | `coil_tool/vba.py` `vba_compat.py`・`docs/数の丸め点検.md` | なし | `test_vba` `test_vba_compat` `test_rounding_*` | 小 |
+| 土2 | 取り込み元の読み方(第1・第2パス・3回見る・写してから読む・WAL の目印) | なし(部品) | `common/source_db.py` `source_copy.py` `ls4_source.py` `unreadable.py` | `%TEMP%` の写し | `test_first_path_three_tries` `test_lot_second_dir` ほか | 中 |
+| 土3 | 手元DB の開き方・壊れたときの戻し方・記録ファイルの書き方 | なし(部品) | `sqlite_toolkit.py` `db_recover.py` `record_file.py` | 手元DB | `test_db_*` | 中 |
+| 土4 | ログ・エラーの記録(1つのファイルに Python と Rust の両方が書く) | `/log` `/api/log/*` `/api/client-log` | `logging_utils.py` `incidents.py` `log_distribution.py` | ログのファイル | `test_log_distribution` ほか | 中 |
+| 土5 | 設定・配布設定・管理パスワードの照合(値は文書・コードに書かない) | なし(部品) | `local_settings.py` `dist_settings.py` `admin_password.py` `user_settings.py` | 各 JSON・共有の資材マスタ | `test_settings*` `test_admin_password_shared` | 中 |
+
+### 梱包明細
+
+| 番号 | 中身 | 道(`/details` の下) | Python の元 | 状態の持ち主 | 見本 | 重さ |
+|---|---|---|---|---|---|---|
+| 明1 | マスタを見る・説明の文書 | `api/master/*` `docs*` | `master_browse.py` | 読むだけ | `test_master_browse` | 小 |
+| 明2 | 履歴を探す・作り直した紙面・記録の一覧 | `api/history/*` `report/history` `report/records` | `slip_history.py` `history_repo.py` `records.py` | 共有の履歴DB・記録 | `test_slip_history` `test_history_slip_matches` | 中 |
+| 明3 | 取り込み | `api/import*` | `data_sync.py` `import_specs.py` `lot_repo.py` | 手元DB の台帳の表 | `test_import` `test_ls4_results` `test_unreadable_not_absent` | 大 |
+| 明4 | 作業(ロット → 重量 → 条 → 積み → 出力)と明細表 | `meisai` `api/lot` `api/weights` `api/strands` `api/stack*` `api/output` ほか・`report/<lot>*`・`api/screen/*` | `meisai_service.py` `strand_service.py` `session.py` `report.py` `printing.py` `screen.py` | 手元DB の作業の表・画面の持ち主 | `tests/golden` `test_rounding_vba` `test_strand_service` | 大 |
+| 明5 | 設定・QA印・配布設定 | `api/settings*` `report/qa-mark` | `settings.py` `shared_settings.py` `qa_mark.py` `distribution.py` | 設定 JSON・共有のマスタ | `test_shared_settings` `test_settings_screen` | 中 |
+
+### ペナラベル
+
+| 番号 | 中身 | 道(`/pena` の下) | Python の元 | 状態の持ち主 | 見本 | 重さ |
+|---|---|---|---|---|---|---|
+| ペ1 | 資材重量の読み方(sqlite・CSV・Access)とマスタ管理 | `api/materials` `api/reload-materials` `api/master/*` | `material_repo.py` `access_bridge.py`(`query_accdb.vbs` はそのまま)`master_admin.py` | 共有の資材マスタ | `test_access_bridge` `test_master_admin` | 大 |
+| ペ2 | 風袋計算の中身・バーコード・ラベルの割り付け | なし(部品) | `tare_calc.py` `list_calc.py` `barcode39.py` `label_*.py` `tare_figure.py` `size_*.py` | なし | `tests/golden` `test_tare_golden` `test_label_*` | 中 |
+| ペ3 | 作業(サイズ → 重量反映 → 計算 → 印刷)・全サイズ・小ラベル・印刷ビュー | `/` `labels*` `tare*` `list*` `all-size*` と `api/state` `api/select-*` `api/apply-weight` `api/lot-lookup` `api/calc-*` `api/all-size/*` `api/print-*` `api/clear` `api/screen/*` | `workflow.py` `pages.py` `screen_guard.py` `all_size.py` | メモリと状態DB | `test_workflow` `test_http` `test_print_margins`・`tools/print_edge_check.py` | 大 |
+| ペ4 | 設定・位置合わせ・配布用フォルダ | `settings` `api/settings/*` `api/label/align` | `settings.py` `label_align.py` `distribution.py` `dist_folder.py` | 設定 JSON | `test_settings` `test_dist_folder` | 中 |
+
+`lot-lookup` は梱包明細の `lot_lookup.py` を使います(明3 の台帳の表を読むだけ)。
+
+### 資材計算
+
+| 番号 | 中身 | 道(`/material` の下) | Python の元 | 状態の持ち主 | 見本 | 重さ |
+|---|---|---|---|---|---|---|
+| 資1 | 員数の計算の中身(パレット・リプラ・緩衝材・特例・バリ揃え) | なし(部品) | `calc_service.py` `pallet_service.py` `ripla_service.py` `stack_service.py` `special_rules.py` `burr_split.py` `outer_condition.py` | なし | **`test_vba照合`(VBA の実績との照合)**・`test_calc_chain` `test_ripla` | 中 |
+| 資2 | 取り込み・リボンの鮮度 | `api/ribbon*` `api/settings/import` | `data_sync.py` `jobs.py` `import_specs.py` | 手元DB の台帳・マスタの表 | `test_import_duplicates` `test_stale` `test_schema_contract` | 大 |
+| 資3 | 作業(計算 → チェックリスト → 発注票)と帳票 | `calc` `checklist` `order` `report/*` `api/calc*` `api/checklist*` `api/order*` `api/screen*` | `lot_service.py` `checklist_service.py` `order_sheet_service.py` `order_history.py` `reports.py` `printing.py` | **メモリ**(計算・発注票)と手元DB | `test_checklist_and_order` `test_web_flow` `test_printing_margin` | 大 |
+| 資4 | マスタ管理・設定・担当者 | `settings` `api/master/*` `api/settings*` | `master_admin.py` `staff.py` `admin_session.py` `settings.py` | 共有の資材マスタ・設定 JSON | `test_web_master` `test_web_settings` `test_staff` | 中 |
+
+### 統合画面と、最後に残るもの
+
+| 番号 | 中身 | 道 | Python の元 | 重さ |
+|---|---|---|---|---|
+| 統1 | 説明書・画面の色 | `/manual/*` `/api/theme` | `manual.py`・テンプレート | 小 |
+| 統2 | 統合画面・心拍・自動終了・止めてよいかの判断・控え | `/` `/api/health` `/api/alive` `/api/close-*` `/api/shutdown` `/api/control/stop` | `app.py` `idle_exit.py` `control_state.py` `stop_keep.py` | 中(3機能の「処理中」「未保存」を集めるので**最後**) |
+| 統3 | 管理者以外停止モード | `/api/remote-stop/*` | `remote_stop.py` `shared_clock.py` | 中 |
+| 撤1 | Python の起動の基盤・`bridge.py`・Flask・waitress を消す | ― | `start_app.py` `boot_server.py` `server.py` `launch_guard.py` `process_manager.py` | 小(全部切り替わってから) |
+
+`process_manager.py` は「1.2.83 以前のブラウザ版を止める」ためにも使っています。全 PC が 1.3.0 以上になったと確かめてから消します。
+
+## 4. 順番の案
+
+| 回 | 区切り | 理由 |
+|---|---|---|
+| 1 | 土1 → 資1 | 状態を持たず、**VBA の実績と照合する試験が既にある**。答えが違えばすぐ分かる。まだ画面からは使わず、試験の中で Python と並べて比べる |
+| 2 | 土2・土3 → 明1・統1 | 読むだけの道。共有の台帳の読み方を Rust で現場に慣らす(書く所は無い) |
+| 3 | 土4・土5 → 明2 | ログと設定を、2つの言語から同じ形で扱えるようにする |
+| 4 | 明3 → 明4 → 明5 | 取り込みは明細・ペナラベル(ロット引き)・資材計算の元。先に台帳の持ち主を決める |
+| 5 | ペ2 → ペ1 → ペ3 → ペ4 | 印刷の位置が結果そのものなので、紙面の比べ方(1点ずつ)がそろってから |
+| 6 | 資2 → 資3 → 資4 | 計算の中身は回1で済んでいるので、作業状態と帳票だけ |
+| 7 | 統3 → 統2 → 撤1 | 3機能が全部 Rust になってから |
+
+**直す用事が先に出た区切りは、順番を飛ばして切り替えてよい。** ただし「土」の番号のうち、その区切りが使うものだけは先に済ませます。
+
+## 5. 1つの区切りが「済み」になる条件
+
+- 見本の全件で、応答・手元DB・帳票の HTML が Python と同じ(違いがあれば、理由と現場の了承をここに書く)
+- その機能の単体試験と同じ場面が Rust の試験にある。通し試験(Linux・Windows の窓)が通る
+- 契約の確認(`contract_check.ps1 -Strict`)が通る
+- 処理中・保存していない入力の数え方が変わっていない(`--stop` が 3 を返す場面が同じ)
+- この台帳の番号を「済んでいるもの」へ移し、版と日付を書く
+
+## 6. 気をつけること
+
+- **手元DB を Python と Rust が同時に書く期間がある**(回4〜6)。書く表が重ならないように区切ってあるが、WAL の扱いと待ち時間(busy timeout)は両方で同じにする
+- 数の丸めは、Python の `round` でも Rust の `round` でもなく、**VBA の決まり**(`docs/数の丸め点検.md`)に合わせる
+- 共有のファイルは、読めない ≠ 無い(1.2.83 の決まり)。Rust でも3回見てから決める
+- 文字の見た目は同じでも、CP932 と UTF-8、全角の「−」「～」などで違うことがある。Access と CSV の区切りで見本に入れる

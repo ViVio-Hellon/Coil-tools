@@ -202,11 +202,11 @@ def main() -> int:
     if not exe.is_file():
         say(f"[エラー] {exe} が見つかりません。zip を全部展開してから起動してください。")
         return 1
+    args = sys.argv[1:]
+    if "--status" in args or "--stop" in args:     # 自動の確認用(写しは作らない)
+        return subprocess.run([str(exe), *args], env=trial_env(), cwd=str(TOP)).returncode
     prepare()
     env = trial_env()
-    args = sys.argv[1:]
-    if "--status" in args or "--stop" in args:     # 自動の確認用
-        return subprocess.run([str(exe), *args], env=env, cwd=str(TRIAL)).returncode
     subprocess.Popen([str(exe), *args], env=env, cwd=str(TRIAL), close_fds=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     say("起動しました。この窓は閉じます。")
