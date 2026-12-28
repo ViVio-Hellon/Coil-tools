@@ -4,7 +4,7 @@
 # 画面の JS には単体の試験が無いので、画面の壊れ(打ちかけが消える・スクロールが戻る・
 # 終了の確かめが出ない など)はここで捕まえる。
 #
-#   tools/smoke_shell.py     起動から停止までを本物の経路で(start_app.py → waitress → 3つの iframe → 停止)
+#   tools/smoke_shell.py     起動から停止までを本物の経路で(外枠 → bridge.py → 3つの iframe → 停止)
 #   tools/e2e_scenarios.py   3機能を実ブラウザで通す(放置・複数タブ・印刷・マスタ・取り込み など)
 #
 # Windows のデスクトップ版の確かめは desktop-windows.yml のほう。
@@ -34,6 +34,17 @@ jobs:
           python -m playwright install --with-deps chromium
           # 日本語の字(手元で流していたときと同じ IPA ゴシック)。無いと豆腐になり、幅を測る確かめがずれる
           sudo apt-get install -y fonts-ipafont-gothic
+
+      # 外枠(exe と同じ中身で、窓だけを持たない coil-headless)。窓の部品(WebKitGTK)は要らない
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: 外枠を作って、中身の試験を流す
+        working-directory: src-tauri
+        run: |
+          cargo test -p coil-core
+          cargo build -p coil-core
 
       - name: 起動から停止までの確かめ(smoke_shell)
         run: python tools/smoke_shell.py

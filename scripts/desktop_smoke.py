@@ -49,6 +49,7 @@ def isolated_env(work: Path) -> dict:
     env = dict(os.environ)
     env.update(
         COIL_PACKING_TOOLS_ROOT=str(ROOT),
+        COIL_PACKING_TOOLS_QUIET="1",            # 知らせの窓(OK を押すまで止まる)を出さない
         COIL_PACKING_TOOLS_LOCAL_DIR=str(work / "local"),
         COIL_PACKING_TOOLS_LOG_DIR=str(work / "logs"),
         COIL_PACKING_TOOLS_SETTINGS_PATH=str(work / "local" / "settings.json"),

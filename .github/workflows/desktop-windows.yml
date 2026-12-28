@@ -1,6 +1,7 @@
 # デスクトップ版(Windows)を作って確かめる(python-web-tools の同名のものを移した)
 #
-# 作るもの: CoilPackingTools.exe(成果物 "CoilPackingTools-windows" から取れる)。
+# 作るもの: CoilPackingTools.exe(成果物 "CoilPackingTools-windows" から取れる)と、
+# 展開して「試しに起動.bat」をダブルクリックするだけの一式(成果物 "CoilPackingTools-trial")。
 # 配るときは、アプリのフォルダの直下(Start.vbs と同じ所)に置いてから
 # scripts\make_dist.py を流す(make_dist が「コイル梱包ツール.exe」の名前で入れる)。
 #
@@ -10,6 +11,11 @@
 #   - Rust の試験
 #   - 作った exe を本当に起動し、画面が Python から届くこと・ポートで待ち受けないこと・
 #     止めたら Python も終わること(scripts/desktop_smoke.py)
+#   - 標準出力がランチャーのパイプ・bat で取れること(contract/stdout_probe.ps1)と、
+#     連携契約 v1 の確認(contract/contract_check.ps1 -Strict。原本はランチャーのリポジトリ。直さない)
+#   - 配る形のフォルダを、いまの Python 版ランチャーと同じ手順で起動・確認・停止できること、
+#     「試しに起動.bat」が写しだけで動くこと(tools/check_windows.py)
+#   - ブラウザ版(同じ exe の --browser)の画面を本物のブラウザで操作すること(tools/smoke_shell.py)
 #   - 窓の通し試験(tools/desktop_e2e.py): WebView2 の窓を WebDriver で操作し、3機能・印刷プレビュー11・
 #     確かめの窓(「キャンセル」で止まる)・窓の × ・2つ目の起動・起動できないときの理由を確かめる
 name: デスクトップ版(Windows)
@@ -21,7 +27,7 @@ on:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     env:
       PYTHONIOENCODING: utf-8
       PYTHONDONTWRITEBYTECODE: "1"
@@ -61,7 +67,7 @@ jobs:
       - name: Rust の試験
         if: success() || failure()
         working-directory: src-tauri
-        run: cargo test --release
+        run: cargo test --release --workspace
 
       - name: exe を作る
         id: build
@@ -79,6 +85,58 @@ jobs:
           name: CoilPackingTools-windows
           path: src-tauri/target/release/CoilPackingTools.exe
           if-no-files-found: error
+
+      # ---- 連携契約 v1(-Modes は省く。既定でデスクトップ版とブラウザ版の両方)
+      - name: 配る形と試しの一式を作る
+        id: trial
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        run: python tools/make_trial.py --exe src-tauri/target/release/CoilPackingTools.exe --out trial
+
+      # run: の中は英数字だけ(Actions の一時スクリプトは BOM が無く、日本語が化ける)
+      - name: 標準出力がパイプと bat で取れる(契約 2・8)
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        shell: powershell
+        env:
+          COIL_PACKING_TOOLS_QUIET: "1"
+          COIL_PACKING_TOOLS_LOCAL_DIR: ${{ runner.temp }}\contract
+        run: |
+          New-Item -ItemType Directory -Force dist-probe | Out-Null
+          Copy-Item src-tauri/target/release/CoilPackingTools.exe dist-probe/
+          Copy-Item launcher_*.bat dist-probe/
+          powershell -NoProfile -ExecutionPolicy Bypass -File contract/stdout_probe.ps1 -Dir dist-probe
+          exit $LASTEXITCODE
+
+      - name: 連携契約 v1 の確認(デスクトップ版・ブラウザ版、-Strict)
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        shell: powershell
+        env:
+          COIL_PACKING_TOOLS_QUIET: "1"
+          COIL_PACKING_TOOLS_LOCAL_DIR: ${{ runner.temp }}\contract
+          LOCALAPPDATA: ${{ runner.temp }}\contract-local
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File contract/contract_check.ps1 -Exe src-tauri/target/release/CoilPackingTools.exe -AppId nlm.coil-packing-tools -Strict
+          exit $LASTEXITCODE
+
+      - name: いまのランチャーの手順と「試しに起動.bat」
+        if: (success() || failure()) && steps.trial.outcome == 'success'
+        run: python tools/check_windows.py --trial trial
+
+      - uses: actions/upload-artifact@v4
+        if: (success() || failure()) && steps.trial.outcome == 'success'
+        with:
+          name: CoilPackingTools-trial
+          path: trial
+          if-no-files-found: error
+
+      - name: ブラウザ版の画面の確かめ(本物の exe と Chromium)
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        env:
+          COIL_PACKING_TOOLS_TEST_EXE: ${{ github.workspace }}\src-tauri\target\release\CoilPackingTools.exe
+          COIL_PACKING_TOOLS_QUIET: "1"
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+          python tools/smoke_shell.py
 
       # ---- 窓の通し試験(現場と同じ WebView2 の窓を WebDriver で操作する)
       # 確かめの窓(confirm)が本当に出て「キャンセル」で止まること・印刷プレビューが別の窓で開くこと・

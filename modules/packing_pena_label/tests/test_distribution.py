@@ -341,9 +341,20 @@ class DistributionHttpTest(unittest.TestCase):
 
     def test_build_distribution_folder_from_the_screen(self):
         """設定 → 配布設定 から配布用フォルダを作れること（合言葉が要る）。"""
+        from ..app.services import dist_folder as DF
         out = self.tmp / "配布物" / "PackingPenaLabel_test"
         j = self.post("/api/settings/distribution/build", {"out": str(out)})
         self.assertTrue(j.get("needPassword"))
+        # 入口の exe が無ければ、理由を出して作らない(統合 1.3.0)
+        with mock.patch.object(DF, "EXE_CANDIDATES", ()):
+            j = self.post("/api/settings/distribution/build", {"out": str(out), "password": PW})
+        self.assertFalse(j["ok"])
+        self.assertIn("exe", json.dumps(j, ensure_ascii=False))
+        exe = self.tmp / "CoilPackingTools.exe"
+        exe.write_bytes(b"MZ")
+        patched = mock.patch.object(DF, "EXE_CANDIDATES", (str(exe),))
+        patched.start()
+        self.addCleanup(patched.stop)
         self.assertFalse(out.exists())
         j = self.post("/api/settings/distribution/build",
                       {"out": str(out), "password": PW, "withSettings": True})

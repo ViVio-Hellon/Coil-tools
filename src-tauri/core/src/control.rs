@@ -466,11 +466,12 @@ pub fn status(text: bool) -> (String, i32) {
 
 fn describe(s: &Seen, text: bool) -> (String, i32) {
     let label = mode_label(&s.mode);
+    // いまのランチャーは答えの行の**はじめの80字**から URL を読むので、長くなり得るものより前に書く
     let at = if s.mode == "browser" { format!("({})", s.url) } else { String::new() };
     let (message, code) = match s.state.as_str() {
         "ready" => (format!("{label}が使えます{at}"), 0),
-        "busy" if s.left.is_empty() => (format!("{label}が使えます。処理中です{at}"), 0),
-        "busy" => (format!("{label}が使えます。残っているもの: {}{at}", s.left.join("、")), 0),
+        "busy" if s.left.is_empty() => (format!("{label}が使えます{at}。処理中です"), 0),
+        "busy" => (format!("{label}が使えます{at}。残っているもの: {}", s.left.join("、")), 0),
         "starting" if s.stopping => (format!("{label}は終わるところです"), 2),
         "starting" if !s.failed.is_empty() => (format!("{label}を始められませんでした: {}", s.failed), 2),
         "starting" if s.stage.is_empty() => (format!("{label}の準備中です"), 2),
@@ -584,7 +585,7 @@ mod tests {
         let mut busy = at("busy", "browser");
         busy.left = vec!["資材計算の取り込み".into()];
         assert_eq!(describe(&busy, true).1, 0);
-        assert!(describe(&busy, true).0.ends_with("(http://127.0.0.1:5000/)"));
+        assert!(describe(&busy, true).0.starts_with("ブラウザ版が使えます(http://127.0.0.1:5000/)。"), "URL は80字までに入る");
         assert_eq!(describe(&at("starting", "desktop"), true).1, 2);
         assert_eq!(describe(&Seen { state: "stopped".into(), ..Seen::default() }, true), ("動いていません".into(), 1));
     }

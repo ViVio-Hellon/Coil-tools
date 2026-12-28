@@ -22,8 +22,8 @@ WebDriver(tauri-driver)で窓を操作する。
    WebDriver で動かすあいだは、WebDriver の検査口が待ち受けるため)
 6. 「終了」・窓の × は統合画面と同じ確かめを通る(キャンセルなら残る・OK で exe も Python も終わる)
 7. 2つ目の exe は起動せずに終わる(1つ目はそのまま)
-8. Python が見つからないとき・ブラウザ版が動いているときは、窓に理由が出る。
-   デスクトップ版が動いているあいだ、ブラウザ版は起動しない
+8. Python が見つからないときは、窓に理由が出る。窓とブラウザ版(同じ exe の --browser)は同時に動かない
+9. --status / --stop(stop.bat・launcher_*.bat の中身)が窓に効く。保存していない入力があれば 3 で残る
 
 【要るもの】(現場の PC には要らない)
     共通    tauri-driver(cargo install tauri-driver)
@@ -57,6 +57,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "scripts"))
 import e2e_scenarios as E  # noqa: E402
+import exe_shell  # noqa: E402
 from desktop_smoke import children, listening_ports, processes, still_running  # noqa: E402
 
 ELEM = "element-6066-11e4-a52e-4f735466cecf"
@@ -266,6 +267,8 @@ class Rig:
 
     def __init__(self, exe: str, display: str, shots: Path, native_driver: str):
         self.exe, self.display, self.shots = exe, display, shots
+        os.environ["COIL_PACKING_TOOLS_TEST_EXE"] = exe      # ブラウザ版・--stop も配る exe で確かめる
+        os.environ["COIL_PACKING_TOOLS_QUIET"] = "1"         # 知らせの窓(OK を押すまで止まる)を出さない
         self.native_driver = native_driver
         self.home = Path(tempfile.mkdtemp(prefix="cpt-desk-e2e-"))
         E.make_sources(self.home)
@@ -857,41 +860,47 @@ def scenario_failures(rig: Rig):
         w.shot(rig.shots / "desktop_no_python.png")
     finally:
         w.end()
-    # ブラウザ版が動いている → デスクトップ版は理由を出す
+    # ブラウザ版が動いている → 窓は出さず、理由を知らせて終わる(ランチャー管理下なら契約の error)
     h = rig.app.start()
-    check("(準備)ブラウザ版を起動", h, (h or {}).get("version_set"))
-    rig.start_driver()
-    w = rig.window()
-    try:
-        ok = until(lambda: "ブラウザ版" in w.js("return document.body.innerText"), 40)
-        check("ブラウザ版が動いていれば、デスクトップ版は理由を出して使わせない", ok,
-              w.js("return document.body.innerText")[:120])
-    finally:
-        w.end()
+    check("(準備)同じ exe でブラウザ版を起動", h, (h or {}).get("version_set"))
+    alone = subprocess.run([rig.exe], env=rig.env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+    managed = exe_shell.Running(rig.env(), rig.home, args=("--launcher-protocol", "1"))
+    said = managed.wait_for("ready", "error", timeout=60)
+    managed.proc.wait(timeout=30)
+    check("ブラウザ版が動いていれば、窓を開かずに終わる(戻り値 1・already_running_other_mode)",
+          alone.returncode == 1 and managed.proc.returncode == 1
+          and said.get("code") == "already_running_other_mode" and "ブラウザ版" in said.get("message", ""),
+          (alone.returncode, managed.proc.returncode, said))
+    check("ブラウザ版はそのまま使える", rig.app.health() is not None)
     rig.app.stop()
     until(lambda: not rig.app.alive(), 20)
-    # デスクトップ版が動いている → ブラウザ版は起動しない
+    # 窓が動いている → ブラウザ版は起動しない。--status / --stop(stop.bat・launcher_*.bat の中身)は窓にも効く
     rig.start_driver()
     w = rig.window()
+    call = lambda *a: exe_shell.call(rig.env(), rig.home, *a)          # noqa: E731
     try:
         until(lambda: w.text("#conn") == "接続OK", 60)
-        h = rig.app.start(timeout=40)
-        check("デスクトップ版が動いているあいだ、ブラウザ版は起動しない",
-              not h and "デスクトップ版のコイル梱包ツールが動いています" in rig.log_text(), h)
-        # stop.bat(process_manager.py)はデスクトップ版を止めない(窓の × か「終了」で閉じる)。
-        # 戻り値 1 で知らせ、窓を前に出す(all-tools と同じ。統合 1.2.5)
+        other = exe_shell.Running(rig.env(), rig.home)
+        said = other.wait_for("ready", "error", timeout=60)
+        other.proc.wait(timeout=30)
+        check("窓が動いているあいだ、ブラウザ版は起動しない",
+              other.proc.returncode == 1 and said.get("code") == "already_running_other_mode", said)
+        check("--status は窓の状態を返す(0)", until(lambda: call("--status")[0] == 0, 60), call("--status"))
         exe = rig.exe_pids()
-        done = subprocess.run([sys.executable, str(ROOT / "process_manager.py")],
-                              env=rig.env(PYTHONIOENCODING="utf-8"),
-                              cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=60)
+        w.tab("pena")
+        before = w.text("#kensaNo")
+        w.type("#kensaNo", "W1234")               # ボタンを押していない新検番
+        got = {}
+        refused = until(lambda: got.update(r=call("--status", "--text")) or "保存していない" in got["r"][1], 15)
+        code, why = call("--stop")
         time.sleep(1.0)
-        check("デスクトップ版が動いているあいだ、stop.bat は止めずに戻り値 1",
-              done.returncode == 1 and "デスクトップ版" in done.stdout
-              and len(rig.running(exe)) == len(exe), (done.returncode, done.stdout[-120:]))
-        w.click("#quit")
-        time.sleep(0.8)
-        w.accept()
+        check("--stop: 保存していない入力があれば 3 と理由1行。窓も入力も残る",
+              refused and code == 3 and len(why.splitlines()) == 1 and "ペナラベル" in why
+              and len(rig.running(exe)) == len(exe) and w.text("#kensaNo") == "W1234", (code, why))
+        w.js("document.querySelector('#kensaNo').value = arguments[0]", before)
+        ended = until(lambda: got.update(r=call("--stop")) or got["r"][0] == 0, 15)
+        check("--stop: 片付ければ 0 で、窓も Python も終わる",
+              ended and until(lambda: not rig.running(exe), 15) and not rig.bridge_pids(), got.get("r"))
     finally:
         w.end()
         rig.app.stop()
