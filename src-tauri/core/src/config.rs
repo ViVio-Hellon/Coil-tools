@@ -23,7 +23,8 @@ pub fn app_root() -> &'static Path {
         let exe = std::env::current_exe().unwrap_or_default();
         let start = exe.parent().map(Path::to_path_buf).unwrap_or_default();
         let mut dir = start.clone();
-        for _ in 0..6 {
+        // 新しい cargo は試験の実行ファイルを target/debug/build/<名前>/<印>/out の下に置く
+        for _ in 0..12 {
             if dir.join("bridge.py").is_file() {
                 return dir;
             }

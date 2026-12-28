@@ -14,8 +14,10 @@
 
 **統合 1.2.0 から、上の帯の「説明書」で、写真入りの操作説明書(4冊)をツールの中で開けます**(下の「操作説明書」)。
 
+**統合 1.3.0 から、入口は `コイル梱包ツール.exe` 1つです**(窓もブラウザ版も同じ exe。`Start.vbs`・`stop.bat` などは exe を呼ぶだけ)。
+
 **統合 1.1.0 から、専用の窓で動くデスクトップ版(`コイル梱包ツール.exe`。ポートを使わない)が
-加わりました。** ブラウザ版(`Start.vbs`)も予備として残してあります(同時には動きません)。
+加わりました。** ブラウザ版(`Start.vbs`)でも使えます(同時には動きません)。
 作りは [`docs/デスクトップ版.md`](docs/デスクトップ版.md)。
 
 **統合とは、機能を1つにまとめることではありません。** 3機能の計算・入力チェック・
@@ -89,10 +91,10 @@ DB処理・帳票は移植元のまま、それぞれ独立して動きます。
 | ファイル | 用途 |
 |---|---|
 | `コイル梱包ツール.exe` | **デスクトップ版(1.1.0〜)。** 専用の窓で統合画面が開きます。ポートを使いません。窓の × か「終了」で終わります(保存していない入力・途中の処理があるときだけ確かめが出ます)。配布用フォルダに入ります(リポジトリでは GitHub Actions が作る `CoilPackingTools.exe`) |
-| `Start.vbs` | **ブラウザ版。** コンソールを出さずに起動し、ブラウザに統合画面が開きます。exe が無いとき・動かないときの予備 |
+| `Start.vbs` | **ブラウザ版。** `exe --browser` を呼び、ブラウザに統合画面が開きます |
 | `start.bat` | 起動しないときの診断用。コンソールに理由が出ます(`start.bat --check` は環境の確認だけ、`start.bat --diagnostic` は細かいログまで残す) |
-| `stop.bat` | 明示的に止めるとき(3機能とも終わります)。資材計算の取り込み中は止めずに知らせます。中断してよければ `stop.bat --force` |
-| `run.py` | `python run.py` で起動(`start_app.py` と同じ入口) |
+| `stop.bat` | 明示的に止めるとき(窓もブラウザ版も)。処理中・保存していない入力があるときは止めずに理由を出し、強制終了するかを聞きます(既定は「しない」) |
+| `launcher_check.bat` / `launcher_stop.bat` | ランチャーが使う入口(人は使わない) |
 
 - ブラウザの画面(統合画面)を閉じると、少し待ってからバックエンドも終わります
   (3機能の画面と外枠のどれか1つでも開いていれば終わりません)。
@@ -100,14 +102,14 @@ DB処理・帳票は移植元のまま、それぞれ独立して動きます。
   操作のたびに保存しているので、開き直せば同じところから続けられます
 - 画面右上の「終了」で止めることもできます(3機能とも終わります)
 - 2回起動しても2つ目は上がらず、開いている画面へ合流します
-- ポートは **8740**(使えなければ 8741〜8743)。`config/app.json` で変えられます(ブラウザ版だけ)
+- ブラウザ版のポートは、起動のたびに空いているものを使います(決まった番号はありません)
 - デスクトップ版とブラウザ版は同じ手元のDB・作業状態を使うので、**同時には動きません**。
   片方が動いていると、もう片方は理由を出して起動しません
 
 ## 必要環境
 
-- Python 3.9 以上、`pip install -r requirements.txt`(Flask と waitress の2つだけ。
-  デスクトップ版は Flask だけを使う。exe に Python は入っていないので、PCに入っている Python を使う)
+- Python 3.9 以上、`pip install -r requirements.txt`(実際に使うのは Flask だけ。
+  exe に Python は入っていないので、PCに入っている Python を使う)
 - デスクトップ版は Windows 11(WebView2 が入っている)
 - ラインPCには追加ライブラリを入れられない前提のまま。取り込み元の読み書きは標準ライブラリ
   (`sqlite3`)。ペナラベルの Access(.accdb)は `cscript.exe` + VBScript + ADODB + ACE 経由
@@ -131,16 +133,17 @@ DB処理・帳票は移植元のまま、それぞれ独立して動きます。
 ## ディレクトリ構成
 
 ```
-Start.vbs / start.bat / stop.bat   利用者の入口(CP932・CRLF)
+Start.vbs / start.bat / stop.bat   利用者の入口(CP932・CRLF。exe を呼ぶだけ)
+launcher_check.bat / launcher_stop.bat   ランチャーの入口(同上)
 start_app.py / run.py               Python側の起動開始点(どちらも同じ)
 app.py                              統合 Flask アプリの組み立て(タブ・3機能の登録)
 launch_guard.py                     多重起動の判定・起動の順番待ち・デスクトップ版とのすみ分け
-bridge.py                           デスクトップ版の入口(exe の子。標準入出力で Flask を呼ぶ。待ち受けない)
-src-tauri/                          デスクトップ版の外枠(Rust / Tauri)。配らない(作った exe だけを配る)
+bridge.py                           Python の入口(exe の子。窓もブラウザ版も。標準入出力で Flask を呼ぶ。待ち受けない)
+src-tauri/                          外枠(Rust。窓は src/、中身は core/)。配らない(作った exe だけを配る)
 .github/workflows/desktop-windows.yml   Windows で試験して exe を作る(GitHub Actions)
 .github/workflows/e2e-linux.yml        ブラウザ版の通し試験(smoke_shell・e2e_scenarios)を Linux の Chromium で(GitHub Actions)
-boot_server.py / server.py          起動待機画面 → 本体への引き継ぎ(waitress)
-process_manager.py                  安全な停止
+boot_server.py / server.py          起動待機画面 → 本体への引き継ぎ
+process_manager.py                  1.2.83 以前のブラウザ版を止める
 config/app.json                     統合アプリのID・表示名・版・ポート
 common/                             3機能で共有する入れ物
   app_config.py  modes.py           統合アプリの固有値
@@ -159,6 +162,9 @@ modules/
 tests/                              統合の試験(タブ・入口・トークン・心拍・停止・起動ファイル)
 tools/smoke_shell.py                起動から停止までの通し(Actions の Linux でも流す)
 tools/e2e_scenarios.py              3機能を現場と同じように使う通し(一連の流れ・交互・放置。Actions の Linux でも流す)
+contract/                           連携契約 v1 の確認(原本の写し。直さない)
+tools/check_windows.py              ランチャーの手順・試しに起動.bat の確かめ(Actions の Windows)
+tools/trial/  tools/make_trial.py   「試しに起動.bat」の一式
 tools/desktop_e2e.py                デスクトップ版の窓を操作する通し(開発機の Linux。手動)
 tools/make_manual_shots.py          操作説明書の写真を撮る(試験用のデータで本物の画面を撮り、丸数字を描き込む)
 scripts/make_dist.py                配布用フォルダを作る(デスクトップ版の exe も入れる)
@@ -173,14 +179,14 @@ docs/デスクトップ版.md              デスクトップ版の作り・動�
 ## ランチャーから使う(業務ツール統合ランチャー)
 
 業務ツール統合ランチャー(`ViVio-Hellon/python-business-tools-launcher`)には、今ある起動ファイルを
-そのまま登録します。**業務ツール統合ツール(all-tools)と同じ作り**で、ランチャー専用のファイルはありません
-(統合 1.2.5。詳しくは [`docs/ランチャー連携.md`](docs/ランチャー連携.md))。
+そのまま登録します。ランチャーは隣の `launcher_check.bat`・`launcher_stop.bat` を自分で見つけて使います
+(統合 1.3.0。詳しくは [`docs/ランチャー連携.md`](docs/ランチャー連携.md))。
 
 | | ファイル・方法 |
 |---|---|
 | 起動(PC ごとにどちらか) | `コイル梱包ツール.exe`(デスクトップ版。ランチャーの行のポートは空にする)/ `Start.vbs`(ブラウザ版。引数なし) |
-| 起動の確かめ | exe は窓が出たこと / ブラウザ版は `/api/health` の `app_id` と `ready` |
-| 終了(停止方法は「自動」) | exe は窓の ×(`WM_CLOSE`)/ ブラウザ版は `stop.bat` か `POST /api/shutdown`。どちらも**開いている画面に保存していない入力を確かめてから**止まる。`process_manager.py` の戻り値は 0 止めた / 2 止めなかった / 1 デスクトップ版が動いている |
+| 起動の確かめ | `launcher_check.bat`(0 使える / 2 準備中 / 1 動いていない) |
+| 終了(停止方法は「自動」) | `launcher_stop.bat`(0 止めた / 3 処理中・未保存なので止めない / 1 止められない) |
 
 ## 手元のファイルの置き場所
 
@@ -355,7 +361,7 @@ Linux では「ブラウザ版の通し試験(Linux)」が、`tools/smoke_shell.
 フォルダの名前は **`機側用統合_VER<統合ツールの版>`**(例 `機側用統合_VER1.2.48`。アプリの隣に作ります。`--out` で場所を変えられます)。
 **一式はその中の `機側ツール` フォルダ**に入ります(統合 1.2.66。版は親の名前にだけ入れる)。配った先では `機側ツール` を決まった場所に置き、
 更新のときは置いてある `機側ツール` へ中身を丸ごと上書きします(名前は変えない。業務ツール統合ランチャー 1.8.9)。`配布メモ.txt` は親に置きます。
-配った先では `コイル梱包ツール.exe`(無いとき・動かないときは `Start.vbs`)を押すだけです。
+配った先では `コイル梱包ツール.exe` か `Start.vbs` を押すだけです。**exe が無いと作れません**(どの入口も exe を呼ぶため)。
 
 **ショートカット**: 配った先の PC で `scripts\make_shortcuts.vbs` をダブルクリックすると、ツールのフォルダ
 (`scripts` の1つ上)に次の2つができます。Windows の機能だけで動くので、Python や追加のライブラリは要りません。
