@@ -28,16 +28,21 @@ from pathlib import Path
 _ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_ROOT))
 
-# 起動ファイルはこの3本だけ。役割が違うものだけを残している:
+# 人が押すのは3本だけ。**中身はどれも コイル梱包ツール.exe の呼び出しだけ**(連携契約 v1 §2):
 #
-#   Start.vbs … 通常起動。**利用者がダブルクリックするのはこれ1つ**
+#   Start.vbs … ブラウザ版の通常起動
 #   start.bat … 診断起動(コンソールを開いたまま経過を出す)
-#   stop.bat  … 停止
+#   stop.bat  … 停止(窓・ブラウザ版のどちらも)
 #
-# 統合版でも入口は3本のまま。3機能ぶんの Start.vbs を並べない ──
-# 1つのプロセスに3機能が同居するので、押すものを分ける必要が無い。
+# ランチャーが使う2本(連携契約 v1 §8)。人は押さない:
+#
+#   launcher_check.bat … 起動確認
+#   launcher_stop.bat  … 終了。質問も一時停止もしない
+#
 # **入口を増やすほど、同じ不具合が別の経路に残る。**
-BATCH_FILES = ("start.bat", "stop.bat")
+PEOPLE_BATCH = ("start.bat", "stop.bat")
+LAUNCHER_BATCH = ("launcher_check.bat", "launcher_stop.bat")
+BATCH_FILES = PEOPLE_BATCH + LAUNCHER_BATCH
 VBS_FILES = ("Start.vbs",)
 LAUNCH_FILES = BATCH_FILES + VBS_FILES
 
@@ -197,29 +202,14 @@ class BatchTests(unittest.TestCase):
                 self.assertLess(data.find(CHCP.encode("ascii")),
                                 first_non_ascii(data))
 
-    def test_共有フォルダでも移動できる(self) -> None:
-        """`cd /d` は UNCパス(\\\\サーバ\\...)を現在地にできない。
-
-        アプリ本体を共有フォルダに置く運用があるので `pushd` を使う。
-        """
+    def test_現在地に頼らない(self) -> None:
+        """アプリを共有フォルダに置く運用がある(UNC の道は現在地にできない)。exe は絶対の道で呼ぶ。"""
         for name in BATCH_FILES:
             with self.subTest(name=name):
-                text = read_text(name)
-                self.assertIn('pushd "%~dp0"', text)
-                # 注釈で `cd /d` に触れることはあるので、実行される行だけ見る
-                for lineno, line in enumerate(_commands(text), 1):
-                    self.assertNotIn("cd /d", line,
-                                     f"{name}: cd /d ではUNCパスで動きません")
-
-    def test_pushdとpopdの数が合う(self) -> None:
-        """割り当てたドライブ文字を放置しない。"""
-        for name in BATCH_FILES:
-            with self.subTest(name=name):
-                text = read_text(name)
-                pushd = len(re.findall(r"^\s*pushd\b", text, re.MULTILINE))
-                popd = len(re.findall(r"^\s*popd\b", text, re.MULTILINE))
-                self.assertGreaterEqual(popd, pushd,
-                                        f"{name}: popd が足りません")
+                commands = _commands(read_text(name))
+                self.assertIn('set "EXE=%~dp0コイル梱包ツール.exe"', commands)
+                for line in commands:
+                    self.assertNotRegex(line, r"^(cd|pushd|python|cscript)\b", "exe の呼び出しだけ")
 
     def test_括弧の中に括弧を書かない(self) -> None:
         """`if ( ... )` の中の `)` はブロックの終わりとして読まれる。
@@ -243,56 +233,45 @@ class BatchTests(unittest.TestCase):
 
     def test_失敗したら理由を読ませてから閉じる(self) -> None:
         """`pause` が無いと、窓が一瞬で消えて何も読めない。"""
-        for name in BATCH_FILES:
+        for name in PEOPLE_BATCH:
             with self.subTest(name=name):
                 self.assertIn("pause", read_text(name))
 
     def test_stop_batはランチャー189の決まりに合わせる(self) -> None:
         """業務ツール統合ランチャー 1.8.9「更新のため全 PC で止める」(統合 1.2.64)。
 
-        止めなかったら 3・/nopause か STOP_NOPAUSE=1 で一時停止を飛ばす・道は " で囲み括弧の中に書かない。
+        /nopause か STOP_NOPAUSE=1 で質問も一時停止も飛ばす。exe の終了コードをそのまま返す。
         """
-        text = read_text("stop.bat")
-        commands = _commands(text)
+        commands = _commands(read_text("stop.bat"))
         self.assertIn('if "%STOP_NOPAUSE%"=="1" set "NOPAUSE=1"', commands)
         self.assertIn('for %%A in (%*) do if /i "%%~A"=="/nopause" set "NOPAUSE=1"', commands)
-        self.assertIn('if "%RC%"=="3" set "CODE=3"', commands)
         self.assertIn("endlocal & exit /b %CODE%", commands)
         pauses = [c for c in commands if c.endswith("pause") and "nopause" not in c.lower()]
         self.assertEqual(pauses, [], "一時停止はどれも NOPAUSE で飛ばせる")
-        for c in commands:
-            if "%~dp0" in c:
-                self.assertIn('"%~dp0"', c, "道は \" で囲む")
-                self.assertNotIn("(", c.replace("(%*)", ""), "道を括弧の中に書かない(フォルダ名の括弧で切れる)")
 
-    def test_呼び出す先が実在する(self) -> None:
-        for name, target in (("start.bat", "start_app.py"),
-                             ("stop.bat", "process_manager.py")):
+    def test_stop_batは3のときだけ人に聞いてから強制する(self) -> None:
+        """現場の決め(第1段の照合 8): 理由を見せて Y/N。既定は N。押せない状態なら聞かずに 3。"""
+        commands = _commands(read_text("stop.bat"))
+        at = [commands.index(c) for c in (
+            'start "" /b /wait "%EXE%" --stop %*',
+            'if not "%CODE%"=="3" goto :failed',
+            'if "%NOPAUSE%"=="1" goto :end',
+            'start "" /b /wait "%EXE%" --can-ask',
+            'if errorlevel 1 goto :end',
+            'set "ANSWER="',
+            'if /i not "%ANSWER%"=="Y" goto :end',
+            'start "" /b /wait "%EXE%" --stop --force')]
+        self.assertEqual(at, sorted(at), "この順番でなければ、聞かずに強制してしまう")
+
+    def test_ランチャー用の2本は呼んで返すだけ(self) -> None:
+        """連携契約 v1 §8。質問・一時停止で止まると、ランチャーが時間切れになる。"""
+        for name, call in (("launcher_check.bat", "--status --text"), ("launcher_stop.bat", "--stop %*")):
             with self.subTest(name=name):
-                self.assertIn(target, read_text(name))
-                self.assertTrue((_ROOT / target).exists())
-
-    def test_起動するモジュールが実在する(self) -> None:
-        """`python -m ...` の綴りを間違えても、実行するまで気づけない。"""
-        import importlib.util
-        for name in BATCH_FILES:
-            for module in re.findall(r"^python -m ([\w.]+)",
-                                     read_text(name), re.MULTILINE):
-                with self.subTest(name=name, module=module):
-                    self.assertIsNotNone(importlib.util.find_spec(module),
-                                         f"{module} がありません")
-
-    def test_モードの対応表を二重に持たない(self) -> None:
-        """バッチ側でモードを解釈しない。
-
-        以前は `start.bat` が `material` / `warehouse` を自前で読み替えて
-        `--mode` を組み立てていた。**同じ対応表が2か所にある**ので、
-        片方だけ直すと資材モードが黙って現場モードで起動する。
-        いまは引数をそのまま `start_app.py` へ渡すだけにしてある。
-        """
-        text = read_text("start.bat")
-        self.assertNotIn("set MODE", text)
-        self.assertIn("python start_app.py %*", text)
+                commands = _commands(read_text(name))
+                self.assertEqual(commands[-2:], [f'start "" /b /wait "%EXE%" {call}', "exit /b %errorlevel%"])
+                text = "\n".join(commands).lower()
+                for word in ("pause", "set /p", "choice", "timeout"):
+                    self.assertNotIn(word, text)
 
 
 # ==================================================================
@@ -317,22 +296,16 @@ class VbsTests(unittest.TestCase):
                     self.assertGreater(uses, 1, f"{name}: {var} が使われていません")
 
     def test_本体の有無を確かめる(self) -> None:
-        """pythonw はコンソールを持たない。本体が無いと**本当に無音**になる。
+        """このファイルだけをデスクトップにコピーする使い方が実際にあるので、そこで気づけるようにする。"""
+        text = read_text("Start.vbs")
+        self.assertIn("FileExists", text)
+        self.assertIn("コイル梱包ツール.exe", text)
 
-        このファイルだけをデスクトップにコピーする使い方が実際にあるので、
-        そこで気づけるようにしておく。
-        """
-        for name in VBS_FILES:
-            with self.subTest(name=name):
-                text = read_text(name)
-                self.assertIn("FileExists", text)
-                self.assertIn("start_app.py", text)
-
-    def test_pythonwの有無も確かめる(self) -> None:
-        """python はあるのに pythonw が無い入れ方がある。"""
-        for name in VBS_FILES:
-            with self.subTest(name=name):
-                self.assertIn("cmd /c pythonw", read_text(name))
+    def test_ブラウザ版のexeを呼ぶだけ(self) -> None:
+        code = "\n".join(l for l in read_text("Start.vbs").splitlines() if not l.lstrip().startswith("'"))
+        self.assertEqual(code.count("shell.Run"), 1)
+        self.assertIn('" --browser", 1, False', code)
+        self.assertNotIn("python", code.lower())
 
     def test_絶対パスで渡す(self) -> None:
         """共有フォルダから実行されると、作業フォルダ頼みでは見つからない。"""
@@ -350,16 +323,9 @@ class VbsTests(unittest.TestCase):
                                  text.count("MsgBox "),
                                  f"{name}: 知らせたのに続行している箇所があります")
 
-    def test_ランチャー用の口を足さない(self) -> None:
-        """業務ツール統合ランチャーには、この3本と exe をそのまま登録する(統合 1.2.5)。
-
-        all-tools(業務ツール統合ツール)と同じく、起動ファイルの中身は変えずに
-        プログラムの中だけで合わせる。Start.vbs は引数を渡さない ── ランチャーは
-        `WScript.Arguments` があると「--no-browser」を勧め、ツールごとに登録が変わる。
-        """
+    def test_引数を受けない(self) -> None:
+        """ランチャーは `WScript.Arguments` があると「--no-browser」を勧め、ツールごとに登録が変わる。"""
         self.assertNotIn("WScript.Arguments", read_text("Start.vbs"))
-        extra = sorted(p.name for p in _ROOT.glob("*.bat") if p.name not in BATCH_FILES)
-        self.assertEqual(extra, [], "ランチャー専用の bat を置かない")
 
     def test_通常起動はモードを指定しない(self) -> None:
         """**どのモードで開くかは端末が決める**(`アクセス権限` マスタ)。
@@ -379,8 +345,7 @@ class VbsTests(unittest.TestCase):
 class NoConsoleTests(unittest.TestCase):
     """`pythonw.exe` では `sys.stdout` / `sys.stderr` が `None` になる。
 
-    Start.vbs はコンソールを出さないために pythonw を使うので、
-    この状態が**通常の起動経路**になる。
+    `pythonw start_app.py` で直に起こしたとき(外枠を通さない開発・調べ物)の話。
     """
 
     def test_コンソールが無ければ画面用ハンドラを付けない(self) -> None:

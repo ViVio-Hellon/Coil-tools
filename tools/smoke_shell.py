@@ -3,16 +3,17 @@
 """通しの動作確認(手動)── 起動から停止までを本物の経路で通す
 
 自動テスト(`python -m pytest tests modules/*/tests`)は中身の正しさを見るもので、
-`start_app.py` → waitress → ブラウザ → 3つの iframe → 心拍 → 停止 を
+外枠(`coil-headless`)→ `bridge.py` → ブラウザ → 3つの iframe → 心拍 → 停止 を
 本物の道筋で通すことはしない。配布前に一度これを流す。
 
     python tools/smoke_shell.py            # Chromium(playwright)があれば画面も確かめる
     python tools/smoke_shell.py --no-browser
 
 確かめること
-    起動(start_app.py)/ 2重起動は既存へ合流 / 統合画面に3タブ /
+    起動(標準出力の通知・/api/health)/ 2重起動は既存へ合流 / 別モードは断る / 統合画面に3タブ /
     各機能の画面が iframe で開く / タブを切り替えても入力が残る /
-    外枠と各機能の心拍が届く / 停止(process_manager.py)
+    外枠と各機能の心拍が届く / 保存していない入力があると --stop は 3 / 停止 /
+    取り込みを待たずに開く / 1.2.83 以前のブラウザ版との入れ替わり
 """
 from __future__ import annotations
 
@@ -29,6 +30,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import exe_shell  # noqa: E402
 
 
 def pena_material_csv(home: Path) -> str:
@@ -57,7 +60,8 @@ def main(argv=None) -> int:
     conf = home / "app.json"
     conf.write_text(json.dumps({
         "app_id": "nlm.coil-packing-tools", "display_name": "コイル梱包ツール",
-        "version": "1.0.0", "local_dir_name": "CoilPackingTools",
+        "version": json.loads((ROOT / "config" / "app.json").read_text(encoding="utf-8"))["version"],
+        "local_dir_name": "CoilPackingTools",
         "server": {"host": "127.0.0.1", "port_retry": 0, "roles": {"main": {"port": port}}},
     }, ensure_ascii=False), encoding="utf-8")
     local = home / "local"
@@ -95,28 +99,32 @@ def main(argv=None) -> int:
                 return exc.code, {}
 
     print("=" * 76)
-    print("■ 起動(Start.vbs と同じ経路 = start_app.py)")
-    proc = subprocess.Popen([sys.executable, str(ROOT / "start_app.py"), "--no-browser"],
-                            cwd=str(home), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    health = None
-    for _ in range(300):
-        try:
-            _, body = get("/api/health"); health = json.loads(body)
-            if health.get("ready"): break
-        except Exception:
-            pass
-        time.sleep(0.3)
+    print("■ 起動(ランチャーと同じ経路 = --browser --launcher-protocol 1)")
+    check("動いていないとき --status は 1", exe_shell.call(env, home, "--status")[0] == 1)
+    run = exe_shell.Running(env, home)
+    proc = run.proc
+    ready = run.wait_for("ready")
+    base = run.url.rstrip("/")
+    health = json.loads(get("/api/health")[1]) if ready else None
+    check("通知は progress のあと ready が1回だけ", bool(ready) and run.events[0].get("event") == "progress"
+          and sum(e.get("event") == "ready" for e in run.events) == 1 and not run.first("契約外の行"))
+    check("url は入口だけ・合言葉を含まない", run.url.count("/") == 3 and "?" not in run.url, run.url)
+    check("health の app_id・pid が通知と同じ", bool(health) and health["pid"] == ready["pid"] == proc.pid
+          and health["app_id"] == ready["app_id"])
     check("起動して準備完了になる", bool(health and health.get("ready")),
           "%.0f秒" % 0 if not health else "stage=%s" % health.get("stage"))
     check("3機能が載っている", bool(health) and [m["key"] for m in health.get("modules", [])] == ["details", "pena", "material"])
-    lock = json.loads((local / "runtime" / "main.lock").read_text(encoding="utf-8"))
-    token = lock["token"]
-    check("ロックにトークンと pid がある", bool(token) and lock["pid"] == proc.pid, "pid=%s" % lock["pid"])
+    token = exe_shell.page_token(base)
+    check("画面にトークンがある", bool(token))
+    code, line = exe_shell.call(env, home, "--status", "--text")
+    check("--status --text は 0 で、文に URL", code == 0 and run.url in line, line)
 
     print("■ 2重起動は既存へ合流する")
-    p2 = subprocess.run([sys.executable, str(ROOT / "start_app.py"), "--no-browser"], cwd=str(home), env=env,
-                        capture_output=True, text=True, timeout=120)
-    check("2台目は既存画面へ渡す", p2.returncode == 0 and "すでに起動" in p2.stdout, p2.stdout.strip().splitlines()[-1][:60] if p2.stdout.strip() else p2.stderr[-200:])
+    second = exe_shell.Running(env, home)
+    second.proc.wait(timeout=60)
+    again = second.wait_for("ready", timeout=5)
+    check("2台目は動いている方の URL・PID で ready(reused)、0 で終わる", second.proc.returncode == 0
+          and again.get("reused") is True and again.get("url") == run.url and again.get("pid") == proc.pid)
 
     print("■ 画面と API")
     st, html = get("/?t=" + token)
@@ -239,16 +247,23 @@ def main(argv=None) -> int:
                 time.sleep(0.8)
                 br.close()
 
-    print("■ 停止(stop.bat と同じ経路 = process_manager.py)")
-    p3 = subprocess.run([sys.executable, str(ROOT / "process_manager.py")], cwd=str(home), env=env,
-                        capture_output=True, text=True, timeout=60)
+    print("■ 停止(--stop)")
+    alive = {"client": "shell-x", "page": "shell-x", "state": "visible"}
+    post("/api/alive", {**alive, "unsaved": ["ペナラベル: 新検番"], "fields": []})
+    time.sleep(1.5)
+    code, line = exe_shell.call(env, home, "--stop")
+    check("保存していない入力があると 3 と理由1行", code == 3 and "新検番" in line and "\n" not in line, line)
+    code, line = exe_shell.call(env, home, "--status")
+    check("--status は busy", code == 0 and json.loads(line)["state"] == "busy", line[:80])
+    post("/api/alive", {**alive, "unsaved": [], "fields": []})
+    code, line = exe_shell.call(env, home, "--stop")
     try:
         proc.wait(timeout=15); gone = True
     except subprocess.TimeoutExpired:
         gone = False; proc.kill()
-    check("止まる", p3.returncode == 0 and gone, p3.stdout.strip().splitlines()[-1][:60] if p3.stdout.strip() else "")
-    check("ロックが消える", not (local / "runtime" / "main.lock").exists())
-    out = proc.communicate(timeout=10)[0]
+    check("止まる", code == 0 and gone, line)
+    check("止めたあと --status は 1・--stop は 0", exe_shell.call(env, home, "--status")[0] == 1
+          and exe_shell.call(env, home, "--stop")[0] == 0)
     logs = list((local / "logs" / "coilpacking").glob("coilpacking_*.log"))
     check("ログが1つのファイルに集まる", len(logs) == 1 and all(k in logs[0].read_text(encoding="utf-8") for k in ("meisai", "coil_tool", "packing_pena_label")), str([l.name for l in logs]))
 
@@ -259,33 +274,16 @@ def main(argv=None) -> int:
             sync_playwright = None
         if sync_playwright is not None:
             print("■ 自動終了: 外枠を閉じても、印刷の別タブが開いていれば終わらない")
-            # 止めた直後は前のポートがまだ空かないことがある(試験の都合)。別の番号で立てる
-            with socket.socket() as s2:
-                s2.bind(("127.0.0.1", 0)); port = s2.getsockname()[1]
-            data = json.loads(conf.read_text(encoding="utf-8"))
-            data["server"]["roles"]["main"]["port"] = port
-            conf.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-            base = "http://127.0.0.1:%d" % port
-            proc2 = subprocess.Popen([sys.executable, str(ROOT / "start_app.py"), "--no-browser"],
-                                     cwd=str(home), env=env, stdout=subprocess.PIPE,
-                                     stderr=subprocess.STDOUT, text=True)
-            ready = False
-            for _ in range(300):
-                try:
-                    _, body = get("/api/health")
-                    if json.loads(body).get("ready"):
-                        ready = True; break
-                except Exception:
-                    pass
-                time.sleep(0.3)
-            if not ready and proc2.poll() is not None:
-                print(proc2.communicate(timeout=10)[0][-1500:])
+            run2 = exe_shell.Running(env, home)
+            proc2 = run2.proc
+            ready = bool(run2.wait_for("ready"))
+            base = run2.url.rstrip("/")
             check("もう一度起動できる", ready)
             if not ready:
-                proc2.kill(); proc2.communicate(timeout=10)
+                proc2.kill()
                 sync_playwright = None
         if sync_playwright is not None:
-            token2 = json.loads((local / "runtime" / "main.lock").read_text(encoding="utf-8"))["token"]
+            token2 = exe_shell.page_token(base)
             # 猶予(8秒)+見張りの刻み(2秒)を越えて待つ
             settle = 14
             with sync_playwright() as pw:
@@ -322,82 +320,85 @@ def main(argv=None) -> int:
                 check("印刷ページを全部閉じたら自分で終わる", ended)
                 br.close()
             if proc2.poll() is None:
-                subprocess.run([sys.executable, str(ROOT / "process_manager.py")], cwd=str(home),
-                               env=env, capture_output=True, text=True, timeout=60)
+                exe_shell.call(env, home, "--stop", "--force")
                 try:
                     proc2.wait(timeout=15)
                 except subprocess.TimeoutExpired:
                     proc2.kill()
-            proc2.communicate(timeout=10)
             log_text = "".join(p.read_text(encoding="utf-8") for p in (local / "logs").rglob("*.log"))
             check("ログに「ほかに開いている画面がある」と残る", "ほかに" in log_text and "終了しません" in log_text)
             check("ログに閉じられたので終了したと残る", "誰も見ていないので終了します(画面が閉じられました)" in log_text)
-            check("自動終了でもロックが消える", not (local / "runtime" / "main.lock").exists())
+            check("自動終了のあと --status は 1", exe_shell.call(env, home, "--status")[0] == 1)
 
     print("■ 版: 機能の版だけを上げて配っても、古いプロセスに合流せず入れ替わる")
     copy = home / "app_copy"
     # src-tauri\target(デスクトップ版の作りかけ。数 GB)は要らない。写すと試験の場所があふれる
     shutil.copytree(str(ROOT), str(copy), ignore=shutil.ignore_patterns(
         ".git", "__pycache__", ".pytest_cache", "配布設定", "export", "target", "node_modules"))
-    with socket.socket() as s3:
-        s3.bind(("127.0.0.1", 0)); port = s3.getsockname()[1]
-    data = json.loads(conf.read_text(encoding="utf-8"))
-    data["server"]["roles"]["main"]["port"] = port
-    # 本番(config/app.json)と同じく予備の番号を使う。止めた直後は前の番号が
-    # すぐには空かないことがあり、そのときは次の番号で立つ
-    data["server"]["port_retry"] = 3
-    conf.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    base = "http://127.0.0.1:%d" % port
+    env_copy = dict(env, COIL_PACKING_TOOLS_ROOT=str(copy))
 
-    def wait_ready(want=None, pid=None):
-        url_base = None
-        for _ in range(300):
-            try:
-                if pid is not None:
-                    lk = json.loads((local / "runtime" / "main.lock").read_text(encoding="utf-8"))
-                    if lk.get("pid") != pid:
-                        raise ValueError("まだ前のロック")
-                    url_base = "http://127.0.0.1:%d" % lk["port"]
-                req = urllib.request.Request((url_base or base) + "/api/health")
-                with opener.open(req, timeout=5) as r:
-                    h = json.loads(r.read().decode("utf-8"))
-                if h.get("ready") and (want is None or want in h.get("version_set", "")):
-                    return h
-            except Exception:
-                pass
-            time.sleep(0.3)
-        return None
+    def health_of(r):
+        nonlocal base
+        base = r.url.rstrip("/")
+        return json.loads(get("/api/health")[1]) if r.url else {}
 
-    old = subprocess.Popen([sys.executable, str(copy / "start_app.py"), "--no-browser"], cwd=str(home),
-                           env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    h_old = wait_ready()
-    check("写しが起動し、版の組を答える", bool(h_old) and "details=" in h_old.get("version_set", ""),
-          (h_old or {}).get("version_set", ""))
+    old = exe_shell.Running(env_copy, home)
+    old.wait_for("ready")
+    h_old = health_of(old)
+    check("写しが起動し、版の組を答える", "details=" in h_old.get("version_set", ""), h_old.get("version_set", ""))
     app_json = copy / "modules" / "packing_details" / "config" / "app.json"
     meta = json.loads(app_json.read_text(encoding="utf-8"))
-    before = meta["version"]; meta["version"] = "9.9.9"
-    app_json.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
-    new = subprocess.Popen([sys.executable, str(copy / "start_app.py"), "--no-browser"], cwd=str(home),
-                           env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    h_new = wait_ready("details=9.9.9", pid=new.pid)
-    try:
-        old.wait(timeout=20); old_gone = True
-    except subprocess.TimeoutExpired:
-        old_gone = False; old.kill()
+
+    def set_version(text):
+        meta["version"] = text
+        app_json.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    set_version("9.9.8")
+    post("/api/alive", {**alive, "unsaved": ["ペナラベル: 新検番"], "fields": []})
+    time.sleep(1.5)
+    keep = exe_shell.Running(env_copy, home)
+    keep.proc.wait(timeout=60)
+    check("版が違っても、古い版に保存していない入力があれば止めずにそちらを使う", old.proc.poll() is None
+          and keep.proc.returncode == 0 and keep.wait_for("ready", timeout=5).get("url") == old.url)
+    post("/api/alive", {**alive, "leaving": True})
+    time.sleep(1.5)
+    set_version("9.9.9")
+    new = exe_shell.Running(env_copy, home)
+    got = new.wait_for("ready")
+    h_new = health_of(new)
     check("統合ツールの版は同じでも、梱包明細の版が違えば入れ替わる",
-          bool(h_new) and old_gone and h_new.get("pid") == new.pid and h_new.get("version") == h_old.get("version"),
-          (h_new or {}).get("version_set", ""))
-    subprocess.run([sys.executable, str(copy / "process_manager.py")], cwd=str(home), env=env,
-                   capture_output=True, text=True, timeout=60)
-    try:
-        new.wait(timeout=15)
-    except subprocess.TimeoutExpired:
-        new.kill()
-    out_old = old.communicate(timeout=10)[0]; out_new = new.communicate(timeout=10)[0]
-    if not (h_new and old_gone):
-        print("--- 古いほう ---"); print(out_old[-1200:]); print("--- 新しいほう ---"); print(out_new[-1500:])
+          old.proc.poll() is not None and got.get("reused") is False and "details=9.9.9" in h_new.get("version_set", "")
+          and h_new.get("version") == h_old.get("version"), h_new.get("version_set", ""))
+    exe_shell.call(env_copy, home, "--stop", "--force")
     log_text = "".join(p.read_text(encoding="utf-8") for p in (local / "logs").rglob("*.log"))
-    check("ログに何の版が違ったかが残る", "別の版を終わらせました(梱包明細 %s → 9.9.9)" % before in log_text)
+    check("ログに何の版を入れ替えたかが残る", "を立て直します: 0" in log_text)
+
+    print("■ 1.2.83 以前のブラウザ版(Python がポートで待ち受ける)が動いているとき")
+    with socket.socket() as s4:
+        s4.bind(("127.0.0.1", 0)); port = s4.getsockname()[1]
+    data = json.loads(conf.read_text(encoding="utf-8"))
+    data["server"]["roles"]["main"]["port"] = port
+    conf.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    legacy = subprocess.Popen([sys.executable, str(ROOT / "start_app.py"), "--no-browser"], cwd=str(home),
+                              env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = "http://127.0.0.1:%d" % port
+    for _ in range(300):
+        try:
+            if json.loads(get("/api/health")[1]).get("ready"):
+                break
+        except Exception:
+            pass
+        time.sleep(0.2)
+    joined = exe_shell.Running(env, home)
+    joined.proc.wait(timeout=60)
+    check("合流する(その URL で ready・reused)", joined.proc.returncode == 0
+          and joined.wait_for("ready", timeout=5).get("reused") is True and joined.url == base + "/", joined.url)
+    code, line = exe_shell.call(env, home, "--stop")
+    try:
+        legacy.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        legacy.kill(); code = -1
+    check("--stop で止められる", code == 0, line)
     check("ログに起動した版の一覧が残る", "版: コイル梱包ツール" in log_text and "梱包明細 9.9.9" in log_text)
     check("参照パスと手元の写しの見比べ(15 分おき)が始まる(統合 1.2.77)",
           "参照パスと手元の写しの見比べを 15 分おきに行います" in log_text)
@@ -410,8 +411,6 @@ def main(argv=None) -> int:
     print("=" * 76)
     ng = [r for r in results if not r[1]]
     print("結果: %d 項目中 %d 件 NG" % (len(results), len(ng)))
-    if out.strip():
-        print("--- start_app の出力 ---"); print(out[-1500:])
     return 1 if ng else 0
 
 

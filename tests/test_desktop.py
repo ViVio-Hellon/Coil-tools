@@ -137,7 +137,7 @@ class DesktopLockTest(unittest.TestCase):
                 mock.patch.object(start_app, "log_environment"):
             with self.assertRaises(start_app.StartupError) as caught:
                 start_app.start("main", open_browser=False)
-        self.assertIn("デスクトップ版", str(caught.exception))
+        self.assertIn("コイル梱包ツール.exe", str(caught.exception))
         pick.assert_not_called()
 
 

@@ -291,6 +291,26 @@
     return true;
   }
 
+  // 起動時の取り込みの帯。続いているあいだは短い間隔で聞き、終わったら3機能の画面に知らせる
+  var IMPORT_POLL_MS = 2000, importTimer = 0, importing = false;
+  function showImporting(names) {
+    var band = $("importing");
+    if (!band) return;
+    var on = !!(names && names.length) && !stopped;
+    band.hidden = !on;
+    if (on) $("importingWhat").textContent = names.join("・");
+    clearTimeout(importTimer);
+    if (on) importTimer = setTimeout(health, IMPORT_POLL_MS);
+    if (importing && !on) {
+      panes.forEach(function (p) {
+        var frame = p.querySelector("iframe");
+        try { frame.contentWindow.postMessage({ type: "cpt:imported" }, location.origin); }
+        catch (e) { /* 開いていない画面は、開いたときに新しい */ }
+      });
+    }
+    importing = on;
+  }
+
   function health() {
     return fetch("/api/health", { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
@@ -302,6 +322,7 @@
         misses = 0;
         setOffline(false);
         setConn("ok", "接続OK");
+        showImporting(j.importing);
         return true;
       })
       .catch(function () {
@@ -325,8 +346,20 @@
     var body = { state: visibility(), client: CLIENT };
     // 外からの停止のとき、入口が「閉じる前の頼み」を出す相手(ブラウザ版だけ。統合 1.2.5)
     if (!DESKTOP) body.page = CLIENT;
+    // 保存していない入力(外から止める頼み・自動終了の判断と、強制で止めるときの控えに使う)
+    var now = screensNow();
+    body.unsaved = now.labels;
+    body.fields = now.fields;
+    unsavedSent = JSON.stringify(now);
     Object.keys(extra || {}).forEach(function (k) { body[k] = extra[k]; });
     return JSON.stringify(body);
+  }
+
+  // 変わったら心拍を待たずに送る(1秒ごとに見る)
+  var unsavedSent = "";
+  function watchUnsaved() {
+    if (stopped) return;
+    if (JSON.stringify(screensNow()) !== unsavedSent) alive({ reason: "timer" });
   }
 
   function beacon(extra) {
@@ -470,6 +503,7 @@
     var label = $("stoppedText");
     if (label && text) label.textContent = text;
     var band = $("rsBanner"); if (band) band.hidden = true;
+    showImporting([]);
     setConn("", "終了しました");
     var box = $("stopped"); if (box) box.hidden = false;
     panes.forEach(function (p) { p.hidden = true; });
@@ -531,6 +565,8 @@
           { cache: "no-store", headers: { "X-Tool-Token": TOKEN } })
       .then(function (r) { return r.ok ? r.json() : {}; })
       .then(function (j) {
+        // 外(ランチャー・stop.bat)から止まることになった
+        if (j && j.stopping) { markStopped(""); return; }
         var seq = Number((j && j.seq) || 0);
         if (!seq || seq === closeAnswered || closeAsking || stopped) return;
         closeAsking = seq;
@@ -771,6 +807,7 @@
   alive({ reason: "open", replaces: previous });
   setInterval(function () { alive({ reason: "timer" }); }, S.alivePollMs || 20000);
   if (!DESKTOP) setInterval(watchCloseAsk, 1000);
+  setInterval(watchUnsaved, 1000);
   rsPoll();
   setInterval(rsPoll, RS_POLL_MS);
   setInterval(rsCountdown, 1000);

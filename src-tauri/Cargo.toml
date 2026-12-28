@@ -1,7 +1,10 @@
-# コイル梱包ツール デスクトップ版の外枠(Rust/Tauri)。業務の処理は Python(`bridge.py`)が持つ。
-# ここが持つのは: 窓・Python の起動と監視・多重起動の防止・終了の確認・帳票の窓・
-# 静的ファイルを返す(Python を通さない)。python-web-tools VER4.0.0 の作りを移した。
+# コイル梱包ツールの外枠(Rust/Tauri)。窓もブラウザ版(--browser)もこの1つの exe。
+# ここが持つのは窓まわりだけ。起動・停止・状態・要求の振り分け・Python との通り道は core/(coil-core)。
+# 業務の処理はまだ Python(`bridge.py`)が持つ(docs/Rust移行台帳.md の順に移す)。
 # 詳しくは docs/デスクトップ版.md
+[workspace]
+members = ["core"]
+
 [package]
 name = "coil-packing-tools-desktop"
 version = "1.2.83"
@@ -21,11 +24,11 @@ custom-protocol = ["tauri/custom-protocol"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+# 窓と関係の無い部分(起動・停止・状態・振り分け・Python との通り道)
+coil-core = { path = "core" }
 tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-opener = "2"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 
 [profile.release]
 opt-level = "s"

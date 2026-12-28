@@ -57,6 +57,26 @@ def busy_labels() -> list[str]:
     return list(jobs.get_registry().busy_labels())
 
 
+#: 起動時の自動取り込みのジョブ
+_boot_job = None
+
+
+def importing() -> bool:
+    """起動時の取り込みがまだ続いているか(統合画面の帯)。"""
+    return _boot_job is not None and _boot_job.is_running
+
+
+def has_copy() -> bool:
+    """前に取り込んだ表が手元にそろっているか。あれば、取り込みを待たずに画面を開いてよい。
+
+    取り込みの途中の「計算Start」はもともと断る(表の間で新旧が混ざるため)。
+    """
+    from .coil_tool import data_sync, db
+    with db.connect() as conn:
+        done = data_sync.last_import(conn)
+    return all(table in done for table in data_sync.expected_tables())
+
+
 def initialize(report) -> Optional[threading.Event]:
     """重い初期化。サーバが立ってから行う。
 
@@ -143,6 +163,7 @@ def _start_auto_import(report, log) -> Optional[threading.Event]:
     統合版でもそのまま ── 走っている間は `busy()` が真になり、停止・自動終了が
     待つ。
     """
+    global _boot_job
     from .coil_tool import config, data_sync, db, jobs, user_settings
 
     if not user_settings.get(config.KEY_AUTO_IMPORT, config.AUTO_IMPORT_DEFAULT):
@@ -161,6 +182,7 @@ def _start_auto_import(report, log) -> Optional[threading.Event]:
         log.warning("すでに処理が走っているため自動取り込みは見送りました")
         return None
 
+    _boot_job = job
     done = threading.Event()
 
     def watch() -> None:

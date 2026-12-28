@@ -102,27 +102,47 @@ def build_material_state(data: dict) -> Any:
 # 書く(強制で止める前)
 # ------------------------------------------------------------------
 def save_before_force() -> list[str]:
-    """保存していない入力を控えに書く。書けたものの呼び名を返す。"""
+    """保存していない入力を控えに書く。書けたものの呼び名を返す(管理者以外停止の期限が来たとき)。"""
+    return save()[1]
+
+
+def _with_control(names: list, values: list) -> tuple[list, list]:
+    """心拍に添えて届いている分も足す(お願いを出した PC の画面は、停止のお願いには答えない)。"""
+    from common import control_state
+    more_names, more_values = control_state.values()
+    if not names and not values:
+        return more_names, more_values
+    return names + [n for n in more_names if n not in names], values or more_values
+
+
+def save() -> tuple[bool, list[str]]:
+    """保存していない入力を控えに書く。`(残せたか, 書いたものの呼び名)`。
+
+    **書くものが無いとき(True・空)と、書けなかったとき(False)を分ける。** 書けなかったのに
+    止めると入力が消えるので、`--stop --force` は False なら止めない(`common/control_state.py`)。
+    """
     from common import remote_stop
-    names, values = remote_stop.screen_values()
+    complete = True
+    names, values = _with_control(*remote_stop.screen_values())
     names = [n for n in names if n != remote_stop.WAITING_SCREEN]
     try:
         material = _material_state()
     except Exception:                         # noqa: BLE001 - 片方が駄目でももう片方は残す
         log.exception("資材計算の作業状態を読めませんでした")
         material = None
+        complete = False
     if not names and not values and material is None:
-        return []
+        return complete, []
     data = {"saved_at": time.time(), "screens": names, "fields": values, "material": material}
     path = keep_dir() / f"{PREFIX}{time.strftime('%Y%m%d-%H%M%S')}.json"
     if not _write(path, data):
-        return []
+        return False, []
     saved = list(names) or (["画面の入力"] if values else [])
     if material is not None:
         saved.append(_material_label(material))
     log.warning("保存していない入力を控えに残しました(管理者以外停止で強制で止める前): %s (%s)",
                 "、".join(saved), path)
-    return saved
+    return complete, saved
 
 
 # ------------------------------------------------------------------

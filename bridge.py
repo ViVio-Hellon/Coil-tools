@@ -1,9 +1,8 @@
-"""デスクトップ版(Tauri)からの入口 ── **ポートを使わない**
+"""外枠(コイル梱包ツール.exe)からの入口 ── **ポートを使わない**
 
-python-web-tools(VER4.0.0)の作りを移した。ブラウザ版(`Start.vbs` → `start_app.py`)は
-127.0.0.1 のポートで待ち受けて、ブラウザから繋いでもらっていた。デスクトップ版では、
-窓を持つ外枠(Rust/Tauri、`src-tauri/`)がこのプロセスを子として起動し、
-**標準入出力**で要求を渡す。ソケットは1つも開かない。
+窓(デスクトップ版)でもブラウザ版(`--browser`)でも、外枠(Rust、`src-tauri/`)がこのプロセスを
+子として起動し、**標準入出力**で要求を渡す。ブラウザ版の待ち受け(127.0.0.1)は外枠が持つので、
+Python はソケットを1つも開かない。どちらで起こされたかは `common/shell.py`。
 
     外枠(Rust) ──標準入力──▶ bridge.py ──▶ 統合アプリ(Flask を WSGI として呼ぶだけ)
                ◀──標準出力──
@@ -24,8 +23,14 @@ Flask は「URL を関数に振り分ける部品」として使い続ける(3�
 
 【知らせ】
     started  … 受け付けを始めた(待機画面を出せる)。`static` に静的ファイルの置き場所
+    stage    … 準備の何をしているか(`text`)
+    ready    … 業務画面を開ける(1回だけ)
+    state    … 残っているもの(`left`: 処理中・保存していない入力)と、管理者以外停止中か(`admin_stop`)。
+               変わるたびに
+    failed   … 起動できない。理由の画面は Python が出し続ける(`message` `hint` `code`)
+    existing … 1.2.83 以前のブラウザ版が動いていて止められない(`url` `pid`)
     quit     … 終了してよい(画面の「終了」・閉じる確認を通った)
-    fatal    … 起動できない(`message` `hint` `log_dir`)。外枠が理由を画面に出す
+    fatal    … 起動できず、もう答えない(`message` `hint` `log_dir` `code`)。外枠が理由を画面に出す
 
 【標準出力を守る】
 やりとりに使う標準出力へ、ほかの誰かが1文字でも書くと、以降すべてずれる。
@@ -186,6 +191,7 @@ def make_server_class():
     違うのは「どう待ち受けて、どう止めるか」だけ。ここで遅れて読むのは、
     `server` が統合アプリを読むので、標準出力を守ったあとにしたいから。
     """
+    from common import app_config, control_state, shell
     from server import AppServer
 
     class BridgeServer(AppServer):
@@ -198,23 +204,45 @@ def make_server_class():
             import werkzeug  # noqa: F401
             import werkzeug.datastructures  # noqa: F401
             import werkzeug.test  # noqa: F401
-            super().__init__(mode, 0, token=token)
+            super().__init__(mode, shell.port(), token=token)
             self.writer = writer
             self.reader = reader
-            self.url = f"http://{DEFAULT_HOST}/"
+            self.url = (f"http://{app_config.host()}:{self.port}/" if self.port
+                        else f"http://{DEFAULT_HOST}/")
+            self._told_ready = False
             self.static_map: list = []
+
+        def tell(self, event: str, **fields: Any) -> None:
+            """外枠へ知らせる。外枠が先に終わっていれば何もしない。"""
+            try:
+                self.writer.event(event, **fields)
+            except (BrokenPipeError, OSError):
+                pass
 
         def build(self) -> None:
             super().build()
-            # 画面は外枠の窓から来る。Host の確認(DNS リバインディング対策)は
-            # TCP の待ち受けのためのものなので、外枠の宛先名を足すだけにする
-            self.app.config["BRIDGE"] = True
-            # ポートは使わない。3機能の「このアプリについて」などは 0 を「なし」と出す
-            self.app.config["PORT"] = 0
-            try:
-                self.writer.event("static", static=static_map(self.app))
-            except (BrokenPipeError, OSError):
-                pass
+            # 窓の画面は外枠の中だけの宛先(app.localhost)から来る。Host の確認に宛先名を足し、
+            # 窓まわりのスクリプト(desktop.js)を差し込む。ブラウザ版ではどちらもしない
+            self.app.config["BRIDGE"] = shell.kind() != shell.BROWSER
+            # 窓はポートを使わない。3機能の「このアプリについて」などは 0 を「なし」と出す
+            self.app.config["PORT"] = self.port
+            self.tell("static", static=static_map(self.app))
+
+        def mark_stage(self, stage: str, key: str = "prepare") -> None:
+            super().mark_stage(stage, key)
+            self.tell("stage", text=stage)
+
+        def mark_ready(self, ready: bool = True, *, stage: str = "起動完了") -> None:
+            super().mark_ready(ready, stage=stage)
+            if ready and self.app is not None and not self._told_ready:
+                self._told_ready = True
+                # 残っているものを先に(ready を受けてすぐ --status を呼ばれても食い違わない)
+                self.tell("state", left=control_state.left(), admin_stop=control_state.admin_stop())
+                self.tell("ready")
+
+        def mark_failed(self, message: str, *, code: str = "internal") -> None:
+            super().mark_failed(message, code=code)
+            self.tell("failed", message=message, hint="", code=code)
 
         def serve_forever(self) -> None:
             """標準入力から要求を読み、別スレッドで答える。相手が閉じたら終わる。"""
@@ -237,6 +265,8 @@ def make_server_class():
 
             log.info("外枠からの要求を受け付けます(ポートは使いません)")
             self.writer.event("started")
+            watch = control_state.start(
+                lambda left, admin_stop: self.writer.event("state", left=left, admin_stop=admin_stop))
             try:
                 while not self._stop_requested:
                     try:
@@ -249,6 +279,7 @@ def make_server_class():
                         break
                     pool.submit(answer, *frame)
             finally:
+                watch.set()
                 pool.shutdown(wait=True, cancel_futures=False)
                 self._stop_requested = True
                 self._stopped.set()
@@ -259,10 +290,7 @@ def make_server_class():
                 if self._stop_requested:
                     return
                 self._stop_requested = True
-            try:
-                self.writer.event("quit")
-            except (BrokenPipeError, OSError):
-                pass
+            self.tell("quit")
             self._stopped.set()
 
     return BridgeServer
@@ -277,6 +305,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     reader = sys.stdin.buffer
 
     import start_app
+    from common import shell
 
     def fatal(error: "start_app.StartupError") -> int:
         try:
@@ -289,16 +318,24 @@ def main(argv: Optional[list[str]] = None) -> int:
             start_app.log().error("起動に失敗: %s / %s", error, error.hint)
         except Exception:                         # noqa: BLE001
             pass
-        writer.event("fatal", message=str(error), hint=error.hint, log_dir=log_dir)
+        writer.event("fatal", message=str(error), hint=error.hint, log_dir=log_dir, code=error.code)
         return 1
 
+    if shell.diagnostic():
+        from common import logging_utils
+        logging_utils.set_diagnostic(True)
     try:
         start_app.run_environment_checks(bridge=True)
+    except start_app.StartupError as exc:
+        exc.code = "config_error"
+        return fatal(exc)
+    try:
         return start_app.start_bridge(
             os.environ.get("COIL_PACKING_TOOLS_MODE", start_app.AUTO),
             token=os.environ.get("COIL_PACKING_TOOLS_TOKEN", ""),
             server_factory=lambda mode, token: make_server_class()(
-                mode, token, writer, reader))
+                mode, token, writer, reader),
+            on_existing=lambda url, pid: writer.event("existing", url=url, pid=pid))
     except start_app.StartupError as exc:
         return fatal(exc)
     except Exception as exc:                      # noqa: BLE001 - 理由を外枠へ渡す

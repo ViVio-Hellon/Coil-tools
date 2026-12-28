@@ -35,7 +35,7 @@ import threading
 import time
 from typing import Any, Callable, Optional
 
-from common import app_config, boot_screen
+from common import app_config, boot_screen, shell
 from common.logging_utils import get_logger
 
 log = get_logger("coil_packing_tools", "boot_server")
@@ -104,7 +104,7 @@ class BootApp:
             "version": app_config.version(),
             "mode": self.mode,
             "port": self.port,
-            "pid": _pid(),
+            "pid": shell.pid(),
             "ready": False,
             "stage": self.stage,
             "stage_key": self.stage_key,
@@ -121,6 +121,8 @@ class BootApp:
             return _json(start_response, self.health())
         if path == "/api/shutdown":
             return self._shutdown(environ, start_response)
+        if path == "/api/control/stop":
+            return self._control_stop(environ, start_response)
         if path == "/" or path == "":
             body = self.page()
             start_response("200 OK", [
@@ -133,6 +135,25 @@ class BootApp:
         # 業務の要求。まだ答えられないので、そう言う
         return _json(start_response, _NOT_READY, status="503 Service Unavailable")
 
+
+    def _control_stop(self, environ: dict, start_response: Callable) -> list:
+        """外枠からの「止めてよいか」。組み立てている途中は答えない(503。外枠はそのまま止める)。
+
+        理由を出したまま残っているとき(管理者以外停止モード中など)だけ、本体と同じ決まりで答える。
+        """
+        given = str(environ.get("HTTP_X_TOOL_TOKEN") or "")
+        if not (self.token and hmac.compare_digest(given, self.token)):
+            return _json(start_response, {"error": {"code": "token", "message": "トークンが違います"}},
+                         status="403 Forbidden")
+        if not self.startup_error:
+            return _json(start_response, _NOT_READY, status="503 Service Unavailable")
+        from common import control_state
+        try:
+            size = int(environ.get("CONTENT_LENGTH") or 0)
+            body = json.loads(environ["wsgi.input"].read(size) or b"{}")
+        except (ValueError, KeyError):
+            body = {}
+        return _json(start_response, control_state.answer(bool(body.get("force"))))
 
     def _shutdown(self, environ: dict, start_response: Callable) -> list:
         """止める合図。**トークンが合うときだけ**終わる(ほかのアプリ・ページから落とされない)。"""
@@ -188,8 +209,3 @@ def _json(start_response: Callable, body: dict, *, status: str = "200 OK") -> li
         ("Cache-Control", "no-store"),
     ])
     return [raw]
-
-
-def _pid() -> int:
-    import os
-    return os.getpid()

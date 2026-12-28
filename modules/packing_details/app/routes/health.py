@@ -7,7 +7,6 @@
 """
 from __future__ import annotations
 
-import os
 import platform
 import sys
 import threading
@@ -18,6 +17,7 @@ from flask import Blueprint, current_app, jsonify, redirect, request
 # `config` は関数の中で `current_app.config` に使っているので、
 # 別名で入れる
 from common import app_config as _integrated_app_config
+from common import shell
 from modules.packing_details.meisai import app_config, screen
 from modules.packing_details.meisai import config as app_paths
 from modules.packing_details.meisai.logging_utils import get_logger
@@ -103,7 +103,7 @@ def health():
         "db_path_problem": app_paths.db_path_problem(),
         "mode": config["MODE"],
         "port": config["PORT"],
-        "pid": os.getpid(),
+        "pid": shell.pid(),
         "ready": bool(config["READY"]),
         "stage": config["STAGE"],
         "stage_key": config.get("STAGE_KEY", "prepare"),
@@ -167,7 +167,7 @@ def alive():
 
     # `pid` を返すのは、**前に戻った画面が「裏で開き直されていないか」を
     # 確かめるため。** 違っていたら、その画面のトークンはもう通らない
-    out = {"ok": True, "holds": holds, "pid": os.getpid()}
+    out = {"ok": True, "holds": holds, "pid": shell.pid()}
     watch = idle_exit.get()
     if watch is None:
         return jsonify({**out, "watching": False})

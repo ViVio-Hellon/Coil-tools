@@ -57,14 +57,55 @@
 
 <!-- AUTO:GIT START (圧縮のたびに hook が書き換える。手で書かない) -->
 ## 自動記録(最後の圧縮の直前)
-- 日時: 2026-12-28 06:59:03 / 圧縮: auto / ブランチ: claude/pensive-keller-gkodmu
+- 日時: 2026-12-28 07:27:31 / 圧縮: auto / ブランチ: claude/pensive-keller-gkodmu
 
 未コミットの変更:
 ```
 M .claude/SESSION_STATE.md
+ M Start.vbs
+ M app.py
+ M boot_server.py
+ M bridge.py
+ M common/idle_exit.py
+ M common/stop_keep.py
+ M modules/packing_details/__init__.py
+ M modules/packing_details/app/routes/health.py
+ M modules/packing_details/app/routes/meisai.py
+ M modules/packing_details/app/static/js/meisai.js
+ M modules/packing_details/meisai/data_sync.py
+ M modules/packing_material_calculation/__init__.py
+ M modules/packing_material_calculation/app/static/js/core.js
+ M modules/packing_pena_label/app/routes/api.py
+ M modules/packing_pena_label/app/routes/pages.py
+ M server.py
+ M src-tauri/Cargo.lock
+ M src-tauri/Cargo.toml
+RM src-tauri/src/bridge.rs -> src-tauri/core/src/bridge.rs
+RM src-tauri/src/pages.rs -> src-tauri/core/src/pages.rs
+ M src-tauri/src/main.rs
+ M start.bat
+ M start_app.py
+ M static/js/shell.js
+ M stop.bat
+ M templates/base.html
+ M tests/test_bridge.py
+ M tests/test_desktop.py
+ M tests/test_launch_files.py
+ M tests/test_remote_stop.py
+ M tools/e2e_scenarios.py
+ M tools/smoke_shell.py
+?? common/control_state.py
+?? common/shell.py
+?? launcher_check.bat
+?? launcher_stop.bat
+?? src-tauri/core/Cargo.toml
+?? src-tauri/core/src/bin/
+?? src-tauri/core/src/cli.rs
+... ほか 13 件
 ```
 直近のコミット:
 ```
+7e3bda2 SESSION_STATE: 第1段の実装に入る(照合の決定を記録)
 d307cd7 SESSION_STATE: 指示3 第1段の照合を報告、利用者の答え待ち
 715344a SESSION_STATE: 1.2.83 の CI 結果
 1d24dd4 統合 1.2.83 / 梱包明細 0.13.49 / 資材計算 0.2.42: 第1パスを3回見てから第2パスへ(38a4e2f)の版・変更履歴
@@ -72,6 +113,5 @@ d307cd7 SESSION_STATE: 指示3 第1段の照合を報告、利用者の答え待
 fd4d6b3 Claude Code: 圧縮前後の作業状態引き継ぎ(SESSION_STATE.md と PreCompact/SessionStart hook)
 3c69d70 CI: ブラウザ版の通し試験の画面の写真は、落ちたときだけ残す
 934dbe8 統合 1.2.82 / 梱包明細 0.13.48: ロットを引き直すとき、前の知らせ・前のロットの表示を残さない
-4b944d2 統合 1.2.81 / ペナラベル 1.5.62: 打った欄を差し替えで空に戻さない直し(84b8ea5)の版・変更履歴
 ```
 <!-- AUTO:GIT END -->

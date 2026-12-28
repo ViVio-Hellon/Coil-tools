@@ -48,9 +48,9 @@ from flask import (Blueprint, Flask, current_app, g, jsonify, redirect, render_t
 from markupsafe import escape
 from werkzeug.exceptions import HTTPException
 
-from common import (app_config, boot_screen, close_ask, idle_exit, incidents, local_settings,
-                    log_distribution, logging_utils, manual, modes, remote_stop, security,
-                    versions)
+from common import (app_config, boot_screen, close_ask, control_state, idle_exit, incidents,
+                    local_settings, log_distribution, logging_utils, manual, modes, remote_stop,
+                    security, shell, versions)
 from common.logging_utils import get_logger
 
 log = get_logger("coil_packing_tools", "app")
@@ -532,7 +532,7 @@ def _shell_blueprint() -> Blueprint:
             version_label=app_config.version_label(),
             token=conf["TOKEN"],
             tabs=conf["MODULES"],
-            server_pid=os.getpid(),
+            server_pid=shell.pid(),
             alive_poll_ms=idle_exit.HEARTBEAT_MS,
             health_poll_ms=app_config.health_poll_seconds() * 1000,
             theme=local_settings.theme(),
@@ -558,7 +558,9 @@ def _shell_blueprint() -> Blueprint:
             "app_root": str(app_config.APP_ROOT),
             "mode": conf["MODE"],
             "port": conf["PORT"],
-            "pid": os.getpid(),
+            "pid": shell.pid(),
+            # 起動時の取り込みが続いている機能(準備完了のあとも続くことがある。帯に出す)
+            "importing": importing_labels(),
             "ready": bool(conf["READY"]),
             "stage": conf["STAGE"],
             "stage_key": conf.get("STAGE_KEY", "prepare"),
@@ -608,6 +610,11 @@ def _shell_blueprint() -> Blueprint:
         replaces = str(body.get("replaces", ""))
         watching = idle_exit.signal(client=client, leaving=leaving, hidden=hidden,
                                     replaces=replaces)
+        # 保存していない入力(外から止める頼み・自動終了・管理者以外停止の控えが使う)
+        labels = body.get("unsaved") if isinstance(body.get("unsaved"), list) else None
+        values = body.get("fields") if isinstance(body.get("fields"), list) else None
+        control_state.page(client, hidden=hidden, leaving=leaving, replaces=replaces,
+                           labels=labels, fields=values)
         if leaving and client:
             remote_stop.page_gone(client)     # 閉じた画面の答えはもう待たない(管理者以外停止)
         # 外からの停止のとき「閉じる前の頼み」を出す相手(ブラウザ版の統合画面だけが `page` を送る)
@@ -618,7 +625,7 @@ def _shell_blueprint() -> Blueprint:
                 asks.gone(page)       # 画面を閉じた(sendBeacon)。もう頼まない
             else:
                 asks.seen(page)
-        return jsonify({"ok": True, "pid": os.getpid(), "watching": watching})
+        return jsonify({"ok": True, "pid": shell.pid(), "watching": watching})
 
     @bp.get("/api/close-ask")
     def close_ask_poll():
@@ -629,7 +636,21 @@ def _shell_blueprint() -> Blueprint:
         asks = current_app.config["CLOSE_ASK"]
         page = request.args.get("page", "")
         asks.seen(page)
-        return jsonify({"ok": True, "seq": asks.pending(page)})
+        return jsonify({"ok": True, "seq": asks.pending(page),
+                        "stopping": control_state.stopping()})
+
+    @bp.post("/api/control/stop")
+    def control_stop():
+        """外枠(コイル梱包ツール.exe --stop)からの「止めてよいか」。**ここでは止めない。**
+
+        答えが 0 なら、外枠が画面の「終了しました」を待ってから終わらせる。3 なら止めない
+        (理由つき)。画面へ確認の窓は出さない(連携契約 v1 §6・§10)。
+        """
+        denied = _need_token()
+        if denied:
+            return denied
+        body = request.get_json(silent=True) or {}
+        return jsonify(control_state.answer(bool(body.get("force"))))
 
     @bp.post("/api/close-answer")
     def close_answer():
@@ -1138,6 +1159,19 @@ def on_wake(gap_sec: float) -> None:
         except Exception:                         # noqa: BLE001 - 1つの失敗でほかを止めない
             log.exception("スリープからの戻りの後始末に失敗しました: %s",
                           getattr(module, "LABEL", None) or getattr(module, "__name__", "?"))
+
+
+def importing_labels() -> list[str]:
+    """起動時の取り込みがまだ続いている機能の名前。"""
+    names = []
+    for module in all_modules():
+        check = getattr(module, "importing", None)
+        try:
+            if check is not None and check():
+                names.append(module.LABEL)
+        except Exception:                         # noqa: BLE001 - 帯のために画面を止めない
+            log.debug("取り込み中か確かめられませんでした: %s", module.LABEL, exc_info=True)
+    return names
 
 
 def busy() -> bool:

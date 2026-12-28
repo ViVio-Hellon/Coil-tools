@@ -32,7 +32,6 @@ VBA のボタン・イベントと1対1で対応させてある。
 """
 from __future__ import annotations
 
-import os
 import threading
 import time
 from urllib.parse import quote
@@ -40,6 +39,7 @@ from urllib.parse import quote
 from flask import (Blueprint, Response, current_app, jsonify, render_template,
                    request)
 
+from common import shell
 from modules.packing_details.meisai import (config, data_sync, db, history_repo, idle_exit,
                     meisai_service, qa_mark, report, screen, session, slip_history,
                     strand_service, work_record)
@@ -110,7 +110,7 @@ def page():
         # 自動終了の待ち時間だけ変えたときに食い違う
         alive_poll_ms=idle_exit.HEARTBEAT_MS,
         # 前に戻ったとき「裏で開き直されていないか」を確かめる目印
-        server_pid=os.getpid(),
+        server_pid=shell.pid(),
         health_poll_ms=15_000,
         jousu_max=config.JOUSU_MAX,
         stack_limit=config.STACK_LIMIT,
@@ -358,6 +358,14 @@ def _guard(conn, board, action: str):
 # ==================================================================
 # ロット (VBA `txtLotNo_Change`)
 # ==================================================================
+def _importing_message(conn) -> str:
+    asof = "・".join(f"{s['table']} {s['as_of_short']}" for s in data_sync.stamps(conn, check=False)
+                    if s.get("as_of_short"))
+    return ("最新の台帳を取り込んでいる途中です。いま引くと、前に取り込んだ台帳の内容になります"
+            f"({asof or 'まだ一度も取り込んでいません'})。\n"
+            "このまま引きますか？(「いいえ」なら、取り込み中の帯が消えてからもう一度入れてください)")
+
+
 @bp.post("/api/lot")
 def open_lot():
     """ロット番号で検索する。
@@ -382,6 +390,11 @@ def open_lot():
         refused = _guard(conn, board, "lot")
         if refused:
             return refused
+
+    if data_sync.boot_importing() and not body.get("importing_ok"):
+        # 起動時の取り込みを待たずに画面を開けるようにした(統合 1.3.0)。終わるまでは前に取り込んだ
+        # 台帳なので、**古いまま黙って引かせない**。前のロットを閉じる前に尋ねる
+        return jsonify({"ok": False, "confirm": "importing", "message": _importing_message(conn)})
 
     previous = history_repo.current_lot(conn)
     if previous and previous != lot_no:
@@ -1059,8 +1072,11 @@ def import_check():
     """
     with _progress_lock:
         running = _progress["running"]
-    if running:
-        return jsonify({"ok": True, "newer": [], "checked": False})
+    # いま手元にある台帳の時点。起動時の取り込みが終わったとき、画面が帯を新しくするのに使う
+    conn = get_db()
+    now = {"stamps": data_sync.stamps(conn, check=False), "has_data": data_sync.has_lot_data(conn)}
+    if running or data_sync.boot_importing():
+        return jsonify({"ok": True, "newer": [], "checked": False, **now})
     box: dict = {}
 
     def look() -> None:
@@ -1076,9 +1092,9 @@ def import_check():
     if "marks" not in box:
         if "error" in box:
             log.info("新しい台帳があるか確かめられませんでした: %s", box["error"])
-        return jsonify({"ok": True, "newer": [], "checked": False})
-    newer = data_sync.newer_sources(get_db(), box["marks"])
-    return jsonify({"ok": True, "newer": newer, "checked": True,
+        return jsonify({"ok": True, "newer": [], "checked": False, **now})
+    newer = data_sync.newer_sources(conn, box["marks"])
+    return jsonify({"ok": True, "newer": newer, "checked": True, **now,
                     "message": ("新しい台帳があります（" + "・".join(newer) + "）。"
                                 if newer else "")})
 

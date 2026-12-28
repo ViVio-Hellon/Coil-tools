@@ -428,6 +428,15 @@ def is_importing() -> bool:
     return _import_lock.locked()
 
 
+#: 起動時の自動取り込みのあいだ立っている(`modules/packing_details/__init__.py` が立てて下ろす)
+_boot_import = threading.Event()
+
+
+def boot_importing() -> bool:
+    """起動時の自動取り込みが、まだ終わっていないか。"""
+    return _boot_import.is_set()
+
+
 def import_all(conn: sqlite3.Connection, *,
                lot_dir: Optional[Path] = None,
                konpo_dir: Optional[Path] = None,

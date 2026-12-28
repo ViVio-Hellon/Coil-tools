@@ -19,6 +19,8 @@ import threading
 import time
 from typing import Dict, List, Optional
 
+from common import shell
+
 from ..config import code_stamp as _code_stamp
 from ..services import label_layout as LL
 from ..services import size_master as SM
@@ -2750,12 +2752,16 @@ class PageRoutes:
 
     def _launch_guard_text(self) -> str:
         """いま多重起動を防げている根拠を出す(統合アプリの起動基盤が受け持つ)。"""
+        if shell.kind():
+            return "有効（コイル梱包ツール.exe が1台で1つだけ動かす）"
         _path, info = self._launch_guard_info()
         if info is not None and info.pid == os.getpid():
             return "有効（統合アプリのロックをこのプロセスが保持）"
         return "ロックなし（ポートの二重確保はサーバの bind が防ぐ）"
 
     def _launch_guard_hint(self) -> str:
+        if shell.kind():
+            return "窓もブラウザ版も同じ exe が受け持つ（どちらか1つだけ動く）"
         mode = ("SO_EXCLUSIVEADDRUSE（Windows：ポートを自分だけで占有）"
                 if os.name == "nt"
                 else "SO_REUSEADDR（POSIX：待ち受け中のポートは奪われない）")
@@ -2911,7 +2917,7 @@ class PageRoutes:
              "動いているファイルの中身から作った値。"
              "ファイルを差し替えるとここが変わる"),
             ("ポート", str(c.port) if c.port else "なし（デスクトップ版）", ""),
-            ("プロセスID", str(os.getpid()),
+            ("プロセスID", str(shell.pid()),
              "いま画面を出しているプロセス。多重起動の切り分けに使う"),
             ("起動時刻", self._started_at_text(), self._uptime_text()),
             ("多重起動の防止", self._launch_guard_text(), self._launch_guard_hint()),

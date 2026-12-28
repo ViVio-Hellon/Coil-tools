@@ -7,7 +7,7 @@
     python tools/e2e_scenarios.py --only flow     # flow / print / alternate / multitab / storage / master / trail / theme / manual / idle / rapid のどれかだけ
 
 【何をするか】
-本物の起動(`start_app.py`)で統合アプリを立て、実ブラウザ(Chromium)で統合画面を開き、
+本物の起動(外枠 `coil-headless --browser` → `bridge.py`)で統合アプリを立て、実ブラウザ(Chromium)で統合画面を開き、
 **画面を操作して**3機能を使う。取り込み元(仕掛台帳・梱包課共有・梱包資材マスタ)は
 試験用に作る。現場と同じく、梱包明細と資材計算は**同じ台帳フォルダ**を読み、
 梱包明細の共有の設定は**梱包資材マスタのフォルダ**に置く。
@@ -25,7 +25,7 @@
    b. 裏に回して放置(ブラウザがタブを凍結したのと同じ ── 裏に回った合図のあと
       ページの JavaScript を止める)
    c. スリープ(サーバのプロセスも止め、ブラウザも止める)
-   c2. スリープから戻ったが、サーバだけ先に動き、画面は 100 秒止まったまま(統合 1.2.56)
+   c2. スリープから戻ったが、サーバだけ先に動き、画面は 200 秒止まったまま(統合 1.2.56。心拍の猶予 180 秒より長く)
    c3. 確認の窓(confirm)を出したまま 100 秒(統合 1.2.56)
    d. 統合画面を閉じ、帳票の別タブだけを残して放置
    f. 本ツール以外のタブを開き、本ツールのタブが裏で捨てられる → 戻る(読み直し)
@@ -77,6 +77,9 @@ import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import exe_shell  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 results: list = []
@@ -274,25 +277,31 @@ class App:
         return "http://127.0.0.1:%d" % self.port
 
     def start(self, timeout=150):
-        self.proc = subprocess.Popen([sys.executable, str(ROOT / "start_app.py"), "--no-browser"],
-                                     cwd=str(self.home), env=self.env, stdout=subprocess.DEVNULL,
-                                     stderr=subprocess.DEVNULL)
-        lock = self.local / "runtime" / "main.lock"
+        """本番と同じ外枠(ブラウザ版)で立てる。取り込みまで済むのを待つ。"""
+        run = exe_shell.Running(self.env, self.home)
+        self.proc = run.proc
+        ready = run.wait_for("ready", timeout=timeout)
+        if not ready:
+            return None
+        self.port = int(ready["url"].rstrip("/").rsplit(":", 1)[1])
+        self.token = exe_shell.page_token(self.base)
         end = time.monotonic() + timeout
         while time.monotonic() < end:
-            if self.proc.poll() is not None:
-                return None
-            try:
-                info = json.loads(lock.read_text(encoding="utf-8"))
-                if info.get("pid") == self.proc.pid:
-                    self.port, self.token = info["port"], info["token"]
-                    h = self.health()
-                    if h and h.get("ready"):
-                        return h
-            except (OSError, ValueError):
-                pass
+            h = self.health()
+            if h and not h.get("importing"):
+                return h
             time.sleep(0.3)
         return None
+
+    def signal(self, sig) -> None:
+        """スリープの代わりに、外枠と Python の両方を止める・動かす。"""
+        kids = subprocess.run(["pgrep", "-P", str(self.proc.pid)], capture_output=True, text=True).stdout.split()
+        for pid in [self.proc.pid, *map(int, kids)]:
+            os.kill(pid, sig)
+
+    def running(self) -> bool:
+        """外枠に訊いた状態(`--status`)。"""
+        return exe_shell.call(self.env, self.home, "--status")[0] != 1
 
     def health(self):
         try:
@@ -311,9 +320,8 @@ class App:
 
     def stop(self):
         if self.alive():
-            subprocess.run([sys.executable, str(ROOT / "process_manager.py")], cwd=str(self.home),
-                           env=self.env, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=60)
+            if exe_shell.call(self.env, self.home, "--stop")[0] == 3:
+                exe_shell.call(self.env, self.home, "--stop", "--force")
             try:
                 self.proc.wait(timeout=20)
             except subprocess.TimeoutExpired:
@@ -2195,23 +2203,23 @@ def scenario_idle(app: App, ctx, sh: Shell, note: dict, minutes: dict) -> None:
     _after_idle(sh, "放置b(裏→凍結→戻る)")
 
     with Frozen(pages, hide=False):
-        os.kill(app.proc.pid, signal.SIGSTOP)
+        app.signal(signal.SIGSTOP)
         try:
             time.sleep(minutes["sleep"])
         finally:
-            os.kill(app.proc.pid, signal.SIGCONT)
+            app.signal(signal.SIGCONT)
     ok = _hold(app, 20, "c. スリープから戻った直後")
     check("放置c(スリープ): 戻ってもサーバが終わらない", ok, "")
     _after_idle(sh, "放置c(スリープから戻る)")
-    # c2. スリープから戻ったが、サーバだけ先に動き出し、画面は 100 秒止まったまま(統合 1.2.56)。
+    # c2. スリープから戻ったが、サーバだけ先に動き出し、画面は 200 秒止まったまま(統合 1.2.56。心拍の猶予 180 秒より長く)。
     #     以前は戻ってから数え直した 90 秒しか待たず、ブラウザのタブが休止したまま・戻りが遅いと終わった
     with Frozen(pages, hide=False):
-        os.kill(app.proc.pid, signal.SIGSTOP)
+        app.signal(signal.SIGSTOP)
         try:
             time.sleep(20)
         finally:
-            os.kill(app.proc.pid, signal.SIGCONT)
-        ok = _hold(app, 100, "c2. 戻ったがサーバだけ先に動き、画面は止まったまま")
+            app.signal(signal.SIGCONT)
+        ok = _hold(app, 200, "c2. 戻ったがサーバだけ先に動き、画面は止まったまま")
     check("放置c2(スリープから戻り画面だけ遅れる): 画面が止まっていても終わらない", ok, "")
     _after_idle(sh, "放置c2(画面が動き出す)")
     # c3. 確認の窓(confirm)を出したまま 100 秒(統合 1.2.56)。窓のあいだは画面の JavaScript が止まる
@@ -2307,7 +2315,7 @@ def scenario_idle(app: App, ctx, sh: Shell, note: dict, minutes: dict) -> None:
                      if "idle_exit" in l and any(m in l for m in marks)][-60:]:
             print("      " + line)
     check("放置e: 終わったあと多重起動の印(ロック)が残らない",
-          not (app.local / "runtime" / "main.lock").exists(), "")
+          not app.running(), "")
     h = app.start()
     check("放置e: 翌朝と同じく起動し直せる", h, (h or {}).get("pid"))
     sh.page = ctx.new_page()
@@ -2356,7 +2364,7 @@ def main(argv=None) -> int:
     print("=" * 80)
     print("置き場所:", home)
     h = app.start()
-    check("起動して取り込みまで済む(本物の start_app)", h, (h or {}).get("version_set", "起動しない"))
+    check("起動して取り込みまで済む(本物の外枠)", h, (h or {}).get("version_set", "起動しない"))
     if not h:
         return 1
     note: dict = {}

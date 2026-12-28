@@ -58,7 +58,9 @@ def fake_app(base: Path) -> Path:
     (src / "runtime" / "instance.json").write_text("{}", encoding="utf-8")
     (src / "logs").mkdir()
     (src / "logs" / "app.log").write_text("x", encoding="utf-8")
-    # デスクトップ版の外枠のソースと、それを作る仕組み(配らない。統合 1.1.0)
+    # 入口の exe(必ず要る。統合 1.3.0)
+    (src / "CoilPackingTools.exe").write_bytes(b"MZ-app")
+    # 外枠のソースと、それを作る仕組み(配らない。統合 1.1.0)
     (src / "src-tauri" / "src").mkdir(parents=True)
     (src / "src-tauri" / "src" / "main.rs").write_text("fn main() {}", encoding="utf-8")
     (src / ".github" / "workflows").mkdir(parents=True)
@@ -110,7 +112,7 @@ class DistFolderTest(unittest.TestCase):
     def test_bat_files_are_copied_byte_for_byte(self):
         """start.bat / stop.bat は CP932 + CRLF。変換すると壊れる。"""
         self.build()
-        for name in ("start.bat", "stop.bat", "Start.vbs"):
+        for name in ("start.bat", "stop.bat", "launcher_check.bat", "launcher_stop.bat", "Start.vbs"):
             self.assertEqual((self.tool / name).read_bytes(),
                              (self.src / name).read_bytes(), name)
 
@@ -147,7 +149,7 @@ class DistFolderTest(unittest.TestCase):
         (elsewhere / D.SETTINGS_NAME).write_text(json.dumps({
             "format": 1, "settings": {"label_scale_pct": 100.5}}), encoding="utf-8")
         with mock.patch.object(D, "DIR", elsewhere):
-            r = DF.build(self.out)               # root を渡さない＝本番と同じ経路
+            r = DF.build(self.out, exe=self.src / "CoilPackingTools.exe")   # root を渡さない＝本番と同じ経路
         self.assertTrue(r.with_settings)
         self.assertTrue((self.tool / DF.SETTINGS / PENA / D.SETTINGS_NAME).exists(),
                         "配った先が読む名前（配布設定\\packing_pena_label）で入れる")
@@ -269,6 +271,7 @@ class DistFolderTest(unittest.TestCase):
 
     def test_desktop_exe_goes_in_under_its_own_name(self):
         """GitHub Actions が作った exe を直下に置けば「コイル梱包ツール.exe」で入る。"""
+        (self.src / "CoilPackingTools.exe").unlink()
         (self.src / "src-tauri" / "target" / "release").mkdir(parents=True)
         built = self.src / "src-tauri" / "target" / "release" / "CoilPackingTools.exe"
         built.write_bytes(b"MZ-desktop")
@@ -293,11 +296,16 @@ class DistFolderTest(unittest.TestCase):
         with self.assertRaises(DF.BuildRefused):
             self.build(exe=self.base / "無い.exe", force=True)
 
-    def test_without_exe_it_still_builds_and_says_so(self):
-        r = self.build()
-        self.assertFalse((self.tool / DF.EXE_NAME).exists())
-        self.assertTrue(any("CoilPackingTools.exe" in line and "Start.vbs" in line
-                            for line in r.lines), r.lines)
+    def test_without_exe_it_refuses_and_says_what_to_do(self):
+        """Start.vbs も stop.bat も exe を呼ぶだけ。無いまま配ると、何も起動できない(統合 1.3.0)。"""
+        (self.src / "CoilPackingTools.exe").unlink()
+        with self.assertRaises(DF.BuildRefused) as caught:
+            self.build()
+        self.assertIn("CoilPackingTools.exe", str(caught.exception))
+        self.assertFalse(self.out.exists())
+        (self.src / DF.EXE_NAME).write_bytes(b"MZ-field")
+        self.build()
+        self.assertEqual((self.tool / DF.EXE_NAME).read_bytes(), b"MZ-field", "配った先から作り直せる")
 
     def test_zip(self):
         r = self.build(make_zip=True)
@@ -331,7 +339,9 @@ class ToolDirTest(unittest.TestCase):
         base = Path(tempfile.mkdtemp(prefix="dist_tool_"))
         self.addCleanup(_sh.rmtree, base, True)
         out = base / DF.dist_name("9.9.9")
-        r = DF.build(out)
+        exe = base / "CoilPackingTools.exe"
+        exe.write_bytes(b"MZ")
+        r = DF.build(out, exe=exe)
         self.assertEqual(Path(r.out).name, "機側用統合_VER9.9.9")
         # Windows の一時フォルダは短い名前(RUNNER~1)で渡り、build は長い名前に直して返す。実体で比べる
         self.assertEqual(Path(r.tool_dir).resolve(), (out / "機側ツール").resolve())

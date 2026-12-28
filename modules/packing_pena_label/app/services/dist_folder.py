@@ -71,14 +71,16 @@ APP_VERSION = _integrated.version()
 INCLUDE: Tuple[str, ...] = (
     "README.md", "requirements.txt",
     "Start.vbs", "start.bat", "stop.bat",
+    # ランチャーの起動確認・終了の入口(連携契約 v1 §8。統合 1.3.0)
+    "launcher_check.bat", "launcher_stop.bat",
     "start_app.py", "run.py", "app.py", "server.py", "boot_server.py",
     "launch_guard.py", "process_manager.py",
-    # デスクトップ版の入口(exe が子として起動する。統合 1.1.0)
+    # exe が子として起動する Python の入口(窓もブラウザ版も。統合 1.1.0)
     "bridge.py",
     "common", "modules", "config", "templates", "static", "docs", "scripts",
 )
 
-#: デスクトップ版の exe。GitHub Actions(Windows)が作る ``CoilPackingTools.exe`` を、
+#: 入口の exe(窓もブラウザ版も。**必ず入れる**。統合 1.3.0)。GitHub Actions(Windows)が作る ``CoilPackingTools.exe`` を、
 #: 配るときはこの名前でフォルダの直下に置く(押す物が分かる名前にする)。
 #: 外枠のソース(``src-tauri``)と作る仕組み(``.github``)は配らない
 EXE_NAME = "コイル梱包ツール.exe"
@@ -86,6 +88,7 @@ EXE_NAME = "コイル梱包ツール.exe"
 EXE_CANDIDATES: Tuple[str, ...] = (
     "CoilPackingTools.exe",
     "src-tauri/target/release/CoilPackingTools.exe",
+    EXE_NAME,           # 配った先のフォルダから作り直すとき
 )
 
 #: あれば配るもの（無くても作れる）
@@ -230,7 +233,7 @@ def _settings_sources(src_root: Path, root: Optional[Path]) -> list:
 
 
 def find_exe(src_root: Optional[Path] = None) -> Optional[Path]:
-    """デスクトップ版の exe(``EXE_CANDIDATES`` の先に見つかったもの)。無ければ None。"""
+    """入口の exe(``EXE_CANDIDATES`` の先に見つかったもの)。無ければ None。"""
     base = Path(src_root or ROOT)
     for name in EXE_CANDIDATES:
         path = base / name
@@ -244,7 +247,8 @@ def build(out: Optional[Path] = None, *, with_settings: bool = True,
           root: Optional[Path] = None, exe: Optional[Path] = None) -> BuildResult:
     """配布用フォルダを作る。断るときは ``BuildRefused``（理由の文つき）。
 
-    ``exe`` はデスクトップ版の exe(省けば ``find_exe``)。無くてもブラウザ版で動く。
+    ``exe`` は入口の exe(省けば ``find_exe``)。**無ければ断る**(Start.vbs も stop.bat も
+    exe を呼ぶだけになったので、無いと何も起動できない。統合 1.3.0)。
     """
     src_root = (root or ROOT).resolve()
     if exe is not None and not Path(exe).is_file():
@@ -301,16 +305,13 @@ def build(out: Optional[Path] = None, *, with_settings: bool = True,
             lines.append("同梱の Python（runtime フォルダ）はありません。"
                          "配った先に Python が要ります。")
 
-        # デスクトップ版の exe(あれば)。無くてもブラウザ版(Start.vbs)で動く
         exe = Path(exe) if exe is not None else find_exe(src_root)
-        if exe is not None:
-            shutil.copy2(str(exe), str(out / EXE_NAME))
-            lines.append("デスクトップ版を入れました: %s（元: %s）" % (EXE_NAME, exe))
-        else:
-            lines.append("デスクトップ版（exe）は入っていません。GitHub Actions の"
-                         "「デスクトップ版(Windows)」で作った CoilPackingTools.exe を、"
-                         "アプリのフォルダの直下に置いてから作り直してください"
-                         "（無くてもブラウザ版の Start.vbs で動きます）。")
+        if exe is None:
+            raise BuildRefused("入口の exe がありません。GitHub Actions の「デスクトップ版(Windows)」で"
+                               "作った CoilPackingTools.exe を、アプリのフォルダの直下に置いてから"
+                               "作り直してください（Start.vbs も stop.bat もこの exe を呼びます）。")
+        shutil.copy2(str(exe), str(out / EXE_NAME))
+        lines.append("exe を入れました: %s（元: %s）" % (EXE_NAME, exe))
 
         # 配布設定: 入れる/入れないをはっきり決める。**3機能ぶん（と共通）まとめて**。
         # 配った先では各機能が 配布設定\<機能>\ を読むので、入れる先は決まった名前。
@@ -387,20 +388,22 @@ def _memo(lines: List[str]) -> str:
         "  3. scripts\\make_shortcuts.vbs をダブルクリックすると、そのフォルダに",
         "     ショートカットが2つできる（%s(ブラウザ版)・%s(デスクトップ版)）。" % (APP_NAME, APP_NAME),
         "  4. %s で起動する（デスクトップ版。ポートを使いません）。" % EXE_NAME,
-        "     exe が無いとき・動かないときは Start.vbs（ブラウザ版）で起動できます。",
+        "     ブラウザで使うときは Start.vbs（どちらも同じ exe が動きます）。",
         "     配布設定があれば、起動したときに読み込みます",
         "     （その端末ですでに入れてある設定は上書きしません）",
         "     デスクトップ版とブラウザ版は同時には動きません（片方を終えてから）",
         "",
         "以前の版から入れ替えるとき（統合 1.2.64 から: 決まったフォルダを丸ごと上書きする）",
         "  1. 古い版を止める。業務ツール統合ランチャーに登録しているときは［更新のため全 PC で止める］。",
-        "     そうでなければ、デスクトップ版は「終了」、ブラウザ版は stop.bat",
+        "     そうでなければ、画面の「終了」か stop.bat",
         "  2. 置いてある「%s」フォルダへ、新しい「%s」の中身を丸ごと上書きする（名前は変えない）" % (TOOL_DIR, TOOL_DIR),
         "     端末ごとの設定・作業状態・書き出した CSV・記録・ログは %LOCALAPPDATA% の下（PackingDetails・",
         "     PackingPenaLabel・CoilMaterialTool。統合アプリのログは CoilPackingTools）にあるので、",
         "     上書きしても消えません。ツールのフォルダの中には何も書きません",
         "     配布設定（%s\\配布設定\\）は、新しい一式に入っているものに置き換わります" % TOOL_DIR,
         "  3. 起動して確かめる",
+        "  1.2.83 以前の版へ戻すときは、launcher_check.bat と launcher_stop.bat を消してください",
+        "     （前の exe はこの2つの呼び方を知らず、窓が開いてしまいます）",
         "",
         "入れていないもの: tests・tools・.git・src-tauri（exe のソース）・"
         "*.sqlite3（マスタの写しなど）・ログ・起動中の印",

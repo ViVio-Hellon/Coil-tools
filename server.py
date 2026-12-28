@@ -218,6 +218,13 @@ class AppServer:
             self.app.config["STAGE"] = "起動に失敗しました"
         log.error("起動エラー: %s", message)
 
+    def mark_failed(self, message: str, *, code: str = "internal") -> None:
+        """**起動をあきらめた**ことを画面へ伝える(1機能の失敗は `mark_error`)。
+
+        `code` は連携契約 v1 §3 の分類。外枠があるとき(`bridge.py`)だけ使う。
+        """
+        self.mark_error(message)
+
 
 # Winsock の SO_EXCLUSIVEADDRUSE(= ~SO_REUSEADDR、値は -5)
 _SO_EXCLUSIVEADDRUSE = getattr(socket, "SO_EXCLUSIVEADDRUSE", ~socket.SO_REUSEADDR)

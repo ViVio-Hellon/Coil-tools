@@ -37,20 +37,20 @@
 1. **猶予を置く。** 画面の作り直し(再読込・画面遷移)でも心拍は
    一瞬途切れます。閉じた合図が来ても `GRACE_SEC` は待ち、そのあいだに
    心拍が戻れば取り消します
-2. **処理中は落とさない。** 取り込みの途中で終わると、DBが中途半端な
-   状態で残ります(`/api/shutdown` と同じ判断を使う)
+2. **処理中・保存していない入力があるときは落とさない。** 取り込みの途中で
+   終わると、DBが中途半端な状態で残ります(`/api/shutdown` と同じ判断を使う)
 3. **1度も繋がっていなければ落とさない。** `--no-browser` で立てて
    おく使い方(検証・並行運用)を巻き添えにしません
 4. **裏に回った画面の心拍は待たない。** ブラウザは裏に回ったタブの
    タイマーを間引く(Chrome は5分を過ぎると1分に1回、Edge のスリープ
    タブは完全に止める)。画面は裏に回るとき合図(`hidden`)を送るので、
-   前に戻る合図が来るまで「心拍が無い」ことを理由に落とさない。
+   12時間(`HIDDEN_SEC`)は「心拍が無い」ことを理由に落とさない。
    **閉じた合図(`leaving`)は裏でも効く** ── 裏のまま閉じても終わる
 5. **スリープから戻った直後に落とさない。** 止まっていた時間をまとめて
    「心拍なし」と数えると、画面の心拍が届く前に終わってしまう(実測)。
    見張りの刻みが大きく飛んだら、スリープから戻ったとみなして数え直す。
    **戻ったあとは、どれかの画面から心拍が1回届くまで「心拍が無い」ことを理由に
-   終わらない**(統合 1.2.56)。以前は数え直した 90 秒だけ待っていたので、ブラウザの
+   終わらない**(統合 1.2.56)。以前は数え直した当時の 90 秒だけ待っていたので、ブラウザの
    タブが休止したまま・戻りが遅いと間に合わずに終わっていた(実ブラウザで再現。
    ほかのツールでも起きた)。心拍が届いたら、そこから全部の画面を数え直す。
    閉じた合図(`leaving`)はそのあいだも効く
@@ -65,9 +65,8 @@
    帳票は使える(帳票で書き足した値の保存・発注票の再表示もサーバが要る)
 
 【裏のまま二度と戻らなかったら】
-裏に回ったままブラウザが落ちると、閉じた合図が来ないので終わらない。
-それでも困らない: 次に `Start.vbs` を押すと、多重起動の判定が生きている
-このプロセスを見つけて、そのままブラウザを開く(`launch_guard`)。
+裏に回ったままブラウザが落ちると、閉じた合図が来ないので、12時間たつまで終わらない。
+それでも困らない: 次に `Start.vbs` を押すと、動いている方の画面をそのまま開く。
 止めたいときは `stop.bat`。**裏で誤って終わるより、ずっと害が小さい。**
 """
 from __future__ import annotations
@@ -80,9 +79,10 @@ from .logging_utils import get_logger
 
 log = get_logger("coil_packing_tools", "idle_exit")
 
-# 心拍が途切れてから終わるまで(秒)。画面は `HEARTBEAT_MS` ごとに送るので、
-# 数回落としても持ちこたえる長さにする
-IDLE_SEC = 90.0
+# 心拍が途切れてから終わるまで(秒)。**表の画面は3分、裏の画面は12時間**(連携契約 v1 §10。
+# 統合 1.3.0。以前は表 90 秒・裏は無期限)。スリープしていた時間は数えない(`check_wake`)
+IDLE_SEC = 180.0
+HIDDEN_SEC = 12 * 60 * 60.0
 
 # 「閉じました」を受けてから終わるまで(秒)。
 # 再読込でも閉じた合図は飛ぶので、戻ってくるぶんを待つ
@@ -141,10 +141,15 @@ class IdleWatch:
                  grace_sec: float = GRACE_SEC,
                  tick_sec: float = TICK_SEC,
                  wake_gap_sec: float = WAKE_GAP_SEC,
+                 hidden_sec: float = HIDDEN_SEC,
+                 held: Optional[Callable[[], bool]] = None,
                  on_wake: Optional[Callable[[float], None]] = None) -> None:
         self._stop = stop
         self._busy = busy
+        # 保存していない入力が残っているか(閉じた合図の無い画面)
+        self._held = held
         self.idle_sec = idle_sec
+        self.hidden_sec = hidden_sec
         self.grace_sec = grace_sec
         self.tick_sec = tick_sec
         self.wake_gap_sec = wake_gap_sec
@@ -321,17 +326,24 @@ class IdleWatch:
         self._done.set()
 
     def _loop(self) -> None:
+        waiting = False
         while not self._done.wait(self.tick_sec):
             # **先にスリープを疑う。** 止まっていた時間を「心拍なし」と
             # 数えてから気づいても遅い
             self.check_wake()
             why = self.overdue()
             if why is None:
+                waiting = False
                 continue
             if self._busy():
                 # **処理中は落とさない。** 取り込みの途中で終わると、
                 # DBが中途半端な状態で残る。終わればまた見に来る
                 log.info("誰も見ていませんが、処理中なので待ちます")
+                continue
+            if self._held is not None and self._held():
+                if not waiting:
+                    log.info("誰も見ていませんが、保存していない入力があるので、終了せずに待ちます")
+                waiting = True
                 continue
             log.info("誰も見ていないので終了します(%s)", why)
             self._done.set()
@@ -387,13 +399,14 @@ class IdleWatch:
         # **閉じた合図は裏でも効く。** 裏のままタブを閉じても終わる
         if s.leaving_at is not None and now - s.leaving_at >= self.grace_sec:
             return "画面が閉じられました"
-        if s.hidden:
-            # 裏に回っている。心拍が止まっているのはブラウザの間引きで、
-            # 画面は閉じられていない。前に戻る合図を待つ
-            return None
         if self._after_wake:
             # スリープから戻って、まだどの画面の心拍も届いていない。ブラウザが動き出すのを待つ
             return None
+        if s.hidden:
+            # 裏に回っている。心拍が止まるのはブラウザの間引きで、画面は閉じられていない。
+            # それでも長く戻らなければ、閉じた合図を出せずに消えたとみなす
+            return (f"裏に回ったまま {self.hidden_sec / 3600:.0f}時間 心拍がありません"
+                    if now - s.seen >= self.hidden_sec else None)
         if now - s.seen >= self.idle_sec:
             return f"{self.idle_sec:.0f}秒 心拍がありません"
         return None

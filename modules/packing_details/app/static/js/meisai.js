@@ -561,7 +561,7 @@ async function send(path, data, onDone) {
   }
 }
 
-async function openLot(lotNo, confirm = false, cancelEdit = false) {
+async function openLot(lotNo, confirm = false, cancelEdit = false, importingOk = false) {
   const edit = (window.APP.state || {}).edit;
   if (edit && !cancelEdit) {
     if (!await confirmAsk(
@@ -574,13 +574,20 @@ async function openLot(lotNo, confirm = false, cancelEdit = false) {
   // 前のロットの知らせ(「該当するﾛｯﾄ情報が見つかりません」など)は、引き直すときに消す(統合 1.2.82・現場の指摘:
   // ずっと残っていて、いまのロットの情報か分からなかった)
   notify("");
-  const body = await send("/api/lot", { lot_no: lotNo, confirm, cancel_edit: cancelEdit });
+  const body = await send("/api/lot", { lot_no: lotNo, confirm, cancel_edit: cancelEdit,
+                                          importing_ok: importingOk });
   if (!body) {
     $("lotNo").value = lotNo;               // 見つからなかった番号は欄に残す(打ち直しやすく)
     return;
   }
+  // 起動時の取り込みがまだ終わっていない。前に取り込んだ台帳で引いてよいか(統合 1.3.0)
+  if (body && body.confirm === "importing") {
+    if (await confirmAsk(body.message)) openLot(lotNo, confirm, cancelEdit, true);
+    else $("lotNo").value = (window.APP.state || {}).lot_no || "";
+    return;
+  }
   if (body && body.confirm === "unprinted") {
-    if (await confirmAsk(body.message)) openLot(lotNo, true, cancelEdit);
+    if (await confirmAsk(body.message)) openLot(lotNo, true, cancelEdit, importingOk);
     else $("lotNo").value = window.APP.state.lot_no || "";
   }
   if (body && body.ok) checkNewLedger();
@@ -994,7 +1001,10 @@ async function checkNewLedger() {
   ledgerChecking = true;
   try {
     const body = await api.get("/api/import/check");
-    if (!body || !body.checked) return;
+    if (!body) return;
+    if (body.stamps) renderTopStamps(body.stamps);
+    if (body.has_data && $("noDataBanner")) $("noDataBanner").hidden = true;
+    if (!body.checked) return;
     const newer = body.newer || [];
     if (newer.length) {
       $("newLedgerText").textContent =
@@ -1032,6 +1042,10 @@ async function runImport() {
 // 組み立て
 // ------------------------------------------------------------------
 function wire() {
+  // 起動時の取り込みが終わった(統合画面の知らせ)。帯の時点を読み直さずに新しくする
+  window.addEventListener("message", (e) => {
+    if (e.origin === location.origin && e.data && e.data.type === "cpt:imported") checkNewLedger();
+  });
   // 打った時刻を覚える(返事で書き直さないかを決める。`setField`)
   for (const id of TYPED_FIELDS) {
     $(id).addEventListener("input", () => { $(id).dataset.typedAt = String(performance.now()); });

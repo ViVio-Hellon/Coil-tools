@@ -230,3 +230,7 @@ export async function refreshRibbon() {
   if (r && r.ok) syncRibbon(r.ribbon);
   return r;
 }
+// 起動時の取り込みが終わった(統合画面の知らせ)。帯の「取り込み中」と日時を新しくする
+window.addEventListener('message', (e) => {
+  if (e.origin === location.origin && e.data && e.data.type === 'cpt:imported') refreshRibbon();
+});

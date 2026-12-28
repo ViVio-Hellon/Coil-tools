@@ -100,6 +100,10 @@
     <button class="btn" type="button" id="rsQuit"
             title="保存していない入力を確かめてから終了します(いつもの「終了」と同じ)">確かめて終了</button>
   </div>
+  {# 起動時の取り込みを待たずに開けるので、終わるまでは前に取り込んだ内容だと言う(統合 1.3.0) #}
+  <div class="banner banner--info" id="importing" hidden role="status">
+    最新の台帳を取り込んでいます(<span id="importingWhat"></span>)。消えるまでは、前に取り込んだ台帳の内容です。
+  </div>
   {# 前に管理者の停止で消えた・戻したものの知らせ。「閉じる」を押すまで出し続ける #}
   <div class="banner banner--info rsnotes" id="rsNotes" hidden role="status">
     <ul id="rsNotesList"></ul>

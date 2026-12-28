@@ -289,9 +289,10 @@ class DesktopShellTest(unittest.TestCase):
         """exe のプロパティに出る版と、画面の帯に出る版を食い違わせない。"""
         app = json.loads((ROOT / "config" / "app.json").read_text(encoding="utf-8"))["version"]
         conf = json.loads((ROOT / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
-        cargo = re.search(r'^version = "([^"]+)"', (ROOT / "src-tauri" / "Cargo.toml")
-                          .read_text(encoding="utf-8"), re.M).group(1)
-        self.assertEqual((conf["version"], cargo), (app, app))
+        self.assertEqual(conf["version"], app)
+        for name in ("src-tauri/Cargo.toml", "src-tauri/core/Cargo.toml"):
+            cargo = re.search(r'^version = "([^"]+)"', (ROOT / name).read_text(encoding="utf-8"), re.M)
+            self.assertEqual(cargo.group(1), app, name)
 
     def test_the_window_address_is_the_same_name(self):
         main_rs = (ROOT / "src-tauri" / "src" / "main.rs").read_text(encoding="utf-8")
@@ -304,7 +305,7 @@ class DesktopShellTest(unittest.TestCase):
         統合 1.2.0 では `-X utf8` を付けていたため、日本語の Windows で tasklist の
         「情報: …」(cp932)を UTF-8 として読んで落ち、起動できなかった。
         """
-        bridge_rs = (ROOT / "src-tauri" / "src" / "bridge.rs").read_text(encoding="utf-8")
+        bridge_rs = (ROOT / "src-tauri" / "core" / "src" / "bridge.rs").read_text(encoding="utf-8")
         code = "\n".join(line.split("//", 1)[0] for line in bridge_rs.splitlines())
         self.assertNotIn('.arg("utf8")', code)
         self.assertNotIn('"-X"', code)
@@ -312,15 +313,13 @@ class DesktopShellTest(unittest.TestCase):
 
     def test_env_names_match(self):
         """外枠が渡す環境変数の名前を、Python 側が読む名前とそろえる。"""
-        rust = ((ROOT / "src-tauri" / "src" / "main.rs").read_text(encoding="utf-8")
-                + (ROOT / "src-tauri" / "src" / "bridge.rs").read_text(encoding="utf-8"))
-        py = (ROOT / "bridge.py").read_text(encoding="utf-8")
-        self.assertIn('"COIL_PACKING_TOOLS_TOKEN"', rust)
-        self.assertIn('"COIL_PACKING_TOOLS_TOKEN"', py)
-        self.assertIn('"COIL_PACKING_TOOLS_LOCAL_DIR"', rust)
-        from common import app_config
-        src = Path(app_config.__file__).read_text(encoding="utf-8")
-        self.assertIn('"COIL_PACKING_TOOLS_LOCAL_DIR"', src)
+        rust = "".join(p.read_text(encoding="utf-8")
+                       for p in sorted((ROOT / "src-tauri" / "core" / "src").glob("*.rs")))
+        py = "".join((ROOT / n).read_text(encoding="utf-8")
+                     for n in ("bridge.py", "common/shell.py", "common/app_config.py"))
+        for name in ("TOKEN", "KIND", "SHELL_PID", "SHELL_PORT", "DIAGNOSTIC", "LOCAL_DIR"):
+            self.assertIn(f'"COIL_PACKING_TOOLS_{name}"', rust, name)
+            self.assertIn(f'"COIL_PACKING_TOOLS_{name}"', py, name)
         self.assertIn("desktop.lock", rust)
 
 

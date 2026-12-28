@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 import logging
-import os
 import time
 from typing import Any, Dict, Optional
+
+from common import shell
 
 from ..config import code_stamp as _code_stamp
 from ..models import FormState
@@ -363,7 +364,7 @@ class ApiRoutes:
             "build": getattr(self.cfg, "build", ""),
             "codeStamp": _code_stamp(),
             "ready": True,
-            "pid": os.getpid(),
+            "pid": shell.pid(),
             "port": self.cfg.port,
             "uptimeSec": round(time.time() - self.started_at, 1),
             "materialSource": self.wf.materials.last_source,

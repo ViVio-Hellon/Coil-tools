@@ -57,6 +57,19 @@ def busy() -> bool:
     return False
 
 
+def importing() -> bool:
+    """起動時の取り込みがまだ続いているか(統合画面の帯)。"""
+    from .meisai import data_sync
+    return data_sync.boot_importing()
+
+
+def has_copy() -> bool:
+    """前に取り込んだ台帳が手元にあるか。あれば、取り込みを待たずに画面を開いてよい。"""
+    from .meisai import data_sync, db
+    with db.connect() as conn:
+        return data_sync.has_lot_data(conn)
+
+
 def on_wake(gap_sec: float) -> None:
     """スリープから戻ったら、画面の空きの猶予も数え直す。"""
     from .meisai import screen
@@ -176,10 +189,12 @@ def _start_auto_import(report, log) -> Optional[threading.Event]:
         except Exception as exc:              # noqa: BLE001 - 起動を止めない
             log.warning("起動時の自動取り込みに失敗しました: %s", exc)
         finally:
+            data_sync._boot_import.clear()
             # **必ず終わったことにする。** ここを通さないと、取り込みに
             # 失敗した端末が起動待機画面から一生進めない
             done.set()
 
+    data_sync._boot_import.set()
     report.stage(f"{LABEL}: 取り込み中", "import")
     threading.Thread(target=work, name="details-auto-import", daemon=True).start()
     return done

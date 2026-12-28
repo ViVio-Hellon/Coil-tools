@@ -65,9 +65,11 @@ AUTO = "auto"
 class StartupError(RuntimeError):
     """利用者に見せる、次の行動が分かる形のエラー。"""
 
-    def __init__(self, message: str, hint: str = "") -> None:
+    def __init__(self, message: str, hint: str = "", *, code: str = "internal") -> None:
         super().__init__(message)
         self.hint = hint
+        #: 連携契約 v1 §3 の分類(外枠がランチャーへ伝える)
+        self.code = code
 
 
 # ------------------------------------------------------------------
@@ -428,13 +430,13 @@ def start(mode: str, *, open_browser: bool = True) -> int:
                 "stop.bat で止めてから、もう一度起動してください。"
                 "単体版の Start.vbs やショートカットは消しておいてください。")
 
-        # --- デスクトップ版(exe)が動いていないか(同じ手元のデータを使う) ---
+        # --- exe(窓・ブラウザ版)が動いていないか(同じ手元のデータを使う) ---
         if launch_guard.desktop_running():
-            log().warning("デスクトップ版が動いているので、ブラウザ版は起動しません")
+            log().warning("コイル梱包ツール.exe が動いているので、起動しません")
             raise StartupError(
-                "デスクトップ版のコイル梱包ツールが動いています",
-                "デスクトップ版(コイル梱包ツール.exe)と同じデータを使うので、同時には動かせません。"
-                "デスクトップ版の窓を使うか、窓を閉じてからもう一度起動してください。")
+                "コイル梱包ツール.exe が動いています",
+                "同じデータを使うので、同時には動かせません。動いている窓かブラウザの画面を使うか、"
+                "「終了」を押してからもう一度起動してください。")
 
         # --- ポート選び ---
         port = launch_guard.pick_port(mode)
@@ -661,30 +663,38 @@ class _Report:
 READY_POLL_SEC = 0.2
 
 
-def start_bridge(mode: str, *, token: str = "", server_factory) -> int:
-    """デスクトップ版の起動(`bridge.py` から)。**ポートを使わない。**
+def start_bridge(mode: str, *, token: str = "", server_factory, on_existing=None) -> int:
+    """外枠(exe)からの起動(`bridge.py`)。窓もブラウザ版もここ。**Python はポートを使わない。**
 
-    窓・多重起動の防止・終了の確認は外枠(Rust/Tauri)が持つ。ここでするのは
-    ブラウザ版と同じ「待機画面 → 本体を組み立てる → 3機能の重い初期化」だけで、
-    その中身(`_initialize`)は共有する ── 2本持つと片方だけ直すことになる。
+    待ち受け・多重起動の防止・終了の確認は外枠(Rust)が持つ。ここでするのは
+    「待機画面 → 本体を組み立てる → 3機能の重い初期化」だけ。
 
-    **ブラウザ版と同時には動かさない**(同じ手元のDB・作業状態を使う)。ブラウザ版が
-    動いていれば断る。統合前の単体版も同じ。
+    **1.2.83 以前のブラウザ版(ポートで待ち受ける Python)と同時には動かさない**(同じ手元のDB・
+    作業状態を使う)。入れ替えの直後に残っていれば終わらせて立て直し、処理中・未保存で止められ
+    なければ、ブラウザ版なら `on_existing(url, pid)` でそちらへ合流、窓なら断る。統合前の単体版も断る。
     """
     import secrets
 
     import launch_guard
     import server as server_module
+    from common import shell
 
+    browser = shell.kind() == shell.BROWSER
+    name = "ブラウザ版" if browser else "デスクトップ版"
     mode = resolve_mode(mode)
     log_environment(mode)
     with launch_guard.startup_gate(mode):
         guard = launch_guard.check_existing(mode)
         if not guard.should_start:
+            if browser and on_existing is not None:
+                log().info("動いているブラウザ版に合流します: %s", guard.reason)
+                on_existing(guard.url.split("?", 1)[0], getattr(guard.existing, "pid", 0) or 0)
+                return 0
             raise StartupError(
                 "ブラウザ版のコイル梱包ツールが動いています",
                 "ブラウザ版と同じデータを使うので、同時には動かせません。ブラウザの画面で"
-                "「終了」を押すか stop.bat で止めてから、もう一度開いてください。")
+                "「終了」を押すか stop.bat で止めてから、もう一度開いてください。",
+                code="already_running_other_mode")
         legacy = launch_guard.find_legacy_instances()
         if legacy:
             names = "、".join(x.describe() for x in legacy)
@@ -692,11 +702,11 @@ def start_bridge(mode: str, *, token: str = "", server_factory) -> int:
                 f"統合前の単体版が動いています: {names}",
                 "単体版の画面を閉じるか、単体版のフォルダの stop.bat で止めてから、"
                 "もう一度開いてください。")
-        # ブラウザ版が見る印(Python の側)。exe の錠と2つで見る(`launch_guard.desktop_running`)
+        # `python start_app.py` で直に起こしたものが見る印(Python の側)。exe の錠と2つで見る(`launch_guard.desktop_running`)
         launch_guard.hold_desktop_lock()
     srv = server_factory(mode, token or secrets.token_urlsafe(24))
     thread = server_module.run_in_background(srv)
-    log().info("待機画面まで %.2f秒(デスクトップ版)", time.monotonic() - _BOOT_AT)
+    log().info("待機画面まで %.2f秒(%s)", time.monotonic() - _BOOT_AT, name)
     try:
         if _blocked_by_remote_stop(srv, thread):
             return 0
@@ -704,30 +714,28 @@ def start_bridge(mode: str, *, token: str = "", server_factory) -> int:
             srv.build()
         except Exception as exc:                  # noqa: BLE001 - 画面に出して継続
             log().exception("アプリを組み立てられませんでした")
-            srv.boot.mark_error(f"アプリを組み立てられませんでした: {exc}")
-            _watch_remote_stop(srv, kind="desktop", bare=True)    # 理由の画面のままでも、お願いで止まる
+            srv.mark_failed(f"アプリを組み立てられませんでした: {exc}")
+            _watch_remote_stop(srv, kind=shell.kind() or "desktop", bare=True)    # 理由の画面のままでも、お願いで止まる
             _hold_until_stopped(srv, thread)
             return 1
-        # 窓を閉じたら外枠が終わらせるので、心拍による自動終了は使わない
-        _initialize(srv, watch_idle=False)
+        # 窓を閉じたら外枠が終わらせるので、心拍による自動終了はブラウザ版だけ
+        _initialize(srv, watch_idle=browser)
         _hold_until_stopped(srv, thread)
         return 0
     finally:
         _leave_remote_stop()
         _close_modules()
-        log().info("終了しました: mode=%s(デスクトップ版)", mode)
+        log().info("終了しました: mode=%s(%s)", mode, name)
 
 
 def _initialize(srv, *, watch_idle: bool = True) -> None:
     """3機能の重い初期化。サーバが立ってから行う。
 
     機能ごとに `initialize(report)` を呼ぶ。1つが失敗しても他は続ける
-    (失敗は待機画面に出す)。背景の取り込みが終わるまで(上限つき)待ってから
-    準備完了にする ── 準備が一瞬で終わると、待機画面が出る前に業務画面へ入り、
-    マスタが空のまま「未取り込み」を読むことになる。
+    (失敗は待機画面に出す)。背景の取り込みをいつまで待つかは `run_initializers`。
     """
     import app as app_module
-    from common import idle_exit
+    from common import control_state, idle_exit
 
     # 画面が居なくなったら終わる(基盤仕様書 2.8)。**見張りはプロセスに1つ。**
     # 3機能の画面と統合画面の外枠が、同じ見張りへ心拍を送る。
@@ -735,7 +743,8 @@ def _initialize(srv, *, watch_idle: bool = True) -> None:
     # 梱包明細の画面の空きの猶予も数え直す
     if watch_idle:
         # 3機能すべての後始末を呼ぶ(以前は並びの先頭だけ。統合 1.2.26)
-        idle_exit.install(srv.stop, app_module.busy, on_wake=app_module.on_wake)
+        idle_exit.install(srv.stop, app_module.busy, on_wake=app_module.on_wake,
+                          held=control_state.held)
 
     run_initializers(srv, app_module.all_modules())
     _watch_remote_stop(srv, kind="browser" if watch_idle else "desktop")
@@ -761,7 +770,7 @@ def _blocked_by_remote_stop(srv, thread) -> bool:
         return False
     if not why:
         return False
-    srv.boot.mark_error(why)
+    srv.mark_failed(why, code="data_unavailable")
     timer = threading.Timer(remote_stop.BLOCK_SHOW_SEC, srv.stop)
     timer.daemon = True
     timer.start()
@@ -802,15 +811,32 @@ def _leave_remote_stop() -> None:
         pass
 
 
+def _has_copy(module) -> bool:
+    """前に取り込んだ写しが手元にあるか。確かめられなければ「無い」として待つ。"""
+    check = getattr(module, "has_copy", None)
+    try:
+        return bool(check is not None and check())
+    except Exception as exc:                      # noqa: BLE001 - 確かめられなければ今までどおり待つ
+        log().warning("%s の手元の写しを確かめられませんでした(取り込みを待ちます): %s",
+                      module.LABEL, exc)
+        return False
+
+
 def run_initializers(srv, modules, *, limit_sec: Optional[float] = None) -> Optional[threading.Thread]:
-    """機能を順に初期化し、背景の取り込みが終わったら準備完了にする。
+    """機能を順に初期化し、準備完了にする。
+
+    **前に取り込んだ写しが手元にあれば、背景の取り込みを待たない**(統合 1.3.0。共有が遅いと
+    最大 `INIT_WAIT_LIMIT_SEC` 待たせていた)。統合画面は「取り込んでいます」の帯を出し、古い台帳の
+    まま使われないよう、梱包明細はロットを引く前に尋ね、資材計算は「計算Start」を断る。
+    写しが無い機能(はじめて使う端末)が1つでもあれば、今までどおり終わるまで(上限つき)待つ ──
+    待たずに開くと、マスタが空のまま「未取り込み」を読むことになる。
 
     背景で待つときは、その見張りのスレッドを返す(試験が待てるように)。
     """
     stages = _Stages(srv)
     limit = INIT_WAIT_LIMIT_SEC if limit_sec is None else limit_sec
 
-    pending: list[tuple[str, threading.Event]] = []
+    pending: list = []
     for module in modules:
         try:
             event = module.initialize(stages.report(module.LABEL))
@@ -822,13 +848,25 @@ def run_initializers(srv, modules, *, limit_sec: Optional[float] = None) -> Opti
         if event is None:
             stages.finish(module.LABEL)          # 背景の仕事が無ければ、この機能は済み
         else:
-            pending.append((module.LABEL, event))
+            pending.append((module, event))
 
     if not pending:
         srv.mark_ready(True)
         return None
 
+    early = all(_has_copy(module) for module, _ in pending)
+    pending = [(module.LABEL, event) for module, event in pending]
+    if early:
+        log().info("前に取り込んだ写しがあるので、取り込みを待たずに画面を開きます(%s)",
+                   "・".join(label for label, _ in pending))
+        srv.mark_ready(True)
+
     def wait_all() -> None:
+        if early:
+            for label, event in pending:
+                event.wait()
+                log().info("%s の起動時の取り込みが終わりました", label)
+            return
         deadline = time.monotonic() + limit
         waiting = list(pending)
         while waiting:
@@ -854,15 +892,16 @@ def run_initializers(srv, modules, *, limit_sec: Optional[float] = None) -> Opti
 # ------------------------------------------------------------------
 # 3. 失敗の伝え方
 # ------------------------------------------------------------------
-def report_failure(error: StartupError, *, open_browser: bool) -> None:
+def report_failure(error: StartupError, *, open_browser: bool, out=None) -> None:
     """コンソールとブラウザの両方に出す。
 
     `Start.vbs`(コンソール非表示)で起動された場合、標準出力は誰にも
     見えない。HTMLを書いてブラウザで開く(基盤仕様書 2.2)。
     """
-    print(f"\n[エラー] {error}", file=sys.stderr)
+    out = out or sys.stderr
+    print(f"\n[エラー] {error}", file=out)
     if error.hint:
-        print(error.hint, file=sys.stderr)
+        print(error.hint, file=out)
 
     try:
         from common import app_config
@@ -942,17 +981,20 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="実行環境の確認だけして終わる(診断用)")
     parser.add_argument("--diagnostic", action="store_true",
                         help="3機能とも細かいログ(DEBUG)まで残す(ペナラベルの移植元と同じ)")
+    # 外枠(コイル梱包ツール.exe --check)から。理由は標準出力に書くだけで、画面は開かない
+    parser.add_argument("--no-page", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.diagnostic:
         from common import logging_utils
         logging_utils.set_diagnostic(True)
 
-    open_browser = not args.no_browser
+    open_browser = not (args.no_browser or args.no_page)
 
     try:
-        run_environment_checks()
+        # 外枠があるときは外枠が待ち受けるので、waitress は要らない
+        run_environment_checks(bridge=args.no_page)
     except StartupError as exc:
-        report_failure(exc, open_browser=open_browser)
+        report_failure(exc, open_browser=open_browser, out=sys.stdout if args.no_page else None)
         return 1
 
     if args.check:

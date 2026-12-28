@@ -200,15 +200,16 @@ class StartupTests(_Base):
                 mock.patch.object(remote_stop, "BLOCK_SHOW_SEC", 0.01), \
                 mock.patch.object(start_app, "_hold_until_stopped") as hold:
             self.assertTrue(start_app._blocked_by_remote_stop(srv, mock.Mock()))
-        srv.boot.mark_error.assert_called_once()
-        self.assertIn("管理者が更新のため", srv.boot.mark_error.call_args.args[0])
+        srv.mark_failed.assert_called_once()
+        self.assertIn("管理者が更新のため", srv.mark_failed.call_args.args[0])
+        self.assertEqual(srv.mark_failed.call_args.kwargs["code"], "data_unavailable")
         hold.assert_called_once()
 
     def test_お願いが無ければ起動の入口は素通り(self) -> None:
         import start_app
         srv = mock.Mock()
         self.assertFalse(start_app._blocked_by_remote_stop(srv, mock.Mock()))
-        srv.boot.mark_error.assert_not_called()
+        srv.mark_failed.assert_not_called()
 
     def test_起動の2つの入口とも_本体を組み立てる前に見る(self) -> None:
         import inspect

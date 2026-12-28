@@ -81,7 +81,7 @@ pub fn failure(failure: Option<&Failure>, python: &str, stderr: &[String], log_h
 <dt>使った Python</dt><p><code>{python}</code></p>
 {tail}
 <button type="button" onclick="location.reload()">もう一度試す</button>
-</main></body></html>"#,
+</main><script>setInterval(function(){{fetch("/api/health").catch(function(){{}});}},10000);</script></body></html>"#,
         message = escape(&message),
         hint = if hint.is_empty() { String::new() } else { format!(r#"<div class="hint">{}</div>"#, escape(&hint)) },
         log_dir = escape(if log_dir.is_empty() { "(分かりません)" } else { &log_dir }),
@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn 理由と次の一手と出力が出て_タグは無害化される() {
-        let f = Failure { message: "<b>だめ</b>".into(), hint: "pip で入れる".into(), log_dir: "C:\\logs".into() };
+        let f = Failure { message: "<b>だめ</b>".into(), hint: "pip で入れる".into(), log_dir: "C:\\logs".into(), code: String::new() };
         let html = failure(Some(&f), "python.exe", &["Traceback <x>".into()], "");
         assert!(html.contains("&lt;b&gt;だめ&lt;/b&gt;"));
         assert!(html.contains("pip で入れる"));

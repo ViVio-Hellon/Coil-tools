@@ -8,72 +8,52 @@ rem  turn into a literal backslash or at-sign under a different code page.
 rem  tests/test_launch_files.py enforces the encoding and this ordering.
 chcp 932 >nul 2>&1
 rem ===================================================================
-rem  コイル梱包ツール (Web版) 診断起動
+rem  コイル梱包ツール (ブラウザ版) 診断起動
 rem
 rem  普段は Start.vbs を使ってください。こちらは「起動しないとき」に
 rem  原因を見るためのもので、コンソールを開いたまま経過を表示します。
-rem  (基盤仕様書 2.1「通常起動と原因調査用起動を分ける」)
+rem  中身は コイル梱包ツール.exe の呼び出しだけです。
 rem
-rem  引数はそのまま start_app.py へ渡します。よく使うのは次の2つ:
-rem      start.bat                    ふつうに開く
+rem      start.bat                    環境を確かめてから、ブラウザ版を開く
 rem      start.bat --check            環境の確認だけして終わる
 rem      start.bat --diagnostic       細かいログ(DEBUG)まで残す
 rem ===================================================================
 setlocal
-
-rem  共有フォルダ(\\サーバ\...)は現在地にできないので pushd を使う。
-rem  pushd は一時的にドライブ文字を割り当てるため、共有に置いても動く
-pushd "%~dp0" || (
-    echo [エラー] このフォルダに移動できませんでした: %~dp0
-    pause
-    exit /b 1
-)
-title コイル梱包ツール - 診断起動 (この窓は閉じないでください)
-
-python --version >nul 2>&1
-if errorlevel 1 (
-    echo.
-    echo [エラー] Python が見つかりません。
-    echo.
-    echo   https://www.python.org/downloads/ からインストールしてください。
-    echo   インストーラの最初の画面で
-    echo   「Add python.exe to PATH」に必ずチェックを入れてください。
-    echo.
-    goto :failed
-)
+title コイル梱包ツール - 診断起動
+set "EXE=%~dp0コイル梱包ツール.exe"
+if not exist "%EXE%" set "EXE=%~dp0CoilPackingTools.exe"
+if not exist "%EXE%" goto :noexe
 
 echo === 実行環境の確認 ===
-python start_app.py --check
-if errorlevel 1 (
-    echo.
-    echo 上のメッセージを確認してください。
-    goto :failed
-)
+start "" /b /wait "%EXE%" --check
+if errorlevel 1 goto :failed
+if /i "%~1"=="--check" goto :done
 
 echo.
 echo === 起動 ===
-echo この窓を閉じるとアプリも終了します。
 echo 終了するときは stop.bat を実行するか、画面の「終了」を押してください。
 echo.
-rem  引数はそのまま渡す
-python start_app.py %*
-if errorlevel 1 (
-    echo.
-    echo [エラー] 起動に失敗しました。上のメッセージを確認してください。
-    echo          ログ: %LOCALAPPDATA%\CoilPackingTools\logs の最新ファイル
-    echo.
-    goto :failed
-)
+start "" /b /wait "%EXE%" --browser --console %*
+if errorlevel 1 goto :failed
 
 echo.
 echo 終了しました。この窓は閉じてかまいません。
+:done
 pause
-popd
 endlocal
 exit /b 0
 
-:failed
+:noexe
+echo [エラー] コイル梱包ツール.exe が見つかりません: "%~dp0"
+echo          アプリ一式が入ったフォルダの中から実行してください。
 pause
-popd
+endlocal
+exit /b 1
+
+:failed
+echo.
+echo [エラー] 起動できませんでした。上のメッセージを確認してください。
+echo          ログ: %LOCALAPPDATA%\CoilPackingTools\logs の最新ファイル
+pause
 endlocal
 exit /b 1
