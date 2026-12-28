@@ -13,6 +13,7 @@ launcher_check.bat が 0 を返すまでたずね、launcher_stop.bat で止め�
 from __future__ import annotations
 
 import argparse
+import ctypes
 import hashlib
 import json
 import os
@@ -80,6 +81,11 @@ def as_launcher(folder: Path, work: Path) -> None:
     for name in ("COIL_PACKING_TOOLS_ROOT",):
         env.pop(name)                                   # 配る形では、exe のある所が本体
     exe = folder / "コイル梱包ツール.exe"
+    if ctypes.windll.kernel32.GetACP() != 932:
+        # .vbs は PC の文字コード(日本語 Windows は 932)で読まれる。英語版の Windows では日本語の名前が
+        # 化けるので、Start.vbs が次に探す英字の名前でも置く(日本語の名前での起動は実機で確かめる)
+        shutil.copy2(exe, folder / "CoilPackingTools.exe")
+        print("  (この PC は日本語 Windows ではないので、Start.vbs は CoilPackingTools.exe を起こす)")
     for label, command in (("コイル梱包ツール.exe", [str(exe)]),
                            ("Start.vbs", ["wscript.exe", str(folder / "Start.vbs")])):
         print(f"■ いまのランチャーの手順: {label}")
@@ -92,6 +98,8 @@ def as_launcher(folder: Path, work: Path) -> None:
             check("Start.vbs はすぐ戻る", started.poll() == 0, started.poll())
             url = URL.search(line[:80])                 # ランチャーは80字までを見る
             check("答えの行にいまの URL がある(ポートの決め打ちがいらない)", url, line)
+            if started.poll() is None:
+                started.kill()                          # 自分が起こした wscript(知らせの窓で止まっている)
         code, line, lines = bat(folder / "launcher_stop.bat", env)
         check("launcher_stop.bat は 0 と1行", code == 0 and len(lines) == 1, (code, lines))
         code, line, _ = bat(folder / "launcher_check.bat", env)

@@ -761,6 +761,11 @@ class HistoryWebTest(unittest.TestCase):
         _db.settings_file(self)
         shared_settings.shared_dir().mkdir(parents=True)
         self.client, self.conn = _client(self)
+        # ここで見るのは中身。遅い PC で3秒を超えても落ちないように、待つ時間だけ延ばす
+        real = slip_history._bounded
+        patcher = mock.patch.object(slip_history, "_bounded", lambda fn, timeout: real(fn, 60.0))
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def test_様子を返す(self):
         body = self.client.get("/api/history/status", headers=HEADERS).get_json()

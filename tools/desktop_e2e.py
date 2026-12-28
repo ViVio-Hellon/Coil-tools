@@ -401,7 +401,7 @@ class Rig:
         return out
 
     def log_text(self):
-        logs = sorted((self.home / "local" / "logs").rglob("*.log"))   # logs\coilpacking\ の下(統合 1.2.53)
+        logs = sorted((self.home / "local" / "logs").rglob("coilpacking_*.log"))   # 外枠の shell.log は別
         return logs[-1].read_text(encoding="utf-8", errors="replace") if logs else ""
 
     def close(self):
@@ -891,12 +891,12 @@ def scenario_failures(rig: Rig):
         before = w.text("#kensaNo")
         w.type("#kensaNo", "W1234")               # ボタンを押していない新検番
         got = {}
-        refused = until(lambda: got.update(r=call("--status", "--text")) or "保存していない" in got["r"][1], 15)
+        refused = until(lambda: got.update(r=call("--status", "--text")) or "ペナラベル" in got["r"][1], 15)
         code, why = call("--stop")
         time.sleep(1.0)
         check("--stop: 保存していない入力があれば 3 と理由1行。窓も入力も残る",
               refused and code == 3 and len(why.splitlines()) == 1 and "ペナラベル" in why
-              and len(rig.running(exe)) == len(exe) and w.text("#kensaNo") == "W1234", (code, why))
+              and len(rig.running(exe)) == len(exe) and w.text("#kensaNo") == "W1234", (code, why, got.get("r"), w.text("#kensaNo")))
         w.js("document.querySelector('#kensaNo').value = arguments[0]", before)
         ended = until(lambda: got.update(r=call("--stop")) or got["r"][0] == 0, 15)
         check("--stop: 片付ければ 0 で、窓も Python も終わる",

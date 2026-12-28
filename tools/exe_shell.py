@@ -19,8 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def find() -> str:
-    given = os.environ.get("COIL_PACKING_TOOLS_TEST_EXE")
+def find(env=None) -> str:
+    given = (env or {}).get("COIL_PACKING_TOOLS_TEST_EXE") or os.environ.get("COIL_PACKING_TOOLS_TEST_EXE")
     names = [Path(given)] if given else [
         ROOT / "src-tauri" / "target" / kind / f"coil-headless{ext}"
         for kind in ("debug", "release") for ext in ("", ".exe")]
@@ -37,7 +37,7 @@ class Running:
         self.env = env
         self.cwd = str(cwd)
         self.events: list = []
-        self.proc = subprocess.Popen([find(), *args], cwd=self.cwd, env=env, stdin=subprocess.DEVNULL,
+        self.proc = subprocess.Popen([find(env), *args], cwd=self.cwd, env=env, stdin=subprocess.DEVNULL,
                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self._reader = threading.Thread(target=self._read, daemon=True)
         self._reader.start()
@@ -74,7 +74,7 @@ class Running:
 
 def call(env: dict, cwd, *args, timeout: float = 60) -> tuple:
     """`--status` `--stop` など。(終了コード, 出力)"""
-    p = subprocess.run([find(), *args], cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
+    p = subprocess.run([find(env), *args], cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
                        capture_output=True, timeout=timeout)
     return p.returncode, p.stdout.decode("utf-8", "replace").strip()
 
