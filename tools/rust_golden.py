@@ -122,9 +122,16 @@ def rounding(rng, many):
         "compat.fmt3": lambda v: vc.fmt(v, "0.000"),
         "compat.cstr": vc.cstr, "compat.cstr_single": vc.cstr_single, "str": str,
     }
+
+    def to_single(v):
+        """単精度に入らない大きさは、Python 3.12 までは無限大・3.13 からは例外。VBA(オーバーフロー)と同じ「断る」にそろえる。"""
+        out = vba.to_single(v)
+        if out in (float("inf"), float("-inf")) and v != out:
+            raise OverflowError(v)
+        return out
     num = {
         "vba.round_half_even": whole(vba.round_half_even), "vba.round_up": whole(vba.round_up),
-        "vba.round_down": whole(vba.round_down), "vba.to_single": vba.to_single,
+        "vba.round_down": whole(vba.round_down), "vba.to_single": to_single,
         "vba.num_text": vba.num_text, "vba.int_text": vba.int_text,
         "compat.single": vc.single,
         "compat.round_half_up-1": lambda v: vc.round_half_up(v, -1),
