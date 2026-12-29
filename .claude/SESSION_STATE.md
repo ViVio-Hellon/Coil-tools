@@ -4,34 +4,27 @@
 > 完了した細かい話は消して、決定事項と未完了を優先して残す。
 
 ## 現在の作業目的
-- 「指示3」Coil-tools を連携契約 v1 に合わせ、段階的に全部 Rust へ移す。照合は承認済み。**第1段を実装中**(途中で止まらず最後まで)。
-  合格したら続けて第2段(docs/Rust移行台帳.md。コードは変えない)まで進め、短く報告して止まる。
+- 「指示3」Coil-tools を連携契約 v1 に合わせ、段階的に全部 Rust へ移す。第1段(1.3.0)と第2段(docs/Rust移行台帳.md)は作った。
+  残りは CI の最終確認と短い報告。報告したら止まり、第3段は利用者の指示を待つ。
 
 ## 完了した作業(直近のみ・古いものは消す)
-- 1.2.83 第1パスは3回見てから「無い」と決める(common/source_db.locate)。届かない・読めないときはすぐ第2パスへ移らない
-  (取り込みは手元を保つ、ロット引きは前に写した第1パスの中身 → 無ければ第2パスで引いて知らせる)。E2E 240/240。
-- 1.2.82 梱包明細「見つかりません」表示をロット検索のたびにリセット。
-- 圧縮対策(SESSION_STATE.md + PreCompact/SessionStart hook)導入済み。再開時の読み込みを確認済み。
+- 1.3.0 入口を exe 1つに(窓もブラウザ版も同じ Router・Python は bridge.py だけ)。早い ready・停止の終了コード・launcher_*.bat・試しの一式。
+- Rust 移行台帳(区切りと順番の案は台帳 3・4章)。
+- 手元の通し試験 240/240。Windows の契約の確認(-Strict)・ブラウザ版の画面 73・窓の通し試験 46 は合格(23f71d6)。
 
 ## 未完了の作業(利用者の決定つき)
-- 8: 未保存・処理中なら --stop は画面に確認を出さず 3。人が stop.bat で 3 を受けたら理由を見せ「強制終了しますか (Y/N)」(既定 N)、
-  Y だけ --stop --force。キーを押せない状態なら質問せず 3。launcher_stop.bat は質問しない。
-- 10: 管理者以外停止モード中、ふつうの --stop は 3 と理由1行で断る。--force は控えを残してから止める。控えを残せなければ止めず 1 と理由。
-- 12: 違う版の立て直しは残す。古い版が処理中か未保存なら止めず ready(reused:true)。 16: 人用 stop.bat の pause は残す。
-- 18: 表3分・裏12時間。原本はランチャー側で直す(触らない)。
-- 追加: 準備中は10秒ごと以内に progress(message に今していること)。取り込みを待たずに業務画面を開けるなら先に ready を出し、
-  取り込み中を画面に出す形を優先(古いデータの恐れでできないなら理由を報告)。いまの Python 版ランチャーからの起動が今より悪くならないこと。
-- 進め方: 画面を押して動かす試験を Windows の Actions で自動。試す zip は「試しに起動.bat」ダブルクリックだけ、設定・データは写し。
-  contract_check.ps1 を -Strict・-Modes 省略で Actions で通す。取り替える直前のコミットにタグ。現場の版の入れ替えはしない。
-- 止まるのは、操作・データの形・保存先・今ある機能が照合の報告より変わるときだけ。
-- 終わりの報告: 使う人から見て変わること / 試験の結果 / 実機待ち / 台帳の区切り方の案。
+- タグ v1.2.83-before-rust-stage1(d307cd7)は手元だけ。push は 403(迂回しない。利用者に付けてもらう)。
+- 実機待ち: 本物のランチャーから起動・確認・停止、ラインPCの共有と ACE、実プリンターの位置、日本語名の exe を Start.vbs から起動。
+- 契約の原本(表3分・裏12時間 の食い違い)はランチャー側で直す(触らない)。現場の版の入れ替えはしない。
+- 決定: 未保存・処理中なら --stop は 3(画面に確認なし)。stop.bat だけが Y/N を聞く(既定 N)。管理者以外停止モード中の --stop は 3、
+  --force は控えを残せたときだけ止める。違う版が処理中・未保存なら止めず ready(reused)。
 
 ## 重要な仕様・設計上の決定
 - 返答は必ず日本語。
 - パスワードの値はリポジトリ・文書・コードに一切書かない(管理パスワードは明細側に一本化済み)。
 - リポジトリにモデル名を書かない。PR は頼まれたときだけ。
 - 開発ブランチ: claude/pensive-keller-gkodmu。push 先は ViVio-Hellon/coil-tools。
-- 版上げはローカルの E2E 全通過のあと。E2E 実行中はファイルを編集しない。
+- 版上げはローカルの E2E 全通過のあと。E2E は写しで回す。
 - 版の書き換え箇所: config/app.json, src-tauri/tauri.conf.json, Cargo.toml, Cargo.lock, 各モジュールの版, docs(ツール文書 3 行目, README, 4M変化点, 変更履歴, 各モジュール変更履歴)。
 - 読めない≠無い: 参照元が読めないときは手元のデータを消さない。
 - 第1パス→第2パスは「届くが3回とも無い」ときだけ(1.2.83・現場の指示)。試験は各 tests/__init__.py で待ち0。
@@ -44,15 +37,9 @@
 - all-size の E2E フレーク → 入力途中の欄の引き継ぎで解決(1.2.81)。
 - `--only alternate` / `multitab` 単独実行は 1.2.69 以降落ちる(試験側の制約・不具合ではない)。
 
-## 変更したファイル(直近の作業分)
-- common/source_db.py, common/source_copy.py, modules/packing_details/meisai/{data_sync,lot_lookup}.py,
-  modules/packing_material_calculation/coil_tool/data_sync.py, 試験 test_first_path_three_tries.py ほか, 版・文書
-
 ## 次に実行する作業
-- 上の5件の答えを受けて第1段を実装する。落とし穴:
-  bridge.rs の call は合言葉を自動で付け、main.rs の handle は Host を app.localhost にする → ブラウザ版(Axum)ではしない /
-  health の pid を exe に変えるなら心拍・画面の server_pid(app.py・明細)も同時に / BRIDGE の印は「窓」と「中継」を分ける /
-  戻すときは launcher_check.bat・launcher_stop.bat を消す(1.2.83 の exe は引数を読まず窓が開く)
+- 第3段: 利用者の指示が出てから、直す用事のあった区切りを Rust へ切り替える(台帳の決まりに従う)。
+- 1.2.83 以前へ戻すときは launcher_check.bat・launcher_stop.bat を消す(その exe は引数を読まず窓が開く)。
 - 見本は all-lines-graph-analysis 66825d5、excel-layout-csv-converter 32025eb、python-business-tools-launcher の contract/(読むだけ)。
 
 <!-- AUTO:GIT START (圧縮のたびに hook が書き換える。手で書かない) -->

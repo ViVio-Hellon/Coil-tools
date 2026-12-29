@@ -196,6 +196,9 @@ def prepare() -> None:
 
 
 def main() -> int:
+    for out in (sys.stdout, sys.stderr):           # この PC の文字コードで出せない字があっても止まらない
+        if hasattr(out, "reconfigure"):
+            out.reconfigure(errors="replace")
     exe = TOOL / "コイル梱包ツール.exe"
     if os.environ.get("COIL_PACKING_TOOLS_TEST_EXE"):
         exe = Path(os.environ["COIL_PACKING_TOOLS_TEST_EXE"])

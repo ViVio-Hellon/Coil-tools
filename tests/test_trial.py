@@ -6,6 +6,8 @@ import importlib.util
 import json
 import os
 import shutil
+import sys
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -65,6 +67,17 @@ class TrialTest(unittest.TestCase):
         plain.update(LOCALAPPDATA=str(local), XDG_DATA_HOME=str(local))
         with mock.patch.dict(os.environ, plain, clear=True):
             self.t.prepare()
+
+    def test_日本語を表示できないPCでも止まらない(self):
+        """英語版の Windows(cp1252)では、知らせを書くところで止まっていた。"""
+        tool = self.base / "x" / "中身"
+        tool.mkdir(parents=True)
+        shutil.copy2(SRC / "trial.py", tool)
+        done = subprocess.run([sys.executable, str(tool / "trial.py")], capture_output=True,
+                              env=dict({k: v for k, v in os.environ.items() if k != "COIL_PACKING_TOOLS_TEST_EXE"},
+                                       PYTHONIOENCODING="cp1252"))
+        self.assertEqual(done.returncode, 1)                  # exe が無い、と答えて終わる
+        self.assertNotIn(b"Traceback", done.stderr)
 
     def test_写しだけを作り_元は変えない(self):
         real = self.real_pc()
