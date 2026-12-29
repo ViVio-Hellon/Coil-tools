@@ -597,8 +597,10 @@ TOP_MARK = "<場所>"
 
 
 def tree(root: Path) -> dict:
-    """フォルダの中のファイルぜんぶ(相対の道 → 中身)。行の終わりは \n にそろえる。"""
-    return {p.relative_to(root).as_posix(): p.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    """フォルダの中のファイルぜんぶ(相対の道 → 中身)。行の終わりは \n にそろえる。
+
+    「はじめに読む.txt」は、Windows では行の終わりが \r\r\n になる(元の Python の書き方のまま。Rust も同じに書く)。"""
+    return {p.relative_to(root).as_posix(): p.read_bytes().decode("utf-8").replace("\r\r\n", "\n").replace("\r\n", "\n")
             for p in sorted(root.rglob("*")) if p.is_file()}
 
 
@@ -681,7 +683,8 @@ def logs(rng, many):
             last = traceback.extract_tb(exc.__traceback__)[-1]
             why = [f"{type(exc).__name__}: {exc}", f"{incidents._rel(last.filename)}:{last.lineno}({last.name})", last.line,
                    "Traceback:\n  版で変わる印は入れない\nValueError: x\n\n"]
-            why, text = ([no_place(x, ROOT) for x in why], no_place(text, ROOT))
+            line = f":{last.lineno}({last.name})"                # この道具を直すたびに見本が変わらないようにする
+            why, text = ([no_place(x, ROOT).replace(line, ":7(cause)") for x in why], no_place(text, ROOT).replace(line, ":7(cause)"))
         else:
             text = no_place(text, ROOT)
         renders.append([kind, title, shown, why, [[k, v] for k, v in facts.items()], recent, list(env.items()), text])
@@ -918,6 +921,10 @@ def main() -> int:
     if args.check:
         stale = [n for n, t in texts.items()
                  if not (args.out / n).is_file() or (args.out / n).read_text(encoding="utf-8") != t]
+        for n in stale:
+            old = (args.out / n).read_text(encoding="utf-8") if (args.out / n).is_file() else ""
+            at = next((i for i, (a, b) in enumerate(zip(old, texts[n])) if a != b), min(len(old), len(texts[n])))
+            print(f"{n} の {at} 文字目から\n  見本   {old[max(0, at - 80):at + 80]!r}\n  Python {texts[n][max(0, at - 80):at + 80]!r}")
         print("見本と Python の答えが違います: " + "・".join(stale) if stale else f"見本 {len(texts)} 本は Python の答えと同じです")
         return 1 if stale else 0
     args.out.mkdir(parents=True, exist_ok=True)

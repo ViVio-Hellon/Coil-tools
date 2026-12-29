@@ -213,8 +213,13 @@ def as_trial(top: Path, work: Path) -> None:
                     return json.loads(res.read().decode("utf-8"))
             except urllib.error.HTTPError as exc:
                 return {"HTTP": exc.code, "body": exc.read().decode("utf-8")[:150]}
-        post("/details/api/screen/claim", {"screen": "trial"})          # 画面と同じく、先に名乗る
-        got = post("/details/api/lot", {"lot_no": "L5160Z0", "importing_ok": True})
+        for _ in range(5):          # 自分で開いたブラウザの画面も名乗るので、「引き継ぐ」を押したのと同じ形で移してもらう
+            post("/details/api/screen/take-over", {})
+            post("/details/api/screen/claim", {"screen": "trial"})
+            got = post("/details/api/lot", {"lot_no": "L5160Z0", "importing_ok": True})
+            if got.get("HTTP") != 409:
+                break
+            time.sleep(1)
         check("写した台帳でロットが引ける", "L5160Z0" in json.dumps(got, ensure_ascii=False) and got.get("ok", True)
               and "HTTP" not in got, str(got)[:150])
     code, line, _ = bat(run, env, "--stop", "--force")

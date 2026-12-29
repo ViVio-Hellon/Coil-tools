@@ -146,7 +146,7 @@ pub fn tree(root: &Path) -> std::collections::BTreeMap<String, J> {
                 dirs.push(p);
             } else {
                 let name = p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
-                out.insert(name, json!(std::fs::read_to_string(&p).unwrap().replace("\r\n", "\n")));
+                out.insert(name, json!(std::fs::read_to_string(&p).unwrap().replace("\r\r\n", "\n").replace("\r\n", "\n")));
             }
         }
     }
