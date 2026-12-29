@@ -11,7 +11,14 @@ pub mod pynum;
 pub mod vba;
 pub mod vba_compat;
 mod nd_table;
+// 土2 取り込み元の読み方
+pub mod ls4_source;
+pub mod source_copy;
+pub mod source_db;
 // 土3 手元DB・記録ファイル
+pub mod db_recover;
+pub mod pyjson;
+pub mod record_file;
 pub mod sqlite_toolkit;
 // 土4 ログ
 pub mod log;

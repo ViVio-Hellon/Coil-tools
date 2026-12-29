@@ -319,7 +319,270 @@ def orders(rng, many):
     return {"extra": enc(extra), "rows": rows}
 
 
-PARTS = {"土1_丸め.json": rounding, "資1_員数.json": material, "資1_受注.json": orders}
+# ==================================================================
+# 土2 取り込み元の読み方
+# ==================================================================
+def raw(text, encoding) -> dict:
+    return {"b": text.encode(encoding).hex() if isinstance(text, str) else text.hex()}
+
+
+def dec(value):
+    """入力の {"b": 16進} をバイト列に。"""
+    return bytes.fromhex(value["b"]) if isinstance(value, dict) else value
+
+
+def make_db(path: Path, statements) -> None:
+    """文(SQL と値)を流して作る。文字の入れ方を選べるように、値はバイト列で `CAST(? AS TEXT)` へ渡す。"""
+    conn = sqlite3.connect(path)
+    for sql, *params in statements:
+        conn.execute(sql, [dec(v) for v in params])
+    conn.commit()
+    conn.close()
+
+
+def sources(rng, many):
+    from common import ls4_source, source_db
+    words = ["日本語", "ﾛｯﾄ番号", "①②髙﨑", "ABC", "12.5", "", "～−", "ソ表能", "株式会社", "ｱ", "ｶﾞ", "é", "😀"]
+    junk = [b"\xff\xfe\xfd", b"\x81", b"\xe3\x81", b"\x80\xa0", b"\x81\x00a", b"\xc3\x28", b"\xa1\xa2",
+            b"\xfd\xfe\xff", b"\x85\x40", b"\xef\xbb\xbfA"]
+    samples = junk + [w.encode(e) for w in words for e in ("utf-8", "cp932") if e == "utf-8" or w not in ("é", "😀")]
+    samples += [bytes(rng.randrange(256) for _ in range(rng.randrange(1, 9))) for _ in range(30000 if many else 200)]
+    factories = [source_db.make_text_factory(e) for e in ("utf-8", "cp932")]
+    decode = [[{"b": b.hex()}] + [f(b) for f in factories] for b in samples]
+
+    def two(lead):                                              # CP932 の2バイトの字ぜんぶ
+        out = ""
+        for trail in range(256):
+            try:
+                c = bytes([lead, trail]).decode("cp932")
+            except UnicodeDecodeError:
+                c = "!"
+            out += c if len(c) == 1 else "!"
+        return out
+    table = [[lead, two(lead)] for lead in list(range(0x81, 0xa0)) + list(range(0xe0, 0xfd))]
+
+    # ---- ファイル
+    def rows_of(encodings, n):
+        return [[raw(w, rng.choice(encodings)) if w not in ("é", "😀") else raw(w, "utf-8")
+                 for w in rng.choices(words, k=2)] for _ in range(n)]
+
+    def db_of(name, encodings, n=6, extra=()):
+        t = '"仕掛 \'ﾛｯﾄ\'"'
+        out = [[f"CREATE TABLE {t} (\"ﾛｯﾄ番号\" TEXT, 名 TEXT, 数 REAL, 個 INTEGER, 塊 BLOB)"], ["CREATE TABLE 空 (a TEXT)"]]
+        for i, (a, b) in enumerate(rows_of(encodings, n)):
+            out.append([f"INSERT INTO {t} VALUES (CAST(? AS TEXT), CAST(? AS TEXT), ?, ?, ?)", a, b, enc_num(i), i * 3,
+                        None if i % 2 else {"b": "00ff"}])
+        return [name, out + list(extra)]
+
+    def enc_num(i):
+        return [0.1, 5.0, None, "文字", 7][i % 5]
+    files = [db_of("utf8", ["utf-8"]), db_of("cp932", ["cp932"]), db_of("mix", ["utf-8", "cp932"], 9),
+             db_of("cp_one", ["utf-8"], 5, [["CREATE TABLE 追加 (x TEXT)"],
+                                            ["INSERT INTO 追加 VALUES (CAST(? AS TEXT))", raw("日本", "cp932")]]),
+             db_of("junk", ["cp932"], 4, [["CREATE TABLE 化け (x TEXT)"]] + [
+                 ["INSERT INTO 化け VALUES (CAST(? AS TEXT))", {"b": j.hex()}] for j in junk]),
+             db_of("view", ["cp932"], 3, [["CREATE VIEW v AS SELECT 名 FROM \"仕掛 'ﾛｯﾄ'\""]])]
+    for i in range(300 if many else 12):
+        files.append(db_of(f"r{i}", rng.choice([["utf-8"], ["cp932"], ["utf-8", "cp932"], ["utf-8", "utf-8", "cp932"]]),
+                           rng.randrange(0, 12)))
+    folder = _WORK / "sources"
+    folder.mkdir()
+    answers = []
+    for name, statements in files:
+        path = folder / f"{name}.sqlite3"
+        make_db(path, statements)
+        tables = source_db.list_tables_strict(path)
+        conn = source_db.open_read_only(path)
+        encoding = source_db.sniff_encoding(conn)
+        conn.close()
+        answers.append([name, enc(statements), encoding, tables, [source_db.columns_strict(path, t) for t in tables],
+                        enc([[[list(r), list(r.values())] for r in source_db.read_table(path, t)] for t in tables]),
+                        [list(x) for x in source_db.table_counts(path).items()]])
+
+    # ---- 書き戻し
+    path = folder / "書く.sqlite3"
+    first = [["CREATE TABLE m (鍵 TEXT PRIMARY KEY, 値 REAL, \"a\"\"b\" TEXT)"], ["INSERT INTO m VALUES (?, ?, ?)", "あ", 1.5, None]]
+    make_db(path, first)
+    first[1][2] = enc(first[1][2])
+    steps = [["insert", "m", {"鍵": "い", "値": 2, "a\"b": "x"}], ["insert", "m", {"鍵": "い", "値": 3}], ["insert", "m", {}],
+             ["insert", "無い", {"a": 1}], ["update", "m", {"値": 9.25}, {"鍵": "い"}], ["update", "m", {"値": 9}, {}],
+             ["update", "m", {}, {"鍵": "い"}], ["update", "m", {"値": 0}, {"鍵": "無い"}], ["delete", "m", {}],
+             ["delete", "m", {"鍵": "あ", "値": 1.5}], ["execute", "CREATE TABLE n (x)", []],
+             ["execute", "CREATE TABLE n (x)", []], ["execute", "SELEC 1", []],
+             ["execute_all", [["CREATE TABLE p (x)", []], ["INSERT INTO p VALUES (?)", [1]]]],
+             ["execute_all", [["CREATE TABLE q (x)", []], ["INSERT INTO q VALUES (?, ?)", [1, 2]]]],
+             ["execute", "ALTER TABLE n ADD COLUMN x", []], ["execute", "INSERT INTO n VALUES (1), (2), (3)", []]]
+    write = []
+    with source_db.connect(path) as db:
+        for how, *args in steps:
+            try:
+                said = getattr(db, how)(*args)
+                error = [None] * 3
+            except source_db.SourceError as exc:
+                said, error = str(exc), [f(str(exc)) for f in (source_db.is_lock_error, source_db.is_duplicate_error,
+                                                               source_db.is_already_exists_error)]
+            write.append([enc([how] + args), said, error])
+        left = [db.table_names()] + [enc([list(r.items()) for r in db.query(f"SELECT * FROM {t}")]) for t in ("m", "n", "p")]
+
+    # ---- 名前で探す
+    files_in = ["SIKALOT.sqlite3", "LS4.db", "both.db", "both.sqlite3", "raw", "x.txt", "a.b.sqlite3", "LS4LOT.accdb", "memo.db"]
+    look = _WORK / "find"
+    look.mkdir()
+    for name in files_in:
+        (look / name).write_bytes(b"")
+    (look / "dir.db").mkdir()
+    asked = ["SIKALOT", "SIKALOT.db", "SIKALOT.sqlite3", "LS4", "LS4.sqlite3", "both", "both.db", "raw", "x.txt", "a.b", "a.b.db",
+             "無い", "", " LS4.db ", "LS4LOT.accdb", "dir.db", "dir", "raw/x.db", "memo.", ".db"]
+
+    def base(p):
+        return None if p is None else p.name
+    find = [[q, answer(lambda q=q: base(source_db.find(look, q))) if q else None,
+             answer(lambda q=q: base(source_db.find_named(look, q)))] for q in asked]
+
+    # ---- LS4
+    dates = ["2026-10-21 00:01:56", "2026/10/21 05:00", "2026/9/3", "2026.12.31", "2026-13-01", "2026-1", "2026-10", "20261021",
+             "", None, "abc", "２０２６-０９-01", " 2026-08-01", "2026-0", "2026-010", "0000-01-01", 2026.1, 20261, "2025-12-31 23:59"]
+    numbers = [None, "", 0, 1, 2, 3.0, 2.5, "2", " 3 ", "x", "508", 508.0, 610, 70.125, 12.345, "nan", "inf", -4, "1_0", "４", 1e300, True]
+    cols = [ls4_source.COL_LOT, ls4_source.COL_BOX_TATE, ls4_source.COL_BOX_YOKO, ls4_source.COL_START, ls4_source.COL_INNER,
+            ls4_source.COL_THICK, ls4_source.COL_COUNT]
+
+    def rows(n):
+        return [[rng.choice(["A1", "A2", " A1 ", "B", "", None, 7, 7.0, 0])] + [rng.choice(numbers) for _ in range(2)]
+                + [rng.choice(dates)] + [rng.choice(numbers) for _ in range(3)] for _ in range(n)]
+    picks, today = [], __import__("datetime").date(2026, 11, 15)
+    for _ in range(3000 if many else 60):
+        data = rows(rng.randrange(1, 14))
+        dicts = [dict(zip(cols, r)) for r in data]
+        index = {id(d): i for i, d in enumerate(dicts)}
+        got = [[index[id(d)] for d in ls4_source.pick_rows(dicts, today, back)] for back in (None, 0, 1, 14)]
+        picks.append([enc(data), got, [answer(ls4_source.outer_diameter, d) for d in dicts],
+                      [answer(lambda d=d: (lambda n: None if n is None else float(n))(ls4_source.coil_count(d))) for d in dicts]])
+    need = list(ls4_source.RESULTS_REQUIRED)
+    choose = [[t, p, ls4_source.choose_table(dict(t), p)] for t in (
+        [["甲", need], ["乙", need + ["x"]]], [["甲", need[:3]], ["乙", need]], [["甲", []]], []) for p in ("", "乙", "無い")]
+    return {"decode": decode, "cp932": table, "files": answers,
+            "write": {"first": first, "steps": write, "left": left},
+            "find": {"files": files_in, "asked": find}, "ls4_columns": cols,
+            "months": [[enc(d), ls4_source.year_month(d)] for d in dates],
+            "names": [[n, ls4_source.is_results_name(n)] for n in ("LS4", "LS4LOT", "ls4lot.sqlite3", " LS4LOT ", "", "LS4.db")],
+            "picks": picks, "choose": choose}
+
+
+# ==================================================================
+# 土3 手元DB・記録ファイル
+# ==================================================================
+def random_json(rng, depth=0):
+    kind = rng.randrange(10 if depth < 3 else 7)
+    if kind == 0:
+        return rng.choice([None, True, False])
+    if kind == 1:
+        return rng.randrange(-10 ** 6, 10 ** 6)
+    if kind == 2:
+        return rng.choice([0.5, 1.0, 1e22, 1e-7, 104.25, 1 / 3, -0.0])
+    if kind < 7:
+        return rng.choice(["", "あいう", "改行\nと\tタブ", "\"引用\", と,", "\\共有\\a", "\x01\x7f", "a/b", "😀", "\u2028", "0", " x "])
+    if kind < 9:
+        return {rng.choice(["no", "title", "path", "x", "値", "a\"b", "lot", "extra"]): random_json(rng, depth + 1)
+                for _ in range(rng.randrange(0, 4))}
+    return [random_json(rng, depth + 1) for _ in range(rng.randrange(0, 4))]
+
+
+def local_store(rng, many):
+    import datetime
+    from common import db_recover, record_file, sqlite_toolkit as kit
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    first = ["CREATE TABLE t (id INTEGER PRIMARY KEY, 名 TEXT UNIQUE, 値 REAL)", "INSERT INTO t VALUES (1, 'あ', 1.5)",
+             "INSERT INTO t VALUES (2, 'い', NULL)"]
+    for sql in first:
+        conn.execute(sql)
+    conn.commit()
+    R = dict(max_retry=0, retry_wait_sec=0)
+
+    def ex(r, row=False):
+        return [r.ok, r.rowcount, r.error] + ([r.lastrowid] if row else [])
+    ops = []
+    for how, *a in [["insert", {"名": "う", "値": 3}], ["insert", {"名": "う", "値": 3}], ["insert", {"無い列": 1}],
+                    ["key", "id", 1, {"値": 9.5, "名": "え"}], ["key", "id", 99, {"値": 1}], ["key", "id", 2, {"名": "う"}],
+                    ["where", "値 > ?", [5], {"値": 0}], ["where", "無い = 1", [], {"値": 0}],
+                    ["exec", "DELETE FROM t WHERE 名 = ?", ["え"]], ["exec", "CREATE TABLE u (x)", []],
+                    ["exec", "壊れた文", []], ["all", "SELECT * FROM t ORDER BY id", []], ["all", "SELECT * FROM t WHERE id > 50", []],
+                    ["all", "SELECT * FROM 無い", []], ["one", "SELECT 名, 値 FROM t ORDER BY id DESC", []],
+                    ["one", "SELECT 名 FROM t WHERE 0", []]]:
+        if how == "insert":
+            r = ex(kit.insert_record(conn, "t", a[0], **R))
+        elif how == "key":
+            u = kit.update_record(conn, "t", a[0], a[1], a[2], **R)
+            r = [u.ok, u.rowcount, u.reason, u.error]
+        elif how == "where":
+            u = kit.update_record(conn, "t", "", None, a[2], where_clause=a[0], where_params=a[1], **R)
+            r = [u.ok, u.rowcount, u.reason, u.error]
+        elif how == "exec":
+            r = ex(kit.execute_with_retry(conn, a[0], a[1], **R))
+        elif how == "all":
+            rows = kit.fetch_all(conn, a[0], a[1], **R)
+            r = None if rows is None else [[list(x) for x in dict(row).items()] for row in rows]
+        else:
+            row = kit.fetch_one(conn, a[0], a[1], **R)
+            r = None if row is None else [list(x) for x in dict(row).items()]
+        ops.append([enc([how] + a), enc(r)])
+    conn.close()
+    marks = ["file is not a database", "database disk image is malformed", "malformed database schema (x) - y", "database is locked",
+             "DATABASE IS BUSY; file is not a database", "no such table: t", "disk I/O error", "File Is Encrypted or is not a database"]
+
+    # ---- 記録
+    def entry():
+        out = {"at": rng.choice(["2026-12-01 08:00:00", "2026-12-02 09:30:15", "2026-12-01 07:59:59", ""]),
+               "kind": rng.choice(["印刷", "保存", "", 3])}
+        if rng.random() < 0.8:
+            out["who"] = {k: random_json(rng, 3) for k in ("mode", "pc", "line", "user") if rng.random() < 0.7}
+        if rng.random() < 0.8:
+            out["version"] = {k: rng.choice(["1.3.0", "0.13.50", 7]) for k in ("app", "ver", "stamp") if rng.random() < 0.7}
+        for k in rng.sample(["title", "kensaNo", "lot", "nos", "packages", "stale", "自由", "extra"], rng.randrange(0, 6)):
+            out[k] = random_json(rng, 1)
+        return out
+    labels = {"extra": "おまけ", "lot": "ロット番号"}
+    when = datetime.datetime(2026, 12, 3, 4, 5, 6)
+    entries = [entry() for _ in range(3000 if many else 60)]
+    lines = [[e, record_file.summary(e, labels), record_file.csv_row(e, "ver", labels), record_file._csv_text(
+        [record_file.csv_row(e, "ver", labels)])] for e in entries]
+    folder = _WORK / "記録"
+    months = []
+    for i in range(200 if many else 12):
+        fmt = rng.choice(["csv", "jsonl", "both", "BOTH ", "?"])
+        some = rng.sample(entries, rng.randrange(1, 8))
+        some += some[:rng.randrange(0, 2)]                      # 同じ中身の別の記録
+        base = folder / str(i)
+        base.mkdir(parents=True)
+        waiting = {}
+        if rng.random() < 0.5:
+            for ext in ("csv", "jsonl"):
+                w = rng.choice(entries)
+                waiting[f"p_2026-12.{ext}.追記待ち"] = record_file._csv_text([record_file.csv_row(w, "ver", labels)]) \
+                    if ext == "csv" else json.dumps(w, ensure_ascii=False) + "\n書きかけ{\n[1]\n"
+            for name, text in waiting.items():
+                (base / name).write_text(text, encoding="utf-8", newline="")
+        for e in some:
+            assert record_file.append(str(base), "p", e, fmt, feature_version_key="ver", labels=labels, when=when) == ""
+        months.append([fmt, some, waiting, {p.name: p.read_bytes().decode("utf-8") for p in sorted(base.iterdir())},
+                       record_file.read_month(str(base), "p", when.date())])
+    values = [random_json(rng) for _ in range(3000 if many else 80)]
+    csvs = ["", "a", "a,b\r\n", "\"a\"\"b\",\"c\r\nd\"\r\n", "\r\n\r\nx\r\n", "a\"b\",c\n", ",\n", "\"\"\n", "\"x\"y,z", "\"閉じない,a\nb"]
+    import csv
+    import io
+    return {"first": first, "ops": ops,
+            "locks": [[m, kit.is_lock_error(sqlite3.OperationalError(m)), db_recover.is_broken(sqlite3.DatabaseError(m))] for m in marks],
+            "sanitize": [[t, kit.sanitize_for_db(t)] for t in (" a\tb\r\nc\n", "　x　", "\r\r\n", "")],
+            "formats": [[f, record_file.normalize_format(f), record_file.format_label(f),
+                         record_file.file_names("p", when, f)] for f in ("csv", "jsonl", " Both", "", "xlsx")],
+            "json": [[v, json.dumps(v, ensure_ascii=False), json.dumps(v, ensure_ascii=False, sort_keys=True),
+                      json.dumps(v, ensure_ascii=False, indent=2)] for v in values],
+            "csv": [[t, list(csv.reader(io.StringIO(t)))] for t in csvs],
+            "labels": labels, "lines": lines, "months": months}
+
+
+PARTS = {"土1_丸め.json": rounding, "土2_取り込み元.json": sources, "土3_手元.json": local_store,
+         "資1_員数.json": material, "資1_受注.json": orders}
 
 
 def text_of(data) -> str:

@@ -144,17 +144,24 @@ pub fn fetch_one(conn: &Connection, sql: &str, params: &[Value], caller: &str, r
     fetch_all(conn, sql, params, caller, retry)?.into_iter().next()
 }
 
+/// 1文を動かして、書いた行数を返す。行を書く文でなければ -1(Python の `cursor.rowcount`)
+pub(crate) fn run(conn: &Connection, sql: &str, params: &[Value]) -> rusqlite::Result<i64> {
+    let n = conn.execute(sql, rusqlite::params_from_iter(params))?;
+    let word = sql.split_whitespace().next().unwrap_or("").to_uppercase();
+    Ok(if ["INSERT", "UPDATE", "DELETE", "REPLACE"].contains(&word.as_str()) { n as i64 } else { -1 })
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ExecResult {
     pub ok: bool,
-    pub rowcount: usize,
+    pub rowcount: i64,
     pub error: Option<String>,
     pub lastrowid: Option<i64>,
 }
 
 /// 1文を書く(UPDATE / INSERT / DELETE)
 pub fn execute_with_retry(conn: &Connection, sql: &str, params: &[Value], caller: &str, retry: Retry) -> ExecResult {
-    match retrying(caller, sql, retry, || conn.execute(sql, rusqlite::params_from_iter(params))) {
+    match retrying(caller, sql, retry, || run(conn, sql, params)) {
         Ok(n) => {
             log::debug(NAME, &format!("{caller}: 実行成功 影響行数={n}"));
             ExecResult { ok: true, rowcount: n, error: None, lastrowid: Some(conn.last_insert_rowid()) }
