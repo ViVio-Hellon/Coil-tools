@@ -11,6 +11,7 @@ use chrono::NaiveDateTime;
 use serde_json::{Map, Value as J};
 
 use crate::pyjson::{dumps, dumps_sorted, py_str};
+use crate::pyos::{is_held, reason};
 use crate::source_copy::{file_name, with_suffix};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -213,23 +214,6 @@ fn give_back(claimed: &Path, pending: &Path) -> bool {
         std::fs::remove_file(claimed)
     };
     run().is_ok()
-}
-
-/// 開かれていて書けない(Windows の共有違反 32・33 も。Python はどちらも PermissionError にする)
-fn is_held(e: &io::Error) -> bool {
-    e.kind() == io::ErrorKind::PermissionDenied || (cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33)))
-}
-
-/// 書けなかった理由の文。Python の `exc.strerror` に合わせる(英語のまま・番号は付けない)
-fn reason(e: &io::Error) -> String {
-    if is_held(e) {
-        return "Permission denied".into();
-    }
-    if e.kind() == io::ErrorKind::NotFound {
-        return "No such file or directory".into();
-    }
-    let text = e.to_string();
-    text.split(" (os error").next().unwrap_or(&text).to_string()
 }
 
 /// 本体へ足す。書けなければ追記待ちへ。戻り値は知らせる文(書けたら空)

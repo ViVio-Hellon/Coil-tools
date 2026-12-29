@@ -13,15 +13,8 @@ use coil_biz::source_copy::Copier;
 use coil_biz::source_db::{self as db, Encoding, Locator, SourceConnection};
 use coil_biz::sqlite_toolkit::Row;
 use common::*;
-use rusqlite::{params_from_iter, Connection};
+use rusqlite::Connection;
 use serde_json::{json, Value as J};
-
-fn make_db(path: &Path, statements: &J) {
-    let conn = Connection::open(path).unwrap();
-    for st in list(statements) {
-        conn.execute(s(&st[0]), params_from_iter(list(st)[1..].iter().map(value))).unwrap();
-    }
-}
 
 fn row_json(r: &Row) -> J {
     json!(r.0.iter().map(|(k, v)| json!([k, enc(v)])).collect::<Vec<_>>())

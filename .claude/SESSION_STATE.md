@@ -11,12 +11,10 @@
 
 ## 完了した作業
 - ② before-rust-stage1(d307cd7)送信ずみ・docs/ランチャー連携.md に戻し方。
-- ③のうち 土1・資1(8b87c18)、土2・土3(5f10e51)。見本は tools/rust_golden.py(--check / --many)、試験は src-tauri/biz/tests。
+- ③ 土1〜土5・資1 の部品(大きい照合まで違い 0)。状態と残りは docs/Rust移行台帳.md の表。見本は tools/rust_golden.py(--check / --many)、試験は src-tauri/biz/tests。
 
 ## 未完了の作業
-- ① CI: 2adf658 以降の Windows(trial.py が exe に書き先を渡す直し・日本語表示の確かめ)と Linux(大きい照合)を合格まで。
-- ③ 土4(logs/incidents/log_distribution)・土5(local_settings/dist_settings/user_settings/admin_password/shared_settings の読み・security/app_config)。
-- 終わったら docs/Rust移行台帳.md の状態を更新。
+- 最後のコミットの CI(Windows・Linux)が両方緑になるのを確かめる → 利用者へ短く報告(全体像はアーティファクト)。
 - 実機待ち: 本物のランチャーから起動・確認・停止、ラインPCの共有と ACE、実プリンターの位置、日本語名の exe を Start.vbs から起動、
   日本語版 Windows での「試しに起動.bat」の見た目、共有が遅いときの起動。
 - 決定: 未保存・処理中なら --stop は 3。stop.bat だけが Y/N(既定 N)。現場の版の入れ替えはしない。
@@ -46,25 +44,30 @@
 
 <!-- AUTO:GIT START (圧縮のたびに hook が書き換える。手で書かない) -->
 ## 自動記録(最後の圧縮の直前)
-- 日時: 2026-12-29 04:24:03 / 圧縮: auto / ブランチ: claude/pensive-keller-gkodmu
+- 日時: 2026-12-29 12:50:10 / 圧縮: auto / ブランチ: claude/pensive-keller-gkodmu
 
 未コミットの変更:
 ```
-M .claude/SESSION_STATE.md
- M src-tauri/Cargo.lock
- M src-tauri/Cargo.toml
-?? src-tauri/biz/
-?? tools/rust_golden.py
+M src-tauri/biz/src/lib.rs
+ M src-tauri/biz/src/record_file.rs
+?? src-tauri/biz/src/admin_password.rs
+?? src-tauri/biz/src/incidents.rs
+?? src-tauri/biz/src/local_settings.rs
+?? src-tauri/biz/src/log_distribution.rs
+?? src-tauri/biz/src/logs.rs
+?? src-tauri/biz/src/pyos.rs
+?? src-tauri/biz/src/shared_settings.rs
+?? src-tauri/biz/src/user_settings.rs
 ```
 直近のコミット:
 ```
+76795ef 見本を Python の版によらず同じにする(単精度に入らない値)。試しの確かめは画面を名乗ってからロットを引く
+5f10e51 Rust の土台(土2 取り込み元の読み方・土3 手元DB と記録ファイル)。Python の答えと全件同じことを試験で確かめる(画面にはつないでいない)
+2adf658 試しに起動.bat --status/--stop の答えの行が Windows で出ないのを直す(窓用の exe に書き先を渡す)
+8b87c18 Rust の土台(土1 丸め・文字)と 資1 員数の計算。Python の答えと VBA の実績に全件同じことを試験で確かめる(画面にはつないでいない)
+9aac165 戻し方を文書に書く(before-rust-stage1)。「試しに起動.bat」が日本語版の Windows の文字コードで化けないかを窓の文字で確かめる
 b0190b9 統合 1.3.0 / 梱包明細 0.13.50 / ペナラベル 1.5.63 / 資材計算 0.2.43: 第1段(入口を exe 1つに・連携契約 v1)の版・変更履歴
 23f71d6 Windows の確かめの直し: Python の記録だけを読む・英語版 Windows の Start.vbs・起こす exe を渡す・履歴の試験の待ち
 3edd162 取り込み中のロット検索の確かめがエラーになるのと、取り込み後に帯の日時が出ないのを直す(1.3.0 の作業中に入れた不具合)
-62a45fc 第2段: Rust 移行台帳を作る(コードは変えない)。試しの起動の確認用の道で写しを作らない・README から新しい文書へつなぐ
-16166c7 第1段(途中): 文書を新しい入口・停止・早い準備完了に合わせる。本体のフォルダを探す深さを足す
-ef161be 第1段(途中): 配布は exe を必須に。Windows の Actions で契約の確認・ランチャーの手順・試しの一式・ブラウザ版の画面を確かめる
-da00686 第1段(途中): 入口を外枠 exe 1つに。窓もブラウザ版も同じ Router・Python はポートを開かない
-7e3bda2 SESSION_STATE: 第1段の実装に入る(照合の決定を記録)
 ```
 <!-- AUTO:GIT END -->

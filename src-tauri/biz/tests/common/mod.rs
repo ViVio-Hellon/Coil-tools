@@ -118,3 +118,59 @@ impl Drop for Temp {
         let _ = std::fs::remove_dir_all(&self.0);
     }
 }
+
+/// 見本の文(SQL と値)を流して DB を作る
+pub fn make_db(path: &Path, statements: &J) {
+    let conn = rusqlite::Connection::open(path).unwrap();
+    for st in list(statements) {
+        conn.execute(s(&st[0]), rusqlite::params_from_iter(list(st)[1..].iter().map(value))).unwrap();
+    }
+}
+
+/// ファイルを置く(相対の道 → 中身)
+pub fn plant(root: &Path, files: &serde_json::Map<String, J>) {
+    for (name, text) in files {
+        let path = root.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, s(text)).unwrap();
+    }
+}
+
+/// フォルダの中のファイルぜんぶ(相対の道 → 中身。道の順)
+pub fn tree(root: &Path) -> std::collections::BTreeMap<String, J> {
+    let (mut out, mut dirs) = (std::collections::BTreeMap::new(), vec![root.to_path_buf()]);
+    while let Some(dir) = dirs.pop() {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                dirs.push(p);
+            } else {
+                let name = p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+                out.insert(name, json!(std::fs::read_to_string(&p).unwrap().replace("\r\n", "\n")));
+            }
+        }
+    }
+    out
+}
+
+/// 道の違い(実行のたびに変わる場所・区切り)を消す
+pub fn no_place(v: &J, root: &Path) -> J {
+    match v {
+        J::String(t) => json!(t.replace(&root.display().to_string(), "<場所>").replace('\\', "/")),
+        J::Array(a) => J::Array(a.iter().map(|x| no_place(x, root)).collect()),
+        J::Object(o) => J::Object(o.iter().map(|(k, x)| (k.clone(), no_place(x, root))).collect()),
+        other => other.clone(),
+    }
+}
+
+/// JSON を読めない理由の言い方だけを消す(見本の `no_parser` と同じ)
+pub fn no_parser(text: &str) -> String {
+    for (head, ends) in [("を読めません（", &["）。書き出し直して"][..]), ("中身が壊れています: ", &["):", ")："]), ("を読めません: ", &["）。書き出し直して"])] {
+        if let Some(i) = text.find(head) {
+            let start = i + head.len();
+            let end = ends.iter().filter_map(|e| text[start..].find(e)).min().map_or(text.len(), |n| start + n);
+            return format!("{}…{}", &text[..start], &text[end..]);
+        }
+    }
+    text.into()
+}

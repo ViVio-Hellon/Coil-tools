@@ -21,6 +21,15 @@ pub mod pyjson;
 pub mod record_file;
 pub mod sqlite_toolkit;
 // 土4 ログ
+pub mod incidents;
 pub mod log;
+pub mod log_distribution;
+pub mod logs;
+pub mod pyos;
+// 土5 設定・管理パスワードの照合
+pub mod admin_password;
+pub mod local_settings;
+pub mod shared_settings;
+pub mod user_settings;
 // 資1 員数の計算
 pub mod material;

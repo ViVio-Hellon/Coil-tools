@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import random
 import shutil
@@ -38,6 +39,7 @@ sys.path.insert(0, str(ROOT))
 from common import logging_utils  # noqa: E402
 
 logging_utils.silence_console()
+logging.disable(logging.CRITICAL)                   # 見本を作る間は、何も記録しない
 
 
 def enc(value):
@@ -588,7 +590,299 @@ def local_store(rng, many):
             "labels": labels, "lines": lines, "months": months}
 
 
-PARTS = {"土1_丸め.json": rounding, "土2_取り込み元.json": sources, "土3_手元.json": local_store,
+# ==================================================================
+# 土4 ログ・エラーの記録・配布設定(共通)
+# ==================================================================
+TOP_MARK = "<場所>"
+
+
+def tree(root: Path) -> dict:
+    """フォルダの中のファイルぜんぶ(相対の道 → 中身)。行の終わりは \n にそろえる。"""
+    return {p.relative_to(root).as_posix(): p.read_bytes().decode("utf-8").replace("\r\n", "\n")
+            for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def plant(root: Path, files: dict) -> None:
+    for name, text in files.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8"))
+
+
+def no_place(value, *roots):
+    """道の違い(実行のたびに変わる場所・区切り)を消す。"""
+    if isinstance(value, str):
+        for root in roots:
+            value = value.replace(str(root), TOP_MARK)
+        return value.replace("\\", "/")
+    if isinstance(value, dict):
+        return {k: no_place(v, *roots) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [no_place(v, *roots) for v in value]
+    return value
+
+
+def no_parser(text: str) -> str:
+    """JSON を読めない理由は、Python と Rust の読み手で言い方が違う(中身は同じ「壊れている」)。"""
+    import re
+    return re.sub(r"(を読めません（|中身が壊れています: |を読めません: ).*?(）。書き出し直して|\)[:：]|$)", r"\1…\2", text)
+
+
+def logs(rng, many):
+    import datetime
+    from unittest import mock
+    from common import app_config, incidents, local_settings, log_distribution as dist, logging_utils as lu
+    now = datetime.datetime(2026, 12, 29, 10, 45, 12)
+
+    class Clock(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now
+    # ---- 1行の形
+    formatter = logging.Formatter(lu.LINE_FORMAT, datefmt="%Y/%m/%d %H:%M:%S")
+    lines = []
+    for level, message, rid in ((logging.INFO, "取り込みました: 12件", ""), (logging.WARNING, "a | b\n2行目", "R-1a2b3c"),
+                                (logging.ERROR, "", "R-x"), (logging.DEBUG, "％s 100%", "")):
+        record = logging.LogRecord("meisai.db", level, "x", 1, message, None, None)
+        record.created, record.ctx = now.timestamp(), f" [要求 {rid}]" if rid else ""
+        lines.append([logging.getLevelName(level), message, rid, formatter.format(record)])
+
+    # ---- 伏せる
+    urls = ["", "/a?t=abc&x=1", "/a?x=1&token=z#p", "/a?tt=1&t=", "?t=a b", "t=abc", "/a?t=１　b&t=2", "/a?&t=1&&token=2"]
+    masks = [random_json(rng) for _ in range(400 if many else 20)] + [
+        {"Password": "x", "a": [{"api_TOKEN": 5, "合言葉のヒント": "", "secret": None, "passwd2": [1]}], "管理パスワード": False, "k": "v"}]
+    ids = ["E20261001-104512-3F9A", "E20261001-104512-3f9a", "E2026100-104512-3F9A", "", "../E20261001-104512-3F9A", "E20261001-104512-3F9A "]
+
+    # ---- 記録の文
+    def cause():
+        try:
+            int("数ではない")
+        except ValueError as exc:
+            return exc
+    renders = []
+    for n in range(300 if many else 24):
+        exc = cause() if n % 3 == 0 else None
+        facts = {}
+        for k in rng.sample(["要求", "要求の印", "機能", "画面の名乗り", "開いていた画面", "画面", "操作", "送られた値", "例外", "場所", "スタック", "行", "自由"],
+                            rng.randrange(0, 10)):
+            facts[k] = random_json(rng) if k == "送られた値" else rng.choice(["値", "", "/details?t=abc", "R-1", "長" * 600, "a\nb"])
+        if n == 5:
+            facts["送られた値"] = {"大きい": ["あいう" * 50] * 60}
+        recent = rng.sample(["10:45 | 普通の行", "10:46 | GET /a?t=zzz [要求 R-1]", "10:47 | [要求 値]", "10:48 | 日本語"], rng.randrange(0, 4))
+        env = {"PC": "試験PC", "版": "統合 1.3.0", "ポート": ""}
+        kind, title, shown = rng.choice(["server", "screen", "write", "他"]), rng.choice(["止まりました", "Uncaught Error"]), rng.choice(["", "処理中にエラー"])
+        with mock.patch.object(incidents.traceback, "format_exception", lambda *a: ["Traceback:\n  版で変わる印は入れない\n", "ValueError: x\n\n"]), \
+                mock.patch.multiple(incidents, datetime=Clock, environment=lambda env=env: env), \
+                mock.patch.multiple(lu, recent_lines=lambda n, r=recent: r, pc_name=lambda: "試験PC"):
+            text = incidents._render("E20261229-104512-ABCD", kind, title, shown, exc, facts)
+        why = None
+        if exc is not None:
+            import traceback
+            last = traceback.extract_tb(exc.__traceback__)[-1]
+            why = [f"{type(exc).__name__}: {exc}", f"{incidents._rel(last.filename)}:{last.lineno}({last.name})", last.line,
+                   "Traceback:\n  版で変わる印は入れない\nValueError: x\n\n"]
+            why, text = ([no_place(x, ROOT) for x in why], no_place(text, ROOT))
+        else:
+            text = no_place(text, ROOT)
+        renders.append([kind, title, shown, why, [[k, v] for k, v in facts.items()], recent, list(env.items()), text])
+
+    # ---- 置き場所・一覧・片付け
+    def md(eid, extra=""):
+        return f"# エラーの記録 {eid}\n\n- 種類: 画面(ブラウザ)のエラー\n- 要約:  要約 {eid[-4:]} \n- 要約: 2つ目\n- 機能: 梱包明細\n{extra}"
+    again = "- 2026/12/01 同じエラーがもう一度起きました\n"
+    old_id, new_ids = "E20250101-000000-0001", ["E20261201-080000-AAAA", "E20261202-080000-BBBB", "E20261203-080000-CCCC", "E20261204-080000-DDDD"]
+    files = {
+        "出力/coilpacking/coilpacking_PC1_20250101.log": "古い", "出力/coilpacking/coilpacking_PC1_20261228.log": "新しい",
+        "出力/coilpacking/coilpacking_PC2_20250101.log": "ほかの PC", "出力/coilpacking/coilpacking_PC1_20259999.log": "日付ではない",
+        "出力/coilpacking/coilpacking_PC1_20250101.log.bak": "人が置いた", "出力/ほかのツール_20250101.log": "x",
+        "出力/PC1/coil_packing_tools_20250102.log": "前", "出力/コイル梱包ツール/PC1/コイル梱包ツール_PC1_20250103.log": "前2",
+        "出力/コイル梱包ツール/PC1/コイル梱包ツール_PC1_20261229.log": "前3", "local/logs/coil_packing_tools_20261229.log": "前4",
+        "local/logs/coilpacking/coilpacking_PC1_20250104.log": "既定の古い", "出力/PC1/coil_packing_tools_20250102.txt": "x",
+        f"出力/coilpacking/incidents/coilpacking_なぜなぜ_PC1_{new_ids[0]}.md": md(new_ids[0], again * 3),
+        f"出力/coilpacking/incidents/coilpacking_なぜなぜ_PC1_{old_id}.md": md(old_id),
+        f"出力/coilpacking/incidents/coilpacking_なぜなぜ_PC2_{new_ids[3]}.md": md(new_ids[3]),
+        f"出力/PC1/incidents/{new_ids[1]}.md": md(new_ids[1]), f"出力/PC1/incidents/{new_ids[0]}.md": "同じ番号の前の物\n",
+        f"出力/コイル梱包ツール/PC1/incidents/コイル梱包ツール_PC1_{new_ids[2]}.md": "- 要約: 種類なし\n",
+        f"出力/コイル梱包ツール/PC1/incidents/コイル梱包ツール_PC2_{old_id}.md": "ほかの PC",
+        "出力/coilpacking/incidents/メモ.md": "人が置いた",
+    }
+    places = []
+    for label, conf, env in (("設定", {"log_dir": " {top}/出力 "}, ""), ("既定", {}, ""), ("環境変数", {"log_dir": "{top}/出力"}, "{top}/別"),
+                             ("中", {"log_dir": "相対/ログ"}, ""), ("日数", {"log_dir": "{top}/出力", "log_keep_days": 3000}, ""),
+                             ("文字でない", {"log_dir": 5, "log_keep_days": "14"}, ""), ("壊れた設定", None, "")):
+        top = Path(tempfile.mkdtemp(dir=_WORK)).resolve()
+        plant(top, files)
+        (top / "app").mkdir()
+        fill = lambda t: t.replace("{top}", str(top)) if isinstance(t, str) else t            # noqa: E731
+        text = "{壊れ" if conf is None else json.dumps({k: fill(v) for k, v in conf.items()}, ensure_ascii=False)
+        (top / "settings.json").write_text(text, encoding="utf-8")
+        with mock.patch.dict(os.environ, {"COMPUTERNAME": "PC1", "COIL_PACKING_TOOLS_SETTINGS_PATH": str(top / "settings.json"),
+                                          "COIL_PACKING_TOOLS_LOG_DIR": fill(env)}), \
+                mock.patch.multiple(app_config, APP_ROOT=top / "app", local_dir=lambda name, top=top: top / "local" / name), \
+                mock.patch.multiple(lu, _where={"dir": None, "problem": "", "since": ""}, tool_id=lambda: "coilpacking"):
+            day = now.date()
+            out = {"dir": str(lu.log_dir()), "problem": lu.log_problem(), "today": str(lu.log_path_for(day)),
+                   "legacy_dirs": [str(p) for p in lu.legacy_dirs()], "legacy_today": [str(p) for p in lu.legacy_log_paths_for(day)],
+                   "list": [list(x.values()) for x in incidents.list_recent()], "list2": [x["id"] for x in incidents.list_recent(2)],
+                   "paths": [str(incidents.path_for(e)) for e in [*new_ids, old_id, "E20261229-000000-0000"]],
+                   "read": [incidents.read(e) for e in [new_ids[0], new_ids[3], "../x", "E20261229-000000-0000"]],
+                   "removed": sorted(lu.cleanup_old(today=day)), "removed2": sorted(incidents.cleanup_old(today=day))}
+        places.append([label, conf, env, no_place(out, top), sorted(tree(top))])
+
+    # ---- 配布設定
+    here = {"log_dir": "D:/ログ", "theme": "dark"}
+    metas = [{"format": 1, "created_at": "2026-12-01", "created_on": "PC9", "settings": {"log_dir": " //sv/logs ", "log_keep_days": 365, "x": 1}},
+             {"format": 1, "settings": {"log_dir": "", "log_keep_days": 13}}, {"format": 1, "settings": {"log_keep_days": True, "log_dir": "a" * 401}},
+             {"format": 1, "settings": {"log_keep_days": 30.0, "log_dir": "a" * 400}}, {"format": 2, "settings": {}}, {"format": 1.0, "settings": None},
+             {"format": 1}, {"format": 1, "settings": [1]}, {"format": 1, "settings": "x"}, [1], {"format": 1, "settings": {"log_keep_days": 3650}},
+             {"format": 1, "created_at": 5, "created_on": None, "settings": {"log_keep_days": 3651, "log_dir": "　x　"}}]
+    texts = [json.dumps(m, ensure_ascii=False) for m in metas] + ["\ufeff" + json.dumps(metas[0], ensure_ascii=False), "{壊れ", "", None, "フォルダだけ", "前だけ"]
+    dists = []
+    for text in texts:
+        for conf in ({}, here, {"log_dir": " ", "log_keep_days": 60}, {"log_keep_days": 5}):
+            top = Path(tempfile.mkdtemp(dir=_WORK)).resolve()
+            common = top / "app" / "配布設定" / "common"
+            (common.with_name("common.前") if text == "前だけ" else common if text is not None else top / "app").mkdir(parents=True)
+            if text == "前だけ":
+                (common.with_name("common.前") / "設定.json").write_text("{}", encoding="utf-8")
+            elif text not in (None, "フォルダだけ"):
+                (common / "設定.json").write_text(text, encoding="utf-8")
+            (top / "settings.json").write_text(json.dumps(conf, ensure_ascii=False), encoding="utf-8")
+            result = lambda r: [r.ok, no_parser(r.message), r.reason, r.applied, r.kept]       # noqa: E731
+            with mock.patch.dict(os.environ, {"COIL_PACKING_TOOLS_SETTINGS_PATH": str(top / "settings.json")}), \
+                    mock.patch.multiple(dist, DIR=common, _now=lambda: "2026-12-29 10:45:12", _tool_id=lambda: "coilpacking"), \
+                    mock.patch.object(dist.platform, "node", lambda: "試験PC"), \
+                    mock.patch.object(dist.dist_settings, "APP_ROOT", top / "app"):
+                bundle, problem = dist._load()
+                steps = [None if bundle is None else [bundle.settings, bundle.created_at, bundle.created_on, bundle.skipped], no_parser(problem)]
+                for step in (dist.apply_on_start, dist.export, dist.reapply, dist.remove):
+                    steps += [result(step()), tree(top)]
+            dists.append([text, conf, no_place(steps, top)])
+    app = [[c, (lambda c=c: _tool_id_of(c))()] for c in ({}, {"tool_id": " abc1 "}, {"tool_id": "Abc"}, {"tool_id": "1a"}, {"tool_id": ""}, {"tool_id": None})]
+    return {"lines": lines, "urls": [[u, incidents.mask_url(u)] for u in urls],
+            "masks": [[m, incidents.mask(m)] for m in masks], "ids": [[i, bool(incidents.ID_RE.match(i))] for i in ids],
+            "renders": renders, "files": files, "places": places, "dists": dists, "tool_ids": app}
+
+
+def _tool_id_of(conf: dict) -> str:
+    from unittest import mock
+    from common import app_config, logging_utils
+    with mock.patch.object(app_config, "load", lambda: conf):
+        return logging_utils.tool_id()
+
+
+# ==================================================================
+# 土5 設定・管理パスワードの照合(パスワードは試験用に作った文字だけ。本物の値は使わない)
+# ==================================================================
+def settings(rng, many):
+    from types import SimpleNamespace
+    from unittest import mock
+    from common import local_settings as ls
+    from modules.packing_details.meisai import admin_password as pw, shared_settings as shared, user_settings as details
+    from modules.packing_material_calculation.coil_tool import user_settings as mat
+    raws = [None, "", "[1]", "{壊れ", "\ufeff{}", '{"a": 1, "log_dir": "x", "b": {"c": [1.0, "あ"]}}', '{"log_keep_days": 1e3}', "{}", "5"]
+    keys = [["log_dir", "D:/新"], ["log_dir", ""], ["log_dir", None], ["a", 0], ["log_keep_days", 30], ["新", [1, {"x": 1.5}]]]
+    path = _WORK / "conf" / "user_config.json"
+
+    def put(text):
+        shutil.rmtree(path.parent, ignore_errors=True)
+        if text is not None:
+            path.parent.mkdir()
+            path.write_bytes(text.encode("utf-8"))
+
+    def left():
+        return [path.read_bytes().decode("utf-8").replace("\r\n", "\n") if path.exists() else None,
+                len([p for p in path.parent.glob("*壊れていた*")]) if path.parent.exists() else 0]
+    app_wide, users = [], []
+    with mock.patch.dict(os.environ, {"COIL_PACKING_TOOLS_SETTINGS_PATH": str(path)}):
+        for text in raws:
+            for key, value in keys:
+                put(text)
+                read = ls.load_all()
+                try:
+                    ls.save(key, value)
+                    ok = True
+                except OSError:
+                    ok = False
+                app_wide.append([text, key, value, read, ok, left()])
+    days = [None, 30, 13, 4000, "60", " 6_0 ", "6__0", "_60", "x", "", 20.9, True, [], {}, "+45", "-5", "４５", -1.5]
+    keep = []
+    for d in days:
+        with mock.patch.object(ls, "load_all", lambda **kw: {} if d == "無し" else {"log_keep_days": d}):
+            keep.append([d, ls.log_keep_days()])
+    themes = []
+    for t in ("auto", "light", "dark", "Dark", 5, None, ""):
+        with mock.patch.object(ls, "load_all", lambda **kw: {"theme": t}):
+            themes.append([t, ls.theme()])
+    for name, module in (("details", details), ("material", mat)):
+        with mock.patch.object(module.config, "USER_CONFIG_PATH", path):
+            for text in raws:
+                for key, value in keys:
+                    put(text)
+                    read = module.load_all()
+                    users.append([name, "save", text, key, value, read, module.save(key, value), left()])
+                if module is mat:
+                    for key in ("log_dir", "無い"):
+                        put(text)
+                        users.append([name, "clear", text, key, None, module.load_all(), module.clear(key), left()])
+
+    # ---- 撹拌と照合
+    words = ["試験用の合言葉", "abcd", "", "ÄÖ", "a$b", "x" * 100]
+    codes = [[w, salt.hex(), n, pw._encode(w, salt, n)] for w in words for salt, n in ((b"0123456789abcdef", 1000), (b"", 1), (b"\xff" * 3, 7))]
+    stored = [codes[0][3], codes[4][3], codes[0][3] + "x", "pbkdf2$1000$$", "pbkdf2$0$MDEy$x", "pbkdf2$x$MDEy$x", "sha1$1$MDEy$x", "", "a$b", "pbkdf2$01000$" +
+              codes[0][3].split("$", 2)[2], "pbkdf2$1000$###$x", "pbkdf2$1000$MDEy$x$y"]
+    match = [[w, s, pw._matches(w, s)] for w in words for s in stored]
+
+    # ---- 共有の設定を読む
+    table = 'CREATE TABLE "梱包明細打ち出し" (ID, "設定文字列" TEXT)'
+    row = 'INSERT INTO "梱包明細打ち出し" VALUES (?, ?)'
+    masters = {"無い": None, "表が無い": [["CREATE TABLE x (a)"]], "行が無い": [[table], [row, 2, "別の行"]], "数": [[table], [row, 1, "QA 数"]],
+               "文字": [[table], [row, " 1.0 ", "QA 文字"]], "空": [[table], [row, 1, "  "]], "2行": [[table], [row, 1, "上"], [row, "1", "下"]],
+               "列が無い": [['CREATE TABLE "梱包明細打ち出し" (ID, 値)']], "数の値": [[table.replace(" TEXT", "")], [row, 1, 5]], "別物": "別物"}
+    controls = {"無い": None, "普通": {"qa_mark": "控え", "updated_at": "2026", "updated_by": "PC9", "ほか": 1},
+                "パスワード": {"admin_password": codes[0][3]}, "空のパスワード": {"admin_password": " ", "qa_mark": ""}, "壊れ": "{壊れ", "形": "[1]",
+                "空の文字": {"qa_mark": None}}
+    reads = []
+    for m, statements in masters.items():
+        for c, control in controls.items():
+            for how in ("同じ", "別", "届かない", "まだ無い"):
+                if how != "同じ" and (m not in ("無い", "数") or c not in ("無い", "普通", "壊れ")):
+                    continue
+                top = Path(tempfile.mkdtemp(dir=_WORK)).resolve()
+                folder, jfolder = top / "共有", top / "共有"
+                if how == "別":
+                    jfolder = top / "控え"
+                if how == "届かない":
+                    folder = jfolder = top / "無い" / "共有"
+                if how in ("同じ", "別"):
+                    folder.mkdir()
+                    jfolder.mkdir(exist_ok=True)
+                    if statements == "別物":
+                        (folder / "梱包資材マスタ.sqlite3").write_text("sqlite ではない", encoding="utf-8")
+                    elif statements:
+                        make_db(folder / "梱包資材マスタ.sqlite3", statements)
+                    if control is not None:
+                        text = control if isinstance(control, str) else json.dumps(control, ensure_ascii=False)
+                        (jfolder / "梱包明細打ち出し.json").write_text(text, encoding="utf-8")
+                for cached in (None, "同じ場所", "違う場所"):
+                    key = shared._place_key(folder, jfolder)
+                    copy = None if cached is None else {"path": key if cached == "同じ場所" else "x", "values": {"qa_mark": "写し"}, "read_at": "前"}
+                    kept = []
+                    with mock.patch.multiple(shared, shared_dir=lambda: folder, json_dir=lambda: jfolder, _mirror_later=lambda *a: None,
+                                             _now=lambda: "いま", user_settings=SimpleNamespace(
+                                                 get=lambda k, d=None: copy if k == shared.CACHE_KEY else None,
+                                                 save=lambda k, v: kept.append(v))), \
+                            mock.patch.object(shared.time, "sleep", lambda s: None), \
+                            mock.patch.object(pw.config, "ADMIN_PASSWORD", "試験用の既定"):
+                        snap = shared.read(timeout=30)
+                        ok = [pw.verify(w, snap) for w in ("試験用の合言葉", "試験用の既定", "")]
+                    out = [snap.values, snap.source, no_parser(snap.problem), snap.master.state, no_parser(snap.master.problem), snap.master.note,
+                           list(snap.master.rowids), no_parser(snap.json_problem), [v["values"] for v in kept], ok]
+                    reads.append([statements if isinstance(statements, str) else enc(statements), control, how, cached, no_place(out, top)])
+    return {"app_wide": app_wide, "keep_days": keep, "themes": themes, "users": users, "codes": codes, "matches": match, "shared": reads}
+
+
+PARTS = {"土1_丸め.json": rounding, "土2_取り込み元.json": sources, "土3_手元.json": local_store, "土4_ログ.json": logs, "土5_設定.json": settings,
          "資1_員数.json": material, "資1_受注.json": orders}
 
 

@@ -39,6 +39,21 @@
 
 ### 土台(どの機能より先に要る)
 
+**土1〜土5 と 資1 は、部品ができています(2026-12-29。`src-tauri/biz`)。まだ画面にはつないでいません**(exe にも入らないので、
+現場の動きは変わりません)。Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力の全件が同じことを試験で確かめています。
+
+| 番号 | Rust | コミット | 大きい照合(`rust_golden.py --many`)の件数。違いはすべて 0 | つなぐときに移すもの |
+|---|---|---|---|---|
+| 土1 | `vba` `vba_compat` `pynum` | 8b87c18 | 丸め 560,808・値 1,042,331 | ― |
+| 土2 | `source_copy` `source_db` `ls4_source` | 5f10e51 | 文字 60,128・中身 1,838・LS4 44,543・探し方 39・書き戻し 18 | ― |
+| 土3 | `sqlite_toolkit` `db_recover` `record_file` `pyjson` | 5f10e51 | 記録 3,405・JSON と CSV 3,010・手元DB 28 | ― |
+| 土4 | `logs` `incidents` `log_distribution` `pyos` | この行を足したコミット | 行と記録の文 725・置き場所と片付け 84・配布設定 720 | 画面の道(`/log` ほか)。**Windows で Python と Rust が同時に同じログへ足しても行が欠けないかの確かめ** |
+| 土5 | `local_settings` `user_settings` `admin_password` `shared_settings` | この行を足したコミット | 設定 205・照合 90・共有の読み 264 | 共有への**書き込み**(パスワードを変える・戻す、控えをマスタに合わせる、鍵)と、共有が遅いとき2秒で待つのをやめる仕組み |
+| 資1 | `material` | 8b87c18 | 計算 68,567・受注 38・**VBA の実績 28** | ―(VBA の実績で、まだ書き写していない行が 3) |
+
+- Python と VBA の答えの違いは、見つかっていません。
+- 比べていない所: JSON が壊れているときの、理由の言い方(読み手が違うため。「壊れている」と断ることは同じ)。
+
 | 番号 | 中身 | 道 | Python の元 | 状態の持ち主 | 見本 | 重さ |
 |---|---|---|---|---|---|---|
 | 土1 | 数の丸め・文字の扱い(VBA の決まり) | なし(部品) | `coil_tool/vba.py` `vba_compat.py`・`docs/数の丸め点検.md` | なし | `test_vba` `test_vba_compat` `test_rounding_*` | 小 |
