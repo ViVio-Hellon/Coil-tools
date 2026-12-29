@@ -3,7 +3,8 @@
 # 業務の処理はまだ Python(`bridge.py`)が持つ(docs/Rust移行台帳.md の順に移す)。
 # 詳しくは docs/デスクトップ版.md
 [workspace]
-members = ["core"]
+# biz(coil-biz)は業務の処理の Rust 版。**まだ exe には組み込まない**(画面につなぐのは区切りごと。docs/Rust移行台帳.md)
+members = ["core", "biz"]
 
 [package]
 name = "coil-packing-tools-desktop"

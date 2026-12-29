@@ -44,7 +44,14 @@ jobs:
         working-directory: src-tauri
         run: |
           cargo test -p coil-core
+          cargo test -p coil-biz
           cargo build -p coil-core
+
+      # Rust の業務の処理が Python と同じ答えを出すか、乱数の入力をたくさん足して比べる(見本はその場で作る)
+      - name: Python と Rust の答えの大きい照合
+        run: |
+          python tools/rust_golden.py --many --out "$RUNNER_TEMP/golden"
+          cd src-tauri && COIL_GOLDEN_DIR="$RUNNER_TEMP/golden" cargo test -p coil-biz -- --nocapture
 
       - name: 起動から停止までの確かめ(smoke_shell)
         run: python tools/smoke_shell.py

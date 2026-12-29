@@ -1,0 +1,19 @@
+//! コイル梱包ツールの業務の処理(Rust 版)。
+//!
+//! `docs/Rust移行台帳.md` の 土1〜土5 と 資1。**まだ exe に組み込んでいない**(画面は Python のまま)。
+//! 同じかどうかは、Python の答えを固めた見本(`tests/golden/`。`tools/rust_golden.py` が作る)と全件比べて確かめる。
+//!
+//! 名前(欄・関数)は、読み比べやすいように Python の元と同じにしてある。
+#![allow(non_snake_case, uncommon_codepoints, mixed_script_confusables, confusable_idents)]
+
+// 土1 丸め・文字
+pub mod pynum;
+pub mod vba;
+pub mod vba_compat;
+mod nd_table;
+// 土3 手元DB・記録ファイル
+pub mod sqlite_toolkit;
+// 土4 ログ
+pub mod log;
+// 資1 員数の計算
+pub mod material;
