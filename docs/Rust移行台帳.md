@@ -47,8 +47,8 @@
 | 土1 | `vba` `vba_compat` `pynum` | 8b87c18 | 丸め 560,808・値 1,042,331 | ― |
 | 土2 | `source_copy` `source_db` `ls4_source` | 5f10e51 | 文字 60,128・中身 1,838・LS4 44,543・探し方 39・書き戻し 18 | ― |
 | 土3 | `sqlite_toolkit` `db_recover` `record_file` `pyjson` | 5f10e51 | 記録 3,405・JSON と CSV 3,010・手元DB 28 | ― |
-| 土4 | `logs` `incidents` `log_distribution` `pyos` | この行を足したコミット | 行と記録の文 725・置き場所と片付け 84・配布設定 720 | 画面の道(`/log` ほか)。**Windows で Python と Rust が同時に同じログへ足しても行が欠けないかの確かめ** |
-| 土5 | `local_settings` `user_settings` `admin_password` `shared_settings` | この行を足したコミット | 設定 205・照合 90・共有の読み 264 | 共有への**書き込み**(パスワードを変える・戻す、控えをマスタに合わせる、鍵)と、共有が遅いとき2秒で待つのをやめる仕組み |
+| 土4 | `logs` `incidents` `log_distribution` `pyos` | deee3aa | 行と記録の文 725・置き場所と片付け 84・配布設定 720 | 画面の道(`/log` ほか)。**Windows で Python と Rust が同時に同じログへ足しても行が欠けないかの確かめ** |
+| 土5 | `local_settings` `user_settings` `admin_password` `shared_settings` | deee3aa | 設定 205・照合 90・共有の読み 264 | 共有への**書き込み**(パスワードを変える・戻す、控えをマスタに合わせる、鍵)と、共有が遅いとき2秒で待つのをやめる仕組み |
 | 資1 | `material` | 8b87c18 | 計算 68,567・受注 38・**VBA の実績 28** | ―(VBA の実績で、まだ書き写していない行が 3) |
 
 - Python と VBA の答えの違いは、見つかっていません。
