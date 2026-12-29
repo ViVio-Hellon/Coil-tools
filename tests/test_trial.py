@@ -79,6 +79,21 @@ class TrialTest(unittest.TestCase):
         self.assertEqual(done.returncode, 1)                  # exe が無い、と答えて終わる
         self.assertNotIn(b"Traceback", done.stderr)
 
+    def test_日本語版のWindowsの文字コードで_知らせがそのまま出る(self):
+        """日本語版(CP932)では、ファイルで受けた知らせも化けない(`?` に置き換わる字を使わない)。"""
+        for name in ("trial.py", "試しに起動.bat"):
+            raw = (SRC / name).read_bytes()
+            text = raw.decode("cp932" if name.endswith(".bat") else "utf-8")
+            said = "".join(line for line in text.splitlines(True) if "say(" in line or "echo" in line or name.endswith(".bat"))
+            self.assertEqual(said, said.encode("cp932").decode("cp932"), name)
+        tool = self.base / "y" / "中身"
+        tool.mkdir(parents=True)
+        shutil.copy2(SRC / "trial.py", tool)
+        done = subprocess.run([sys.executable, str(tool / "trial.py")], capture_output=True,
+                              env=dict({k: v for k, v in os.environ.items() if k != "COIL_PACKING_TOOLS_TEST_EXE"},
+                                       PYTHONIOENCODING="cp932"))
+        self.assertIn("が見つかりません。zip を全部展開してから起動してください。", done.stdout.decode("cp932"))
+
     def test_写しだけを作り_元は変えない(self):
         real = self.real_pc()
         before = _digest(real)

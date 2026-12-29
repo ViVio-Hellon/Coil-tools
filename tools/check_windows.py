@@ -122,6 +122,52 @@ def digest(root: Path) -> dict:
             for p in root.rglob("*") if p.is_file()}
 
 
+def console(path: Path, env: dict, work: Path, *args) -> dict:
+    """新しい黒い窓で動かして、窓に出た文字を読む(`tools/console_text.py`)。"""
+    out = work / "窓の文字.json"
+    out.unlink(missing_ok=True)
+    line = " ".join(['"%s"' % path, *args])
+    subprocess.run([sys.executable, str(ROOT / "tools" / "console_text.py"), str(out), line], env=env,
+                   cwd=str(path.parent), creationflags=subprocess.CREATE_NEW_CONSOLE, timeout=180)
+    return json.loads(out.read_text(encoding="utf-8"))
+
+
+def shown(seen: dict, text: str) -> bool:
+    """窓にその文がそのまま出ているか。折り返し・空白・全角の2マスぶんの重なりは見ない。"""
+    def flat(value: str) -> str:
+        return re.sub(r"(.)\1+", r"\1", re.sub(r"\s", "", value))
+    return flat(text) in flat("".join(seen["lines"]))
+
+
+def in_japanese(run: Path, env: dict, work: Path) -> None:
+    """日本語版の Windows と同じ文字コード(932)で、知らせが化けずに出るか。
+
+    - ダブルクリックしたときの黒い窓: 窓のコードページを 932 にして、**窓に出た文字**を読む
+    - 出力をファイルやパイプで受けたとき: 日本語版の Python は CP932 で書く。CP932 として読めて `?` が無い
+    """
+    print("■ 試しに起動.bat(日本語の表示)")
+    seen = console(run, env, work)
+    check("窓のコードページは 932", seen["codepage"] == 932, seen["codepage"])
+    check("窓に、使う写しの場所が日本語で出る", shown(seen, "前に写したものを使います:"), seen["lines"])
+    check("窓に、終わりの知らせが日本語で出る", shown(seen, "起動しました。この窓は閉じます。"), seen["lines"])
+    bat(run, env, "--stop", "--force")
+    # Python が無い PC の知らせは bat 自身が出す(窓のコードページで読まれる)
+    bare = {k: v for k, v in env.items() if k.upper() != "PATH"}
+    bare["PATH"] = str(Path(os.environ["SystemRoot"]) / "System32")
+    seen = console(run, bare, work, "--status")
+    check("Python が無いときの知らせも日本語で出る", seen["code"] == 1 and shown(seen, "[エラー] Python が見つかりません。"),
+          seen)
+    done = subprocess.run([sys.executable, str(run.parent / "中身" / "trial.py")], env=dict(env, PYTHONIOENCODING="cp932"),
+                          capture_output=True, timeout=300)
+    try:
+        text = done.stdout.decode("cp932")
+    except UnicodeDecodeError as exc:
+        text = f"CP932 として読めません: {exc}"
+    check("ファイルで受けた知らせも CP932 で読める", done.returncode == 0 and "起動しました。この窓は閉じます。" in text
+          and "?" not in text, text)
+    bat(run, env, "--stop", "--force")
+
+
 def as_trial(top: Path, work: Path) -> None:
     """ふだんの設定がある PC で、試しに起動.bat を動かす。"""
     print("■ 試しに起動.bat")
@@ -169,6 +215,7 @@ def as_trial(top: Path, work: Path) -> None:
               and "HTTP" not in got, str(got)[:150])
     code, line, _ = bat(run, env, "--stop", "--force")
     check("ブラウザ版も止まる", code == 0, line)
+    in_japanese(run, env, work)
     check("ふだんの設定・データと共有は1バイトも変わらない", {**digest(usual), **digest(share)} == before,
           sorted(set(digest(usual)) - set(before))[:3])
 
