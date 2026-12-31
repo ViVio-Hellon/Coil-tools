@@ -56,7 +56,7 @@ fn merge(parts: impl IntoIterator<Item = Value>) -> Value {
 }
 
 // ------------------------------------------------------------------ ほかの道からも使う
-fn details(bridge: &Arc<Bridge>, facts: &Value) -> Details {
+pub fn details(bridge: &Arc<Bridge>, facts: &Value) -> Details {
     let known = &facts["details"];
     let of = |k: &str| known[k].as_str().unwrap_or("").to_string();
     let owner = Arc::downgrade(bridge);

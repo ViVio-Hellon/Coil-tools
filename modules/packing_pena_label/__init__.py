@@ -69,5 +69,8 @@ def initialize(report) -> Optional[threading.Event]:
     if ctx is None:
         return None
     report.stage(f"{LABEL}: 資材マスタを読み込み中")
+    from common import rust_link
+    if rust_link.owns("ペ1"):
+        rust_link.kick("pena.start")             # 編集履歴の仕掛けを入れる(裏で)
     ctx.load_materials()
     return None

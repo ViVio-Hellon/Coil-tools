@@ -59,7 +59,7 @@ impl Value {
             Value::Int(i) => i.to_string(),
             Value::Float(v) => repr(*v),
             Value::Text(s) => s.clone(),
-            Value::Blob(b) => String::from_utf8_lossy(b).into_owned(),
+            Value::Blob(b) => bytes_repr(b),
         }
     }
 
@@ -227,6 +227,21 @@ fn special(v: f64) -> Option<String> {
         return Some("nan".into());
     }
     v.is_infinite().then(|| if v > 0.0 { "inf" } else { "-inf" }.into())
+}
+
+/// Python の `str(バイト列)`(`b'\x01a'`)
+fn bytes_repr(raw: &[u8]) -> String {
+    let q = if raw.contains(&b'\'') && !raw.contains(&b'"') { '"' } else { '\'' };
+    let body: String = raw.iter().map(|&b| match b {
+        b'\\' => "\\\\".into(),
+        b'\n' => "\\n".into(),
+        b'\r' => "\\r".into(),
+        b'\t' => "\\t".into(),
+        b if b as char == q => format!("\\{q}"),
+        0x20..=0x7e => (b as char).to_string(),
+        _ => format!("\\x{b:02x}"),
+    }).collect();
+    format!("b{q}{body}{q}")
 }
 
 /// Python の `repr(float)`(= `str(float)`)。いちばん短い、読み戻せる形

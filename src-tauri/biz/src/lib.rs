@@ -57,3 +57,5 @@ pub mod shared_store;
 pub mod work_record;
 // 資1 員数の計算
 pub mod material;
+// ペ2〜 ペナラベル
+pub mod pena;

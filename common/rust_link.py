@@ -210,6 +210,42 @@ def _details_import_note(_body: dict) -> dict:
         return {"note": meisai.stale_lot_note(conn)}
 
 
+def _pena_context(body: dict) -> dict:
+    """資材マスタの場所と、この画面が書いてよいか・だれが(画面の使用権は ペ3、設定は ペ4 まで Python が持ち主)。"""
+    from modules.packing_pena_label import server
+    from modules.packing_pena_label.app.services import work_record
+
+    from . import app_config
+    ctx = server.context()
+    screen, path = str(body.get("screen") or "").strip(), ctx.materials.db_path
+    return {"active": not screen or ctx.screens.is_active(screen), "who": work_record.who(ctx.cfg),
+            "db_path": app_config.real_location(os.path.abspath(path)) if path else ""}
+
+
+def _pena_password(body: dict) -> dict:
+    """管理パスワードの照合(明5 を Python に戻したときだけ)。"""
+    from modules.packing_pena_label.app.services import settings
+    return {"ok": settings.password_ok(body.get("password"))}
+
+
+def _pena_master_changed(_body: dict) -> dict:
+    """資材マスタを直した。計算とラベルが、次から新しい中身を使うように(計算・ラベルは ペ3・ペ4 まで Python)。"""
+    from modules.packing_pena_label import server
+    ctx = server.context()
+    ctx.materials.clear_cache()
+    ctx.wf.refresh_label_sheets(force=True)
+    return {}
+
+
+def _pena_incident(body: dict) -> dict:
+    """ペナラベルの Rust の処理が失敗した。エラーの記録を作って番号を返す。"""
+    from . import incidents
+    eid = incidents.new_id()
+    incidents.record("server", f"ペナラベル {body.get('path')}: {body.get('why')}"[:300],
+                     shown=f"処理に失敗しました(エラー番号 {eid})", eid=eid)
+    return {"error_id": eid}
+
+
 def _details_forget_located(_body: dict) -> dict:
     """「無い・届かない」の覚えを捨てる(ペナラベルのロット引き・設定の画面が、まだ Python で探すため)。"""
     from . import source_db
@@ -260,6 +296,10 @@ ASKS: Dict[str, Callable[[dict], Any]] = {
     "details.places": _details_places,
     "details.default_password": _details_default_password,
     "done": _done,
+    "pena.context": _pena_context,
+    "pena.password": _pena_password,
+    "pena.master_changed": _pena_master_changed,
+    "pena.incident": _pena_incident,
     "save_setting": _save_setting,
 }
 

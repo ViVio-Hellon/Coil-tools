@@ -36,7 +36,7 @@ from urllib.parse import urlencode
 from flask import (Blueprint, Flask, Response, current_app, jsonify, request,
                    send_from_directory)
 
-from common import security
+from common import rust_link, security
 
 from .app.config import load_config
 from .app.repositories.material_repo import MaterialRepository
@@ -111,7 +111,8 @@ class AppContext:
         # 読み取り専用・届かないときは入れずに続ける(理由はログ)
         try:
             from .app.services import master_admin as _MA
-            if _MA.can_edit(self.materials):
+            # 持ち主が Rust のときは、起動の準備(`initialize`)で頼む
+            if not rust_link.owns("ペ1") and _MA.can_edit(self.materials):
                 _MA.install_triggers(_MA.source_path(self.materials))
         except Exception:                               # noqa: BLE001
             logging.getLogger(__name__).warning("編集履歴の仕掛けを入れられませんでした", exc_info=True)

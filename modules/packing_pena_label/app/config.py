@@ -508,6 +508,7 @@ def load_config(path: str = "", include_local: bool = True) -> Config:
                               lambda v: str(v).lower() in ("1", "true", "yes")),
         # 資材マスタ CSV(通し試験で、試験用の写しを指定した CSV として読ませる。統合 1.2.31)
         "PPL_MATERIAL_CSV": ("material_csv_file", str),
+        "PPL_MATERIAL_DB": ("material_db_file", str),
     }
     for env_key, (attr, conv) in env_map.items():
         raw = os.environ.get(env_key)

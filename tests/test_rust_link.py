@@ -13,7 +13,7 @@ class Owner(unittest.TestCase):
         self.told = []
         for p in (mock.patch.object(rust_link, "_tell", lambda ev, **kw: self.told.append((ev, kw))),
                   mock.patch.object(rust_link, "_facts_kept", None),
-                  mock.patch.dict(os.environ, {"COIL_PACKING_TOOLS_RUST_PARTS": "統1,明1,明2,明3,明4,明5"}),
+                  mock.patch.dict(os.environ, {"COIL_PACKING_TOOLS_RUST_PARTS": "統1,明1,明2,明3,明4,明5,ペ1"}),
                   mock.patch.object(local_settings, "get", return_value=None),
                   mock.patch.object(app_config, "load", return_value={})):
             p.start()
@@ -82,6 +82,26 @@ class Owner(unittest.TestCase):
         self.assertTrue(data_sync.boot_importing() and not done.is_set())
         rust_link.ASKS["details.boot_import_done"]({})
         self.assertTrue(done.is_set() and not data_sync.boot_importing())
+
+
+    def test_資材マスタの編集履歴の仕掛けを入れるのは1つだけ(self):
+        from modules import packing_pena_label
+        from modules.packing_pena_label import server
+        from modules.packing_pena_label.app.config import load_config
+        from modules.packing_pena_label.app.services import master_admin
+        with mock.patch.object(master_admin, "can_edit", return_value=True), \
+                mock.patch.object(master_admin, "install_triggers") as python:
+            ctx = server.AppContext(load_config(), load_materials=False)
+            self.addCleanup(ctx.close)
+            python.assert_not_called()
+            with mock.patch.object(server, "context", return_value=ctx), mock.patch.object(ctx, "load_materials"):
+                packing_pena_label.initialize(mock.Mock())
+                self.assertEqual(self.told, [("kick", {"what": "pena.start"})])
+                with mock.patch.object(local_settings, "get", return_value=["ペ1"]):
+                    packing_pena_label.initialize(mock.Mock())
+                    server.AppContext(load_config(), load_materials=False).close()
+            self.assertEqual(len(self.told), 1)
+            python.assert_called_once()
 
 
 if __name__ == "__main__":

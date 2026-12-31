@@ -19,6 +19,7 @@ mod details_work;
 mod docs;
 mod html;
 mod manual;
+mod pena_master;
 mod theme;
 
 use std::collections::HashMap;
@@ -122,6 +123,8 @@ enum Guard {
     Details,
     /// 梱包明細の帳票(別のタブで開くので、画面の持ち主でなくてよい)
     Paper,
+    /// ペナラベルの API(断りの形が違う。画面の持ち主は、書く口だけがそれぞれ確かめる)
+    Pena,
 }
 
 struct Route {
@@ -141,9 +144,9 @@ fn always(_: &Req) -> bool {
 }
 
 /// 切り替えた区切り(Python に「持ち主は Rust」と知らせる)
-pub const PARTS: &[&str] = &["統1", "明1", "明2", "明3", "明4", "明5"];
+pub const PARTS: &[&str] = &["統1", "明1", "明2", "明3", "明4", "明5", "ペ1"];
 
-static TABLE: [Route; 43] = [
+static TABLE: [Route; 44] = [
     Route { part: "統1", get: Some(manual::page), post: None, guard: Guard::Open, path: manual::is_path, when: always },
     Route { part: "統1", get: Some(theme::state), post: Some(theme::save), guard: Guard::Open, path: |p| p == "/api/theme", when: always },
     Route { part: "明1", get: Some(docs::page), post: None, guard: Guard::Open, path: docs::is_path, when: always },
@@ -227,6 +230,7 @@ static TABLE: [Route; 43] = [
             path: details_work::is_edits, when: always },
     Route { part: "明5", get: Some(details_settings::get), post: Some(details_settings::post), guard: Guard::Details,
             path: |p| p.starts_with("/details/api/settings"), when: details_settings::known },
+    Route { part: "ペ1", get: Some(pena_master::answer), post: Some(pena_master::answer), guard: Guard::Pena, path: pena_master::is_path, when: always },
 ];
 
 /// ログの行をログの持ち主(Python)に頼み、裏の仕事の合図を受ける
@@ -238,6 +242,7 @@ pub fn install(bridge: &Arc<Bridge>) {
         "details.boot_import" => details_import::boot(&weak),
         "details.distribution" => details_settings::boot(&weak),
         "details.refresh" => details_import::refresh(&weak),
+        "pena.start" => pena_master::start(&weak),
         _ => {
             if let Some(gap) = what.strip_prefix("details.wake:") {
                 details_screen::note_wake(gap.parse().unwrap_or(0.0));
@@ -350,6 +355,16 @@ fn guard(req: &Req, kind: Guard) -> Option<Reply> {
     if kind == Guard::Open {
         return None;
     }
+    if kind == Guard::Pena {
+        let no = |reason: &str, message: &str| Some(json_reply(403, &json!({"ok": false, "reason": reason, "message": message})));
+        return if !req.same_origin() {
+            no("cross_origin", "別のページからは利用できません")
+        } else if !req.token_ok() {
+            no("bad_token", "この画面を開き直してください")
+        } else {
+            None
+        };
+    }
     if !req.same_origin() {
         log::warn("meisai.app", &format!("別オリジンからの要求を拒否: {site} {}", req.path));
         return Some(refuse(403, "cross_origin", "別のページからは利用できません"));
@@ -375,9 +390,16 @@ fn trail(method: &str, req: &Req, query: &str, reply: &Reply, started: Instant) 
     let url = incidents::mask_url(full.trim_end_matches('?'));
     // 画面の名乗りは何度も来るので、細かいログのときだけ
     let level = if req.path.contains("/api/screen/") { log::Level::Debug } else { log::Level::Info };
-    log::write(APP, level, &format!("\"{method} {url}\" {} {}ms", reply.status, started.elapsed().as_millis()));
+    if req.path.starts_with("/pena/") {
+        log::info("modules.packing_pena_label.server", &format!("127.0.0.1 \"{method} {url}\" {}", reply.status));
+    } else {
+        log::write(APP, level, &format!("\"{method} {url}\" {} {}ms", reply.status, started.elapsed().as_millis()));
+    }
     if reply.status >= 400 {
         let body: Value = serde_json::from_slice(&reply.body).unwrap_or(Value::Null);
+        if ["error_id", "errorId"].iter().any(|k| body[*k].as_str().is_some_and(|id| !id.is_empty())) {
+            return;                                   // エラーの記録に、もう書いてある
+        }
         let shown = body["message"].as_str().or(body["error"]["message"].as_str()).unwrap_or("");
         let shown: String = shown.chars().take(300).collect();
         if !shown.is_empty() || reply.status >= 500 {

@@ -174,7 +174,7 @@ def steps() -> list:
 
     out += [get("明1", browse, before=broken), post("明1", export, {"table": "品"}),
             get("明1", browse, before=lambda w: (w / "details" / "user_config.json").write_text("{壊れ", encoding="utf-8"))]
-    return out + history_steps(setting) + import_steps() + work_steps() + setting_steps(setting)
+    return out + history_steps(setting) + import_steps() + work_steps() + setting_steps(setting) + pena_steps()
 
 
 # ------------------------------------------------------------------ 明2 履歴・記録
@@ -813,6 +813,88 @@ def setting_steps(setting) -> list:
     return out
 
 
+# ------------------------------------------------------------------ ペ1 マスタ管理(ペナラベル)
+def pena_db(world, name="master.sqlite3") -> Path:
+    path = world / "pena" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    conn.executescript("""
+        CREATE TABLE "資材重量" ("管理番号" INTEGER, "梱包資材名" TEXT, "単位質量" TEXT, "係数" REAL, "更新日時" TEXT);
+        INSERT INTO "資材重量" VALUES (1, 'テスラピン', '0.5', 1.0, '前'), (2, 'ﾎﾞｰﾄﾞ<&>''"', '10', 1.05, NULL), (3, 'a_b%', '9', NULL, '');
+        CREATE TABLE "ラベル台紙一覧" ("管理番号" INTEGER, "シート名" TEXT, "型番" TEXT, "他" TEXT);
+        INSERT INTO "ラベル台紙一覧" VALUES (1, '1.0mm×73mm 　丈1', 'K-1', 'x');
+        CREATE TABLE "ペナラベル追加サイズ" ("管理番号" INTEGER, "サイズ名" TEXT, "巾" REAL, "型番" TEXT, "記号" TEXT, "備考" TEXT, "登録日時" TEXT, "削除日時" TEXT);
+        INSERT INTO "ペナラベル追加サイズ" VALUES (90, '1.2mm×45.0mm', 45, 'EX', 'x', '', '前', NULL);
+        CREATE TABLE "班員" (名前 TEXT);
+    """)
+    conn.close()
+    return path
+
+
+def pena_steps() -> list:
+    top, out = "/pena/api/master/", []
+
+    def do(path, body=None, **kw):
+        out.append(post("ペ1", top + path, {} if body is None else body, **kw))
+
+    def write(path, table, row, values=None, **kw):
+        more = {} if values is None else {"values": values}
+        do(path, {"table": table, "rowId": row, "password": PW, "screenId": "pa", **more}, **kw)
+    out += [Step("準備", "POST", "/pena/api/screen/claim", {"screenId": "pa"}, ours=False), get("ペ1", top + "tables"), get("ペ1", top + "tables/"),
+            get("ペ1", top + "rows", query={"table": "資材重量"}), get("ペ1", top + "save"), get("ペ1", top + "無い", ours=False)]
+    for path in ("tables", "rows", "save", "delete"):
+        for headers in (NO, BAD, CROSS):
+            do(path, {"table": "資材重量"}, headers=headers)
+        out.append(get("ペ1", top + path, headers=CROSS))
+        do(path, [1])
+        do(path, "x")
+        do(path, {"table": "資材重量", "x": "あ" * 180000})
+    do("tables", {"table": 1}, headers={"Content-Type": "text/plain"})
+    for table in ("資材重量", "ラベル台紙一覧", "ペナラベル追加サイズ", "班員", "", None, 5, " 資材重量 "):
+        for more in ({}, {"keyword": "1", "sort": "管理番号", "sortDir": "desc"}, {"keyword": " _ ", "sort": "無い", "sortDir": 0}):
+            do("rows", {"table": table, **more})
+    for body in ({}, {"password": "違う"}, {"password": PW + "x", "table": "資材重量", "rowId": 1}, {"password": 1}, {"password": None}):
+        do("save", body)
+        do("delete", body)
+    for screen in ("ほか", " pa ", "", None, 0):                     # 使用権が無い画面の書き込み
+        do("save", {"screenId": screen, "password": "違う"})
+        do("rows", {"screenId": screen, "table": "資材重量"})
+    for row in ("x", [1], {"a": 1}, "1.5", " 1 ", 1.9, True, 99, 0, -1):
+        write("save", "資材重量", row, {"単位質量": f"{row}"})
+        write("delete", "班員", row)
+    for row in (None, "", "new"):
+        write("save", "資材重量", row, {"梱包資材名": f"足した{row}", "単位質量": 1.5})
+        write("delete", "資材重量", row)
+    for values in ({}, None, [], "x", {"無い列": 1}, {"単位質量": None}, {"係数": "x"}, {"単位質量": ["a"]}, {"__行": 1}):
+        write("save", "資材重量", 2, values)
+    write("save", "ラベル台紙一覧", 1, {"シート名": "新<名>", "型番": "K-2"})
+    write("save", "ラベル台紙一覧", 1, {"他": "y"})
+    write("save", "ラベル台紙一覧", None, {"型番": "K"})
+    write("delete", "ラベル台紙一覧", 1)
+    write("save", "ペナラベル追加サイズ", 1, {"型番": "EX2", "記号": "y"})
+    for _ in range(2):                                              # 同じ物を2回送る
+        write("save", "資材重量", 3, {"単位質量": "7.7", "更新日時": "同じ"})
+        write("delete", "ペナラベル追加サイズ", 1)
+        write("delete", "資材重量", 2)
+    for table in ("資材重量", "ラベル台紙一覧", "ペナラベル追加サイズ"):
+        do("rows", {"table": table})
+
+    # 共有が切れる・別物になる・戻る(同じ場所のまま)
+    here, off = (lambda w: w / "pena" / "master.sqlite3"), (lambda w: w / "pena" / "よけた.sqlite3")
+    out.append(post("ペ1", top + "tables", {}, before=lambda w: move(here(w), off(w))))
+    do("rows", {"table": "資材重量"})
+    write("save", "資材重量", 1, {"単位質量": "8"})
+    write("delete", "資材重量", 1)
+    out.append(post("ペ1", top + "tables", {}, before=lambda w: here(w).write_bytes(b"not a database" * 99)))
+    do("rows", {"table": "資材重量"})
+    write("save", "資材重量", 1, {"単位質量": "8"})
+    out.append(post("ペ1", top + "rows", {"table": "資材重量"}, before=lambda w: (move(here(w), w / "pena" / "壊れた.sqlite3"), move(off(w), here(w)))))
+    write("save", "資材重量", 1, {"単位質量": "8"})
+    # 直した値で、計算(まだ Python)が動く
+    out.append(post("ペ1", "/pena/api/materials", {}, ours=False, live=True))
+    return out
+
+
 def dump_safe(path) -> str:
     try:
         conn = sqlite3.connect(f"file:{urllib.parse.quote(str(path))}?mode=ro", uri=True, timeout=5)
@@ -842,6 +924,16 @@ def dump(world) -> str:
             if sql.startswith("CREATE TABLE"):
                 out += sorted(re.sub(TODAY(), "<いま>", re.sub(IDS, "<送信ID>", repr(r))) for r in conn.execute(f'SELECT * FROM "{name}"'))
         conn.close()
+    # ペ1 が書くもの: 資材マスタの全部の表と、編集履歴の仕掛け。書く前の控えの数
+    conn = sqlite3.connect(world / "pena" / "master.sqlite3")
+    for name, sql in conn.execute("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name").fetchall():
+        out.append(f"{name}: {sql}")
+        if name == "資材マスタ編集履歴":         # 続けて直したときに秒が変わったかどうかだけの行は、比べない
+            out += [repr(r) for r in conn.execute(f'SELECT * FROM "{name}" ORDER BY rowid')
+                    if not (r[8] == "更新日時" and all(str(v).startswith("20") for v in r[9:11]))]
+        elif sql.startswith("CREATE TABLE"):
+            out += [repr(r) for r in conn.execute(f'SELECT rowid, * FROM "{name}" ORDER BY rowid')]
+    conn.close()
     # 明5 が書くもの: 共有のマスタの2つの表・控え・この PC の設定・記録
     master = world / "details" / "share" / "梱包資材マスタ.sqlite3"
     conn = sqlite3.connect(master)
@@ -866,6 +958,7 @@ class Side:
                         PACKING_DETAILS_LOT_DB_DIR=str(self.world / "lot"), PACKING_DETAILS_KONPO_DB_DIR=str(self.world / "konpo"),
                         PACKING_DETAILS_ADMIN_PASSWORD=PW)
         master_db(self.world / "details" / "share")
+        self.env["PPL_MATERIAL_DB"] = str(pena_db(self.world))
         self.run = None
         self.answers: dict = {}
         self.error = ""
@@ -882,6 +975,7 @@ class Side:
         # 今日の時刻(作り物の行は過去の日付なので残る)
         text = re.sub(TODAY(), "<いま>", text)
         text = re.sub(IDS, "<送信ID>", text)
+        text = re.sub(r"\d{8}_\d{6}(?=\.bak)", "<時刻>", text)
         text = re.sub(r"(serverPid: |\"pid\":)\d+", r"\1<番号>", text)
         text = re.sub(r'("idle_sec":)\d+', r"\g<1>0", text)
         text = re.sub(r"\?v=\d+\.\d+\.\d+-", "?v=<版>-", text)      # 版を上げるたびに見本が変わらないように
@@ -963,6 +1057,50 @@ class Side:
             shutil.rmtree(self.world, ignore_errors=True)
 
 
+def together_pena() -> list:
+    """2台(Python の版と Rust の版)が、1つの資材マスタへ同時に書く。どの変更も残り、だれが も取り違えない"""
+    sides = [Side("Python", {"python_features": ["all"]}), Side("Rust", {})]
+    master = sides[1].env["PPL_MATERIAL_DB"] = sides[0].env["PPL_MATERIAL_DB"]
+    said: list = []
+    gate = threading.Barrier(2)
+
+    def work(side, row):
+        try:
+            side.run = exe_shell.Running(side.env, side.world)
+            if side.run.wait_for("ready", "error").get("event") != "ready":
+                raise RuntimeError(f"起動できません: {side.run.events}")
+            side.token = exe_shell.page_token(side.run.url)
+            gate.wait(timeout=90)
+            for i in range(10):
+                for at, values in ((row, {"単位質量": f"{side.label}-{i}"}), (None, {"梱包資材名": f"{side.label}-{i}"})):
+                    got = side.send(post("ペ1", "/pena/api/master/save", {"table": "資材重量", "rowId": at, "values": values, "password": PW}))
+                    if got["status"] != 200:
+                        said.append(f"{side.label} {i}回目: {got['status']} {json.loads(got['body'])}")
+        except Exception as exc:                    # noqa: BLE001
+            said.append(f"{side.label}: {type(exc).__name__}: {exc}")
+        finally:
+            exe_shell.call(side.env, side.world, "--stop", "--force")
+            side.run.proc.wait(timeout=60)
+    threads = [threading.Thread(target=work, args=(side, i)) for i, side in enumerate(sides, 1)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    conn = sqlite3.connect(master)
+    names = {r[0] for r in conn.execute("SELECT 梱包資材名 FROM 資材重量")}
+    after = [r[0] for r in conn.execute("SELECT 後 FROM 資材マスタ編集履歴 WHERE 操作 = '更新' AND 列 = '単位質量' ORDER BY rowid")]
+    begun, nobody = (conn.execute(f"SELECT COUNT(*) FROM 資材マスタ編集履歴 WHERE {w}").fetchone()[0]
+                     for w in ("操作 = '自動記録を開始'", "IFNULL(PC, '') = ''"))
+    fine = conn.execute("PRAGMA integrity_check").fetchone()[0]
+    conn.close()
+    want = {f"{side.label}-{i}" for side in sides for i in range(10)}
+    if not want <= names or set(after) != want or len(after) != 20 or begun != 3 or nobody or fine != "ok":
+        said.append(f"足した行 {len(want & names)}/20・更新の履歴 {len(after)}/20・記録の始まり {begun}・だれが無し {nobody}・{fine}")
+    for side in sides:
+        shutil.rmtree(side.world, ignore_errors=True)
+    return said
+
+
 def together() -> list:
     """2台(Python の版と Rust の版)が、1つの共有へ同時に書く。どちらの変更も失われず、控えとマスタが同じ値で終わる"""
     sides = [Side("Python", {"python_features": ["all"]}), Side("Rust", {})]
@@ -1034,7 +1172,7 @@ def pinned(answer: dict) -> dict:
 
 def log_shape(log: str) -> list:
     """道の行(要求1件ごとの行・断り)の形。時刻・印・掛かった時間を除く。"""
-    rows = re.findall(r"\| (coil_packing_tools\.app|meisai\.\S+) \| (\w+) \| (.*?)(?: \[要求 R-\w+\])?$", log, re.M)
+    rows = re.findall(r"\| (coil_packing_tools\.app|meisai\.\S+|modules\.packing_pena_label\.server|modules\.packing_pena_label\.app\.services\.master_admin) \| (\w+) \| (.*?)(?: \[要求 R-\w+\])?$", log, re.M)
     keep = [r for r in rows if r[0] in ("meisai.data_sync", "meisai.import_specs") or re.search(r"^\"|^断り・失敗|^明細の履歴|^共有の履歴|^履歴から|^\[記録\]|^マスタ管理|^画面の色|拒否", r[2]) and "/api/health" not in r[2]]
     return sorted(re.sub(r"[\d.]+(ms|秒\))$|\d{8}-\d{6}", "#", f"{a} {b} {c}") for a, b, c in keep)
 
@@ -1085,7 +1223,7 @@ def main() -> int:
             bad = "\n     ".join([f"{n}: {first_difference(text(a), text(b))}" for (n, a), (_, b) in zip(old, rows) if a != b][:5]) or "件数が違う"
             print(f"  NG {part} 置いてある見本と Python の答えが違う(計算や画面を直したなら --write): {bad}")
             wrong += 1
-    if args.only in ("", "明2", "明3", "明4", "明5"):
+    if args.only in ("", "明2", "明3", "明4", "明5", "ペ1"):
         if python.dump != rust.dump:
             wrong += 1
             print("  NG 共有・手元の履歴の中身が違う: " + first_difference(python.dump, rust.dump))
@@ -1093,6 +1231,14 @@ def main() -> int:
         for why in together():
             wrong += 1
             print(f"  NG 2台が同時に右上の文字を変える: {why}")
+    if args.only in ("", "ペ1"):
+        # Linux では Python も Rust も書けないことがある: 書いている途中に控え(ファイルの写し)を取ると、写しを閉じたときに
+        # 自分の鍵まで外れる(POSIX の決まり)。Windows の鍵は開いた口ごとなので外れない。現場は Windows だけなので、動きは変えない
+        if os.name != "nt":
+            print("  -- 2台が同時に資材マスタを直す: Windows だけで確かめます(理由は台帳の7章)")
+        for why in together_pena() if os.name == "nt" else []:
+            wrong += 1
+            print(f"  NG 2台が同時に資材マスタを直す: {why}")
     a, b = log_shape(python.log), log_shape(rust.log)
     if a != b:
         wrong += 1

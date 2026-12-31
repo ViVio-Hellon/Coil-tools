@@ -20,11 +20,13 @@ import json
 import logging
 import os
 import random
+import re
 import shutil
 import sqlite3
 import sys
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src-tauri" / "biz" / "tests" / "golden"
@@ -885,8 +887,442 @@ def settings(rng, many):
     return {"app_wide": app_wide, "keep_days": keep, "themes": themes, "users": users, "codes": codes, "matches": match, "shared": reads}
 
 
+# ==================================================================
+# ペ2 風袋計算の中身・バーコード・ラベルの割り付け
+# ==================================================================
+def digest(obj) -> str:
+    """大きな答え(計算一式・紙面)は指紋で持つ。"""
+    import hashlib
+    data = obj if isinstance(obj, str) else json.dumps(obj, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(data.encode("utf-8")).hexdigest()[:12]
+
+
+def fake_font(names, cmap, advances, upem=1000) -> bytes:
+    """幅と名前だけを持つ、作り物の TrueType。"""
+    import struct
+    strings, records = b"", b""
+    for platform, name_id, raw in names:
+        records += struct.pack(">HHHHHH", platform, 1, 0x409, name_id, len(raw), len(strings))
+        strings += raw
+    tables = {
+        b"cmap": cmap,
+        b"head": struct.pack(">18xH34x", upem),
+        b"hhea": struct.pack(">34xH", len(advances)),
+        b"hmtx": b"".join(struct.pack(">Hh", a, 0) for a in advances),
+        b"name": struct.pack(">HHH", 0, len(names), 6 + len(records)) + records + strings,
+    }
+    head, body, at = struct.pack(">IHHHH", 0x10000, len(tables), 0, 0, 0), b"", 12 + 16 * len(tables)
+    for tag, data in tables.items():
+        head += struct.pack(">4sIII", tag, 0, at + len(body), len(data))
+        body += data
+    return head + body
+
+
+def cmaps() -> dict:
+    """文字 → 字形の表の4つの形(0・4・6・12)。"""
+    import struct
+    wrap = lambda pid, eid, sub: struct.pack(">HHHHI", 0, 1, pid, eid, 12) + sub           # noqa: E731
+    segs = [(0x20, 0x2F, 1 - 0x20, 0), (0x30, 0x39, 0, 8), (0x41, 0x5A, (30 - 0x41) & 0xFFFF, 0), (0xFFFF, 0xFFFF, 1, 0)]
+    n, glyphs = len(segs), [17 + i for i in range(10)]
+    segs[1] = (0x30, 0x39, 0, (n - 1) * 2)                                      # 字形の並びは、範囲の表のすぐ後ろ
+    four = struct.pack(">HHHHHHH", 4, 0, 0, n * 2, 0, 0, 0) + struct.pack(f">{n}H", *[s[1] for s in segs]) + b"\0\0"
+    four += struct.pack(f">{n}H", *[s[0] for s in segs]) + struct.pack(f">{n}H", *[s[2] & 0xFFFF for s in segs])
+    four += struct.pack(f">{n}H", *[s[3] for s in segs]) + struct.pack(">10H", *glyphs)
+    return {
+        "0": wrap(1, 0, struct.pack(">HHH", 0, 262, 0) + bytes(range(256))),
+        "4": wrap(3, 1, four),
+        "6": wrap(3, 0, struct.pack(">HHHHH", 6, 0, 0, 0x20, 0x40) + struct.pack(">64H", *range(1, 65))),
+        "12": wrap(3, 10, struct.pack(">HHIIIIII", 12, 0, 28, 0, 1, 0x20, 0x5A, 3)),
+    }
+
+
+def pena_labels(rng, many):
+    from modules.packing_pena_label.app.models import TIP_CHOICES
+    from modules.packing_pena_label.app.repositories.material_repo import MaterialTable
+    from modules.packing_pena_label.app.services import (barcode39, label_align, label_layout, label_sheet, label_sheet_master,
+                                                         list_calc, size_extra, size_master, tare_calc, tare_figure)
+    from modules.packing_pena_label.app.services.workflow import Workflow
+    pick, work = rng.choice, Path(tempfile.mkdtemp(dir=_WORK))
+    data = ROOT / "modules" / "packing_pena_label" / "data"
+    import csv
+    with (data / "資材重量.csv").open(encoding="utf-8-sig", newline="") as f:
+        fields, *records = list(csv.reader(f))
+
+    # ---- 資材重量と風袋計算
+    def changed(edit):
+        rows = [list(r) for r in records]
+        edit(rows)
+        return [fields, rows]
+    at = {n: fields.index(n) for n in ("梱包資材名", "単位質量", "係数")}
+
+    def odd(rows):
+        rows[1][at["単位質量"]], rows[2][at["係数"]], rows[3][at["単位質量"]] = "1,234.5", "", "2.5kg"
+        rows.append(list(rows[4]))
+        rows[-1][at["単位質量"]] = "999"                                        # 同じ名前は最初の行
+        del rows[5:7]
+        rows.append(["短い"])
+    tables = [[fields, records], changed(odd), changed(lambda rows: [r.__setitem__(at["係数"], pick(["1", "1.05", 0.98, 1, None]))
+                                                                     for r in rows]), [["管理番号"], [["1"]]], [[], []]]
+    made = [MaterialTable(f, r, "x") for f, r in tables]
+    packs, payloads = [], []
+    for i in range(9000 if many else 420):
+        pack = {"coils": float(pick([rng.randrange(1, 51), rng.randrange(6, 16), rng.randrange(1, 200) / 2, 0])), "coil_no": pick([1, 2, 3, 4, 1, 3]),
+                "width": pick([73.0, 82.5, 53.5, 53.5, 40.0, 33.0, 63.0, 45.25]), "tip": pick([*TIP_CHOICES, *TIP_CHOICES, ""]),
+                "cb": pick(["", "", "CheckBox1", "CheckBox2", "CheckBox3", "CheckBox5", "ck_08_53", "CheckBox108", "CheckBox6x"]),
+                "ob": pick([0, 0, 1, 5, 6, 8, 13, 14, 15, 22]), "t1": pick([101.35, rng.randrange(1, 90000) / 100, 0.0]),
+                "t2": pick([99.8, rng.randrange(1, 90000) / 1000]), "take1": rng.random() < 0.6, "take2": rng.random() < 0.6}
+        which = pick([0, 0, 0, 1, 2]) if i > 4 else i
+        mat = tare_calc.calculate_materials(made[which], pack["coils"], pack["coil_no"], pack["width"], pack["tip"], pack["cb"], pack["ob"],
+                                            pack["t1"], pack["t2"], pack["take1"], pack["take2"])
+        payload = Workflow._tare_payload(None, pack["coil_no"], pack["coils"], mat, pack["t1"], pack["t2"])
+        full = i < 12
+        packs.append([which, enc(pack), digest(vars(mat)), payload if full else digest(payload), list(tare_calc.form_values(mat)),
+                      digest(tare_figure.figure_html(payload))])
+        if full:
+            payloads.append(payload)
+    odd_payloads = []
+    for p in payloads[:6]:
+        p = json.loads(json.dumps(p))
+        for key in rng.sample(list(p), 5):
+            p[key] = pick([None, "", "1,020.5", "x", "12"]) if key not in ("display", "breakdown", "rows") else {}
+        odd_payloads.append([p, tare_figure.section_svg(p), tare_figure.breakdown_svg(p)])
+    lists = []
+    for i in range(400 if many else 8):
+        a = [pick([73.0, 53.5, 40.0]), pick(TIP_CHOICES), rng.randrange(1, 9000) / 100, rng.randrange(1, 9000) / 100, i % 2 == 0, i % 3 == 0,
+             pick(["", "CheckBox5", "CheckBox108"]), pick([0, 6, 9])]
+        lists.append([i % 3, enc(a), digest(list_calc.build_list(made[i % 3], *a))])
+    heights = [[enc([c, w]), list_calc.quick_height(c, w)] for c in (1.0, 11.0, 10.0, 7.5, 50.0) for w in (53.5, 45.25)]
+
+    # ---- バーコード
+    letters = "0123456789ABCXYZ-. $/+%*"
+    texts = ["*BJB7606500QR*", "*W111111-0101 10*", "", "  ", "**", "*", "a-b", "*あ*", "日本*x", "***", "*A*B*", "ß", "a\u3000b", "x&<>\"'"]
+    texts += ["".join(pick(letters) for _ in range(rng.randrange(1, 24))) for _ in range(3000 if many else 40)]
+    fonts = work / "fonts"
+    fonts.mkdir()
+    names = {"4": [(1, 1, b"Mac Name"), (3, 2, "Regular".encode("utf-16-be")), (3, 1, "K's BarCodeFont Code39".encode("utf-16-be"))],
+             "0": [(1, 1, b" Old Mac ")], "6": [(3, 1, b"\0A\0"), (0, 1, b"zero")], "12": [(3, 1, "日本 Code".encode("utf-16-be")), (3, 1, b"\0B")]}
+    files = {f"f{k}.ttf": fake_font(names[k], c, [300 + 7 * i for i in range(40 if k != "12" else 5)], 1000 if k != "6" else 2048)
+             for k, c in cmaps().items()}
+    files |= {"broken.otf": files["f4.ttf"][:150], "short.ttf": b"abc", "none.TTF": fake_font([], cmaps()["4"], []), "readme.txt": b"x"}
+    for name, raw_ in files.items():
+        (fonts / name).write_bytes(raw_)
+    found = barcode39.list_fonts(str(fonts))
+    codes = []
+    for t in texts:
+        w, h, size = pick([44.0, 60.5, 8.0, 100.0]), pick([9.0, 4.0, 12.5]), pick([2.2, 3.0])
+        font, family = pick(sorted(files)), pick(["K's BarCodeFont Code39", "", 'a"b<c>'])
+        drawn = answer(lambda: barcode39.svg(t, w, h, text_mm=size))
+        codes.append([t, enc([w, h, size]), barcode39.caption(t), answer(barcode39.modules, t),
+                      drawn if t == "*W111111-0101 10*" or not isinstance(drawn, str) else digest(drawn),
+                      font, family, barcode39.font_html(t, w, h, family, text_mm=size, font_path=str(fonts / font))])
+    widths = [[f, t, enc(barcode39.text_width_em(str(fonts / f), t))] for f in sorted(files) for t in ("*A1*", "Z", "09 -", "a", "")]
+    picks = [[f, barcode39.pick_font_file(found, f)] for f in ("K's BarCodeFont Code39", "ks barcodefont code39", "old mac", "", "無い", "日本code")]
+    css = [[t, barcode39.css_family_name(t), barcode39.css_url_path(t)] for t in ("K's Bar", ' a"b\\<x>\n', "(a) b.ttf", "")]
+
+    # ---- 台紙へ書く値
+    weights = ["20", "20.15", "２０．１５", "1,234", "", "abc", "1e3", " 7 ", "1e999", "nan", "-0.04"]
+    cells = lambda m: [[r, c, v] for (r, c), v in sorted(m.items())]            # noqa: E731
+    layout = []
+    for ken, wt, kata, take in [("W111111", "20.15", "BJB7606500QR", 1), ("", "", "", 2), ("Z9-<1>", "1,234", "日本", 2)]:
+        layout.append([ken, wt, kata, take, cells(label_layout.build_label_cells(ken, wt, kata, take)),
+                       label_layout.build_label_rows(ken, wt, kata, take)])
+    info = [[d, e, cells(label_layout.build_coil_info_cells(d, e, "11", "10", "900.0", "850.0", "1.1", "2.2", "3.0", "4.0")),
+             [list(t) for t in label_layout.clear_coil_info_cells(d, e)]] for d, e in ((3, 92), (92, 0))]
+
+    # ---- 印刷の割り付け
+    def stock(**kw):
+        base = json.loads((data / "label_stock.json").read_text(encoding="utf-8"))["stocks"][0]
+        return {**base, **kw, "grid": {**base["grid"], **kw.get("grid", {})}}
+    rules = [{"x1": 0, "x2": 10, "y1": 1}, {"x1": 5, "y1": 9, "y2": "2", "w": 0.5}, {"x1": 0, "x2": 3, "y2": 4}, {"x1": "x"}, {"x1": 1}, {"x2": 9, "w": 0}]
+    stock_files = {
+        "同梱": (data / "label_stock.json").read_text(encoding="utf-8"),
+        "2つ": json.dumps({"stocks": [stock(id="a", grid={"cols": "3", "rows": 4, "headerRows": 0, "labelRows": 0, "pitchYMm": 5}), stock(
+            id="b", name="", rules=rules, headerRules=rules, note=None, grid={"originXMm": 1.25, "originYMm": 3, "cellPadMm": 0, "ruleMm": 0.3},
+            fields=[{"type": "barcode", "source": "barcodeKensa", "x": 1, "w": 50, "h": 10, "textSize": "x"},
+                    {"source": "weight", "w": 6, "h": 3, "size": 4, "align": "right", "bold": True},
+                    {"type": "static", "text": "見本<&'\">", "w": 9, "align": "center", "pad": 1}, {"source": "無い"}])]}, ensure_ascii=False),
+        "壊れた": "{", "空": "{}", "読めない数": json.dumps({"stocks": [stock(grid={"cols": "x"})]}),
+        "数でない欄": json.dumps({"stocks": [stock(fields=[{"x": "x"}])]}),
+    }
+    label = lambda i: {k: str(v) for k, v in label_layout.build_label_rows("W12345" + "6" * (i % 9), pick(["20.15", "1234.5"]),       # noqa: E731
+                                                                           pick(["BJB7606500QR", "日本語の型番ﾊﾝｶｸ"]), 1)[i].items() if k != "cells"}
+    head = {"sizeLabel": "1.0mm×53.5mm 　丈1", "kensaNo": "W1<2>", "weight": "20.2", "coil1": "11"}
+    head |= {f["source"]: pick(["900.0", "123456789012345", "検番"]) for f in stock()["headerFields"] if f.get("source") and f["source"] not in head}
+    labels, sheets = [label(i) for i in range(17)], []
+    for name, body in stock_files.items():
+        path = work / "stock.json"
+        path.write_text(body, encoding="utf-8")
+        for sid in ("", "b", "無い"):
+            st = label_sheet.get_stock(str(path), sid)
+            for count, cal, guides, font in [(16, (0, 0, 100), False, None), (17, (1.25, -0.5, 99.5), True, ["K's BarCodeFont Code39", "f4.ttf"]), (0, (0, 0, 100), True, None)]:
+                blocks = [{"header": head, "labels": labels[:count]}]
+                c = label_sheet.Calibration(*map(float, cal))
+                html = answer(lambda: digest(label_sheet.render_blocks(
+                    st, blocks, c, guides, "font" if font else "svg", font[0] if font else "", str(fonts / font[1]) if font else "")))
+                sheets.append([name, sid, count, enc([float(v) for v in cal]), guides, font, html,
+                               digest(label_sheet.render_ruler_page(st, c))])
+    page = label_sheet.render_blocks(label_sheet.get_stock(str(data / "label_stock.json")), [{"header": head, "labels": labels[:1]}])
+    fits = [[t, enc([s, w]), enc(label_sheet.fit_font_mm(t, s, w))] for t in ("", "ABC", "日本語ｶﾅ×℃①", "W" * 40, "👍가") for s in (2.1, 0.0) for w in (3.0, 30.0, -1.0)]
+
+    # ---- 位置合わせ
+    marks = [None, "", "100", "99.2", "１０１．５", " 98 ", "x", 100.4, 100, "160", "0", "75", "125"]
+    cross = [None, "", "20", "19.35", "２２．５", "-5", "61", "abc", 20.005, "nan"]
+    plans, nudges = [], []
+    for _ in range(20000 if many else 220):
+        cur = [pick([0.0, 1.25, -49.5, 49.99, 0.005]), pick([0.0, -2.5, 50.0]), pick([100.0, 99.5, 0.0, 149.9, -3.0, 50.2])]
+        a = [pick(marks), pick(marks), pick(cross), pick(cross)] if rng.random() < 0.7 else [pick(["99.5", "101"]), None, pick(["18.5", None]), "21.25"]
+        said = lambda fn, *x: (lambda: enc(fn(*x).to_dict()))                   # noqa: E731
+        for out, fn, args in ((plans, label_align.plan, a), (nudges, label_align.nudge, [pick([None, "0.5", "-0.5", 0.1, "x", "１"]) for _ in range(3)])):
+            try:
+                got = said(fn, *cur, *args)()
+            except label_align.AlignError as exc:
+                got = str(exc)
+            out.append([enc(cur), enc(args), got])
+    words = [[enc([x, y, s]), label_align.describe(x, y, s), label_align.describe_html(x, y, s)]
+             for x in (0.0, 1.25, -0.004) for y in (0.0, -2.0) for s in (100.0, 99.5, 0.0)]
+
+    # ---- サイズ構成
+    bundled = json.loads((data / "size_master.json").read_text(encoding="utf-8"))
+    more = json.loads(json.dumps(bundled))
+    more["sizes"][0] |= {"sizeCellLabel": {"1": "別の名前"}, "kataban": "NEW-1"}
+    more["sizes"].append({"obIdx": [31, 32], "baseName": "2mm×10mm", "kataban": "Z", "symbol": "z", "dataRow": "3", "extraRow": 0, "widthMm": "10", "cbKey": "CheckBox116"})
+    half = json.loads(json.dumps(bundled))
+    half["sizes"][0]["kataban"] = "HALF"
+    del half["sizes"][3]["symbol"]
+    jsons = {"同梱": json.dumps(bundled, ensure_ascii=False), "直した": json.dumps(more, ensure_ascii=False), "途中が壊れた": json.dumps(half),
+             "読めない": "{", "空": '{"sizes": []}'}
+    extra = [{"obIdx": 15, "baseName": "1.2mm×45mm", "widthMm": 45.0, "kataban": "EX-15", "symbol": "x", "note": "備考"},
+             {"obIdx": 17, "baseName": "1.0mm×73mm", "widthMm": 73.0, "kataban": "DUP", "symbol": "", "note": ""},
+             {"obIdx": 13, "baseName": "9mm×9mm", "widthMm": 9.0, "kataban": "OB", "symbol": "", "note": ""},
+             {"obIdx": 21, "baseName": "0.8mm×53.5mm", "widthMm": 53.5, "kataban": "D", "symbol": "", "note": ""},
+             {"obIdx": 23, "baseName": "0.9mm×53.5mm", "widthMm": 53.5, "kataban": "EX-23", "symbol": "", "note": ""}]
+    overlay = {1: ("上書き", ""), 2: ("", " KATA "), 15: ("足した", "OVER"), 99: ("無い", "x"), 5: ("1.0mm×53.5mm 　丈1", "BJB7606500QR")}
+
+    def state(m):
+        return {"all": [c.to_dict() | {"clears": c.clears_coil_on_select, "extra": m.is_extra(c.ob_idx), "note": m.note_of(c.base_name),
+                                       "byName": m.width_from_sheet_name(c.ob_idx)} for c in m.all()],
+                "pairs": [list(m.cb_to_pair(i)) for i in (0, 1, 6, 7, 108, 112, 116)], "none": [m.display_name(77), m.sheet_name(77), repr(m.width_of(77))]}
+    masters = []
+    for first in [None, *jsons]:
+        path = work / f"size_{first}.json"
+        if first:
+            path.write_text(jsons[first], encoding="utf-8")
+        m = size_master.SizeMaster(str(path) if first else None)
+        steps = [["始め", None, None, digest(enc(state(m)))]]
+        for what, arg in [("足す", extra), ("重ねる", overlay), ("読み直す", "直した"), ("足す", extra[:1]), ("読み直す", "読めない"), ("消す", None),
+                          ("重ねる", {}), ("読み直す", "同梱"), ("読み直す", None), ("足す", [])]:
+            if what == "足す":
+                got = m.apply_extra(arg)
+            elif what == "重ねる":
+                got = m.apply_label_overlay(arg)
+                arg = [[k, *v] for k, v in arg.items()]
+            elif what == "消す":
+                path.unlink(missing_ok=True)
+                got = m.refresh_if_changed()
+            else:
+                other = work / "other.json"
+                if arg:
+                    other.write_text(jsons[arg], encoding="utf-8")
+                got = m.reload(str(other) if arg else None)
+                path = other if arg else path
+            steps.append([what, arg, got, digest(enc(state(m)))])
+        masters.append([first, enc(steps)])
+    sizes = [[t, size_master.normalize_size_name(t)] for t in ("1.0mm×73mm", "1.25mm", "2mm×１０mm", "x", "73", "0.6mm×82.5mm")]
+    select = [[cb, ob, size_master.is_extra_selection(cb, ob)] for cb in ("", "CheckBox6", "CheckBox100", "CheckBox108x", "ck_08_53", "CheckBox") for ob in (0, 14, 15)]
+
+    # ---- 共有マスタの2つの表
+    t_size, t_label = size_extra.TABLE_NAME, label_sheet_master.TABLE_NAME
+    good = [[f'CREATE TABLE "{t_size}" ("管理番号", "サイズ名", "巾", "型番", "記号", "備考", "登録日時", "削除日時")'],
+            [f'CREATE TABLE "{t_label}" ("管理番号", "シート名", "型番")']]
+    for row in [(17, "1mm×2mm", 2.5, "A", "a", " 備 ", "", None), ("15", " 1.2mm×45mm ", "45", 123, None, None, "", ""), (19, "消した", 5, "", "", "", "", "2026"),
+                (16, "偶数", 5, "", "", "", "", ""), (13, "小さい", 5, "", "", "", "", ""), (21, "", 5, "", "", "", "", ""), (23, "巾", "x", "", "", "", "", ""),
+                (25, "巾0", 0, "", "", "", "", ""), (None, "番号なし", 5, "", "", "", "", ""), (27.0, "0.5mm×8mm", 8, 1.5, "", "", "", "")]:
+        good.append([f'INSERT INTO "{t_size}" VALUES (?,?,?,?,?,?,?,?)', *row])
+    for row in [(1, "名前", "KATA"), ("2", None, 77), ("x", "a", "b"), (None, "a", "b"), (1, "後の行", "勝つ")]:
+        good.append([f'INSERT INTO "{t_label}" VALUES (?,?,?)', *row])
+    shared = []
+    ex, sheet = size_extra.SizeExtra(refresh_sec=0), label_sheet_master.LabelSheetMaster(refresh_sec=0)
+    db = work / "master.sqlite3"
+    for what in ("無い", "表あり", "同じ", "壊れた", "消えた", "表なし", "表あり", "空の道", "壊れた"):
+        if what in ("表あり", "表なし"):
+            db.unlink(missing_ok=True)
+            make_db(db, good if what == "表あり" else [["CREATE TABLE x (a)"]])
+        elif what == "壊れた":
+            db.write_bytes(b"not a database" * 100)
+        elif what == "消えた":
+            db.unlink()
+        arg = "" if what == "空の道" else str(db)
+        rows = ex.load(arg)
+        over = sheet.load(arg)
+        shared.append([what, enc(rows), ex.ok, bool(ex.last_error), [[k, *v] for k, v in sorted(over.items())], sheet.serving_stale, bool(sheet.last_error)])
+    return {"tables": enc(tables), "hashes": [t.content_hash() for t in made], "rows": [[[r["name"], r["mass"]] for r in t.as_rows()] for t in made],
+            "packs": packs, "odd_figures": odd_payloads, "lists": lists, "heights": heights,
+            "fonts": {k: v.hex() for k, v in files.items()}, "found": [list(f) for f in found], "codes": codes, "widths": widths, "picks": picks, "css": css,
+            "weights": [[w, answer(label_layout.weight_text, w)] for w in weights], "layout": layout, "info": info,
+            "stocks": stock_files, "head": head, "labels": labels, "sheets": sheets, "page": page, "fits": fits, "plans": plans, "nudges": nudges, "words": words,
+            "jsons": jsons, "masters": masters, "sizes": sizes, "select": select, "good": enc(good), "shared": shared}
+
+
+# ==================================================================
+# ペ1 資材重量の読み方・マスタ管理
+# ==================================================================
+def pena_master(rng, many):
+    from modules.packing_pena_label.app.repositories import access_bridge, csv_text, material_repo
+    from modules.packing_pena_label.app.services import master_admin as MA
+    pick, work = rng.choice, Path(tempfile.mkdtemp(dir=_WORK))
+
+    def plain(value):
+        text = json.dumps(value, ensure_ascii=False).replace(json.dumps(str(work))[1:-1], "<W>").replace("<W>\\\\", "<W>/")
+        text = text.replace('"1.0e+16"', '"10000000000000000.0"')     # けた外れの小数の書き方は SQLite の版で違う
+        text = re.sub(r"20\d\d-\d\d-\d\d \d\d:\d\d:\d\d", "<いま>", text)
+        return json.loads(re.sub(r"\d{8}_\d{6}", "<時刻>", text))
+
+    def dump(path):
+        conn = sqlite3.connect(path)
+        out = [[name, sql, [[enc(v) for v in r] for r in conn.execute('SELECT rowid, * FROM "%s"' % name)] if sql.startswith("CREATE TABLE") else []]
+               for name, sql in conn.execute("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name").fetchall()]
+        conn.close()
+        for table in out:
+            if table[0] == MA.HISTORY_TABLE:
+                # 続けて直したときに秒が変わったかどうかだけの行は、比べない(行の番号も)
+                table[2] = [[0, *r[1:]] for r in table[2] if not (r[9:10] and r[9] in ("更新日時", "登録日時")
+                                                                   and all(str(v).startswith("20") for v in r[10:12]))]
+        return out
+
+    # ---- マスタ管理。1つの共有DBに、順に頼む
+    weight, label, extra = "資材重量", "ラベル台紙一覧", "ペナラベル追加サイズ"
+    bases = {
+        "ふつう": [['CREATE TABLE "資材重量" ("管理番号" INTEGER, "梱包資材名" TEXT, "単位質量" TEXT, "係数" REAL, "更新日時" TEXT, "絵" BLOB)'],
+                *[['INSERT INTO "資材重量" VALUES (?,?,?,?,?,?)', *r] for r in [(1, "テスラピン", "0.5", 1.0, "前", None), (2, "ﾎﾞｰﾄﾞ<&>'\"", "10", 1.05, None, b"\x01"),
+                                                                          (10, "９", "9", None, "", b""), (9, None, "1,000", 1e16, "", None), (9, "a_b%", " ", 2, "", None)]],
+                ['CREATE TABLE "ラベル台紙一覧" ("管理番号" INTEGER, "シート名" TEXT, "型番" TEXT, "他" TEXT)'],
+                ['INSERT INTO "ラベル台紙一覧" VALUES (1, \'1.0mm×73mm 　丈1\', \'K-1\', \'x\')'],
+                ['CREATE TABLE "ペナラベル追加サイズ" ("管理番号" INTEGER, "サイズ名" TEXT, "巾" REAL, "型番" TEXT, "記号" TEXT, "備考" TEXT, "登録日時" TEXT)'],
+                ['INSERT INTO "ペナラベル追加サイズ" VALUES (15, \'1.2mm×45.0mm\', 45, \'EX\', \'x\', \'\', \'前\')'],
+                ['CREATE TABLE "型番" ("a""b\'c" TEXT)'], ['CREATE TABLE "班員" (名前 TEXT)']],
+        "表なし": [["CREATE TABLE x (a)"]],
+        "前の版の履歴": [['CREATE TABLE "資材重量" ("管理番号" INTEGER, "梱包資材名" TEXT)'], ['INSERT INTO "資材重量" VALUES (1, \'A\')'],
+                   ['CREATE TABLE "資材マスタ編集履歴" ("日時" TEXT, "PC" TEXT, "行" TEXT)'], ["INSERT INTO \"資材マスタ編集履歴\" VALUES ('前', '', '1')"],
+                   ['CREATE TRIGGER "編集履歴_資材重量_更新" AFTER UPDATE ON "資材重量" BEGIN SELECT 1; END']],
+        "多い": [['CREATE TABLE "資材重量" ("管理番号" INTEGER, "梱包資材名" TEXT)'], ["WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i<230) "
+                                                                    "INSERT INTO \"資材重量\" SELECT i, '名' || (i * 7 % 230) FROM c"]],
+    }
+    whos = [None, {"pc": "PC-1", "line": "L", "user": "u"}, {"pc": "PC-2", "line": "", "user": "", "mode": "テストモード"}, {"pc": "", "line": "x", "user": "y"}]
+    pages = [("page", t, kw, sort, d) for t in (weight, label, extra) for kw, sort, d in (("", "", "asc"), ("1", "", ""), (" _ ", "単位質量", "desc"), ("無い", "", "asc"))]
+    pages += [("page", weight, "", s, d) for s in ("単位質量", "係数", "絵", "無い列", "梱包資材名") for d in ("asc", "desc", "DESC")]
+    fixed = [("tables",), *pages, ("page", "班員", "", "", ""), ("page", "", "", "", ""), ("page", " 資材重量 ", "", "", ""),
+             ("install",), ("save", weight, 1, {"単位質量": "0.55"}, 1), ("save", weight, 1, {"単位質量": "0.55"}, 1), ("install",),
+             ("save", weight, None, {"梱包資材名": "新しい", "単位質量": 3, "係数": 1.5, "更新日時": " "}, 2), ("save", weight, None, {"梱包資材名": "新しい", "単位質量": 3}, 2),
+             ("save", weight, 99, {"単位質量": "1"}, 1), ("save", weight, 2, {"無い": 1, "これも": 2}, 1), ("save", weight, 2, {}, 1), ("save", weight, 2, [], 1),
+             ("save", weight, 2, {"__行": 2}, 1), ("save", weight, 2, {"係数": None, "絵": True, "更新日時": "手で"}, 3), ("save", weight, 2, {"係数": 1, "単位質量": ["a"]}, 0),
+             ("save", weight, 2, {"単位質量": {"a": 1}}, 0), ("save", label, 1, {"シート名": "新<名>", "型番": ""}, 1), ("save", label, 1, {"管理番号": 5, "他": 1}, 1),
+             ("save", label, None, {"シート名": "a"}, 1), ("save", extra, 1, {"型番": "NEW", "備考": "b"}, 1), ("delete", extra, 1, 1), ("delete", extra, 1, 1),
+             ("delete", extra, 7, 1), ("delete", label, 1, 1), ("delete", weight, 3, 2), ("delete", weight, 3, 2), ("delete", weight, 1, 0),
+             ("save", "班員", 1, {"名前": "a"}, 1), ("delete", "班員", 1, 1), ("page", extra, "", "", ""), ("page", weight, "", "", ""), ("tables",)]
+    runs = []
+    for i in range(300 if many else 12):
+        base = list(bases)[i % 4]
+        ops = [list(o) for o in fixed] if i < 4 else [pick([
+            ["save", pick([weight, weight, label, extra]), pick([None, 1, 2, 3, 4]), {k: pick(["1", 2, None, "x'\"", 0.1, ""]) for k in rng.sample(
+                ["梱包資材名", "単位質量", "係数", "型番", "シート名", "備考", "更新日時"], rng.randrange(1, 4))}, rng.randrange(4)],
+            ["delete", pick([weight, extra]), rng.randrange(1, 6), rng.randrange(4)], ["page", pick([weight, label]), pick(["", "1"]), "", ""], ["install"]]) for _ in range(12)]
+        path = work / f"m{i}.sqlite3"
+        make_db(path, bases[base])
+        conn = sqlite3.connect(path)
+        conn.close()
+        repo = material_repo.MaterialRepository("", "", prefer_access=False, db_path=str(path))
+        steps = []
+        for op in ops:
+            what, args = op[0], op[1:]
+            try:
+                if what == "tables":
+                    got = MA.tables(repo)
+                elif what == "page":
+                    got = MA.page(repo, args[0], args[1], sort=args[2], sort_dir=args[3])
+                elif what == "install":
+                    with mock.patch.object(MA, "_pc_name", return_value="この PC"):
+                        got = MA.install_triggers(str(path)) and None or None
+                else:
+                    who = whos[args[-1]]
+                    with mock.patch.object(MA, "_pc_name", return_value=(who or {}).get("pc", "")):
+                        got = MA.save_row(repo, *args[:3], who=who) if what == "save" else MA.delete_row(repo, *args[:2], who=who)
+            except MA.Refused as exc:
+                got = {"refused": exc.kind, "status": exc.status, "message": exc.message}
+            steps.append([enc(op), enc(plain(got))])
+        for extra_file in work.glob("*.bak"):
+            extra_file.unlink()
+        runs.append([base, steps, plain(dump(path))])
+    odd = []
+    for name in ("", "無い", "壊れた"):
+        path = work / f"{name}.sqlite3" if name else ""
+        if name == "壊れた":
+            path.write_bytes(b"not a database" * 100)
+        repo = material_repo.MaterialRepository("", "", prefer_access=False, db_path=str(path))
+        got = [MA.editable_why_not(repo), MA.tables(repo)]
+        for fn in (lambda: MA.page(repo, weight), lambda: MA.save_row(repo, weight, 1, {"a": 1}), lambda: MA.delete_row(repo, weight, 1)):
+            try:
+                got.append(fn())
+            except MA.Refused as exc:
+                got.append({"refused": exc.kind, "status": exc.status, "message": exc.message})
+            except sqlite3.Error as exc:
+                got.append({"broken": str(exc)})
+        odd.append([name, plain(got)])
+
+    # ---- 資材重量の読み方。同じ場所を、中身を変えながら順に読む
+    good = [['CREATE TABLE "資材重量" ("管理番号" INTEGER, "梱包資材名" TEXT, "単位質量", "係数" REAL)'],
+            ['INSERT INTO "資材重量" VALUES (1, \'テスラピン\', 0.5, 1)'], ['INSERT INTO "資材重量" VALUES (2, \'板\', NULL, 1.05)']]
+    other = [*good, ['INSERT INTO "資材重量" VALUES (3, \'足した\', 7, NULL)']]
+    csvs = {"utf8": "管理番号, 梱包資材名 ,単位質量,係数\r\n1,テスラピン,0.5,1\r\n\r\n , ,\n2,\"板,\n大\",\"1,000\",\n".encode(),
+            "bom": "\ufeff梱包資材名,単位質量\nA,1\n".encode(), "cp932": "梱包資材名,単位質量\nﾎﾞｰﾄﾞ①,2\n".encode("cp932"), "空": b"", "だめ": b"a,b\n\x81\x00,1\n", "途中": b"ab\x81"}
+    db, table = work / "master.sqlite3", work / "資材.csv"
+    acts = [("db", good), ("same", None), ("db", other), ("db", [["CREATE TABLE x (a)"]]), ("db", None), ("csv", "utf8"), ("csv", "cp932"), ("db", good),
+            ("壊れた", None), ("csv", "だめ"), ("csv", None), ("clear", None), ("csv", "途中"), ("csv", "空"), ("csv", "bom"), ("clear", None), ("csv", None)]
+    reads = []
+    for places in (("db", "csv"), ("db", ""), ("", "csv"), ("", "")):
+        for check in (True, False):
+            db.unlink(missing_ok=True)
+            table.unlink(missing_ok=True)
+            repo = material_repo.MaterialRepository("", str(table) if places[1] else "", prefer_access=False, refresh_sec=0, db_path=str(db) if places[0] else "")
+            steps = []
+            for n, (what, arg) in enumerate(acts):
+                if what == "clear":
+                    repo.clear_cache()
+                elif what == "csv":
+                    table.unlink(missing_ok=True)
+                    if arg:
+                        table.write_bytes(csvs[arg])
+                        os.utime(table, (1_700_000_000 + n, 1_700_000_000 + n))
+                elif what != "same":
+                    db.unlink(missing_ok=True)
+                    if what == "壊れた":
+                        db.write_bytes(b"not a database" * 100)
+                    elif arg:
+                        make_db(db, arg)
+                    if db.exists():
+                        os.utime(db, (1_700_000_000 + n, 1_700_000_000 + n))
+                try:
+                    t = repo.load(check_now=check)
+                    got = [t.fields, enc(t.records), t.content_hash(), t.is_empty(), Path(t.source).name]
+                except access_bridge.AccessError as exc:
+                    got = str(exc)
+                said = {k: v for k, v in repo.describe().items() if k not in ("readAt", "asOf")}
+                steps.append(plain([what, got, said, repo.last_error, bool(repo.describe()["asOf"]), Path(repo.cache_info()["sourcePath"]).name]))
+            reads.append([list(places), check, steps])
+    raws = [bytes(rng.randrange(256) if rng.random() < 0.3 else pick(b"a,\"\n\r 1") for _ in range(rng.randrange(1, 12))) for _ in range(20000 if many else 150)]
+    texts = []
+    for raw in [*csvs.values(), *raws]:
+        table.write_bytes(raw)
+        try:
+            got = csv_text.read_rows(str(table))
+        except UnicodeDecodeError as exc:
+            got = str(exc)
+        texts.append([raw.hex(), got])
+    return {"bases": enc(bases), "whos": whos, "runs": runs, "odd": odd, "acts": enc(acts), "csvs": {k: v.hex() for k, v in csvs.items()}, "reads": reads, "texts": texts}
+
+
 PARTS = {"土1_丸め.json": rounding, "土2_取り込み元.json": sources, "土3_手元.json": local_store, "土4_ログ.json": logs, "土5_設定.json": settings,
-         "資1_員数.json": material, "資1_受注.json": orders}
+         "資1_員数.json": material, "資1_受注.json": orders, "ペ2_ラベル.json": pena_labels,
+         "ペ1_マスタ.json": pena_master}
 
 
 def text_of(data) -> str:
