@@ -18,8 +18,12 @@ pub fn reason(e: &io::Error) -> String {
     if e.kind() == io::ErrorKind::NotFound {
         return "No such file or directory".into();
     }
+    system_text(e)
+}
+/// OS の文そのもの。終わりの点は、Python と同じく落とす
+fn system_text(e: &io::Error) -> String {
     let text = e.to_string();
-    text.split(" (os error").next().unwrap_or(&text).to_string()
+    text.split(" (os error").next().unwrap_or(&text).trim_end_matches(|c: char| c <= ' ' || c == '.').into()
 }
 
 /// Python の `str(OSError)`(番号と、どのファイルか)
@@ -32,6 +36,32 @@ pub fn os_error(e: &io::Error, path: &Path) -> String {
     };
     let quoted = path.display().to_string().replace('\\', "\\\\");
     format!("[Errno {code}] {}: '{quoted}'", reason(e))
+}
+
+/// フォルダを作る(Python の `Path.mkdir(parents=True, exist_ok=True)`)。だめなら `str(OSError)` と同じ文 ──
+/// Windows では番号が WinError になり、途中のフォルダを作れなければ、その途中の道が入る
+pub fn make_dirs(path: &Path) -> Result<(), String> {
+    fn go(path: &Path) -> Result<(), (io::Error, &Path)> {
+        match std::fs::create_dir(path) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                let parent = path.parent().filter(|p| !p.as_os_str().is_empty() && *p != path);
+                let Some(parent) = parent else { return Err((e, path)) };
+                go(parent)?;
+                match std::fs::create_dir(path) {
+                    Err(e) if !path.is_dir() => Err((e, path)),
+                    _ => Ok(()),
+                }
+            }
+            Err(_) if path.is_dir() => Ok(()),
+            Err(e) => Err((e, path)),
+        }
+    }
+    go(path).map_err(|(e, at)| if cfg!(windows) { win_error(&e, at) } else { os_error(&e, at) })
+}
+/// Windows の口(フォルダを作る・消す・名前を変える)が断ったときの `str(OSError)`
+fn win_error(e: &io::Error, path: &Path) -> String {
+    format!("[WinError {}] {}: '{}'", e.raw_os_error().unwrap_or(5), system_text(e), path.display().to_string().replace('\\', "\\\\"))
 }
 
 /// 打たれた道を、Python の `Path(文字)` と同じ形にする(余計な区切りと `.` を除く。`..` は残す)

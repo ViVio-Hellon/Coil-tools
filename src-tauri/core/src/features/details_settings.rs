@@ -14,7 +14,7 @@ use coil_biz::distribution::{self, file_name_problem, Distribution};
 use coil_biz::log;
 use coil_biz::pyjson::py_str;
 use coil_biz::pynum::strip;
-use coil_biz::pyos::{inside, os_error, resolve_dir, tidy};
+use coil_biz::pyos::{inside, make_dirs, os_error, resolve_dir, tidy};
 use coil_biz::qa_mark;
 use coil_biz::record_file::Format;
 use coil_biz::shared_settings::{Snapshot, FILE_NAME, MASTER_TABLE};
@@ -337,10 +337,9 @@ fn unwritable(folder: &Path) -> String {
         return format!("{INSIDE_APP}: {}", folder.display());
     }
     let probe = folder.join(".write-test");
-    let said = |e: std::io::Error, at: &Path| format!("そのフォルダには書けません: {}({})", folder.display(), os_error(&e, at));
-    let tried = std::fs::create_dir_all(folder).map_err(|e| said(e, folder))
-        .and_then(|()| std::fs::write(&probe, "ok").and_then(|()| std::fs::remove_file(&probe)).map_err(|e| said(e, &probe)));
-    tried.err().unwrap_or_default()
+    let tried = make_dirs(folder)
+        .and_then(|()| std::fs::write(&probe, "ok").and_then(|()| std::fs::remove_file(&probe)).map_err(|e| os_error(&e, &probe)));
+    tried.err().map_or(String::new(), |why| format!("そのフォルダには書けません: {}({why})", folder.display()))
 }
 
 fn write(req: &Req, d: &Details, body: &Map<String, Value>) -> Said {
