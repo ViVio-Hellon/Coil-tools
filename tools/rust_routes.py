@@ -75,16 +75,20 @@ def master_db(folder: Path) -> None:
 
 
 # ------------------------------------------------------------------ 送るもの
-def move(old: Path, new: Path) -> None:
-    """名前を変える。Windows では、裏でまだ読んでいる間は断られるので、少し待って繰り返す"""
+def patient(fn, *args, **kw):
+    """Windows では、裏でまだ読んでいる(調べている)間は断られるので、少し待って繰り返す"""
     end = time.monotonic() + 15
     while True:
         try:
-            return os.replace(old, new)
+            return fn(*args, **kw)
         except PermissionError:
             if time.monotonic() > end:
                 raise
             time.sleep(0.1)
+
+
+def move(old: Path, new: Path) -> None:
+    patient(os.replace, old, new)
 
 
 class Step:
@@ -726,7 +730,7 @@ def setting_steps(setting) -> list:
     do("/qa-mark", {"value": "QA-7", "password": new}, before=lambda w: held.pop(w).close())
     hidden = lambda w: w / "details" / "しまった控え"                                 # noqa: E731
     do("/qa-mark", {"value": "控えが無い", "password": new}, before=lambda w: move(control(w), hidden(w)))
-    out.append(get("明5", api + "/share", live=True, before=lambda w: control(w).write_text("{壊れ", encoding="utf-8")))
+    out.append(get("明5", api + "/share", live=True, before=lambda w: patient(control(w).write_text, "{壊れ", encoding="utf-8")))
     do("/qa-mark", {"value": "控えが壊れ", "password": new})
     refuse("/admin-password", {"reset": True, "current": PW}, live=True)
     out.append(get("明5", api + "/share", live=True, before=lambda w: move(hidden(w), control(w))))

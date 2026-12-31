@@ -67,6 +67,17 @@ fn 同じ物を二回送っても_書くのは一回() {
     assert_eq!(rows(&t.0, "SELECT 前 || '→' || 後 FROM 資材マスタ編集履歴"), ["はじめ→新しい"]);
 }
 
+/// 名前を変える。Windows では、ほかのもの(ウイルス対策など)が中を見ている間は断られるので、少し待って繰り返す
+fn renamed(old: impl AsRef<Path>, new: impl AsRef<Path>) {
+    for _ in 0..100 {
+        match std::fs::rename(&old, &new) {
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => std::thread::sleep(std::time::Duration::from_millis(100)),
+            other => return other.unwrap(),
+        }
+    }
+    panic!("{} を動かせないまま(だれかが開いたまま)", old.as_ref().display());
+}
+
 #[test]
 fn 途中で切れたら_変えたと言わず_控えも消さない() {
     let t = Temp::new("biz_details_cut");
@@ -76,20 +87,20 @@ fn 途中で切れたら_変えたと言わず_控えも消さない() {
     a.change_qa("前の値", "ことばは").unwrap();
     let kept = control(&t.0);
     // 控えだけが見えない(置き換えの途中): 作り直すとパスワードが消えるので書かない。正(マスタ)には書けたと言う
-    std::fs::rename(share.join(FILE_NAME), t.0.join("控え")).unwrap();
+    renamed(share.join(FILE_NAME), t.0.join("控え"));
     assert!(!a.verify("ことばは"), "控えが見えないあいだは既定に戻る(Python と同じ)");
     let done = a.share("qa_mark", "切れた間").unwrap();
     assert!(done.to_master && done.note.contains("前は有った") || share.join(FILE_NAME).exists(), "{done:?}");
     let _ = std::fs::remove_file(share.join(FILE_NAME));
-    std::fs::rename(t.0.join("控え"), share.join(FILE_NAME)).unwrap();
+    renamed(t.0.join("控え"), share.join(FILE_NAME));
     assert_eq!(control(&t.0)["admin_password"], kept["admin_password"]);
     // 共有ごと切れた: 断る。写しで照合・表示は続く
     a.shared();
-    std::fs::rename(t.0.join("サーバ"), &away).unwrap();
+    renamed(t.0.join("サーバ"), &away);
     let no = a.change_qa("届かない", "ことばは").unwrap_err();
     assert_eq!(no.reason, SHARED);
     assert!(a.verify("ことばは"));
-    std::fs::rename(&away, t.0.join("サーバ")).unwrap();
+    renamed(&away, t.0.join("サーバ"));
     a.change_qa("戻った", "ことばは").unwrap();
     assert_eq!(control(&t.0)["qa_mark"], "戻った");
     assert!(!share.join(format!("{FILE_NAME}.lock")).exists(), "鍵を残さない");
