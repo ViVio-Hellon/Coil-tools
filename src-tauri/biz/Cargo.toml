@@ -2,7 +2,7 @@
 # 同じ答えかは、Python の答えを固めた見本(tests/golden)と比べて確かめる
 [package]
 name = "coil-biz"
-version = "1.4.3"
+version = "1.4.4"
 edition = "2021"
 publish = false
 

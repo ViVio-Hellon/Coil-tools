@@ -137,6 +137,25 @@
 }
 ],
 [
+"GET /pena/api/master/無い",
+{
+"status": 404,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"message": "不明なAPIです: /api/master/無い",
+"ok": false
+}
+}
+],
+[
 "POST /pena/api/master/tables {'table': '資材重量'} {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
 {
 "status": 403,

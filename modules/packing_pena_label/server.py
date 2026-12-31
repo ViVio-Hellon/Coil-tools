@@ -33,8 +33,8 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import urlencode
 
-from flask import (Blueprint, Flask, Response, current_app, jsonify, request,
-                   send_from_directory)
+from flask import (Blueprint, Flask, Response, abort, current_app, jsonify,
+                   request, send_from_directory)
 
 from common import rust_link, security
 
@@ -166,22 +166,26 @@ def context() -> Optional[AppContext]:
 
 
 def build_blueprint(url_prefix: str = DEFAULT_PREFIX, *,
-                    ctx: Optional[AppContext] = None) -> Blueprint:
-    """この機能ぶんの Blueprint を組み立てる。"""
+                    ctx: Optional[AppContext] = None, by_rust: bool = False) -> Blueprint:
+    """この機能ぶんの Blueprint を組み立てる。
+
+    ``by_rust`` は画面と口を Rust が答えるとき。ここへ来るのは静的ファイルと、決まりに無い呼び方(405)だけなので、
+    状態DB などは開かない。
+    """
     bp = Blueprint(KEY, __name__,
                    url_prefix=url_prefix or None,
                    static_folder=str(ROOT / "app" / "static"),
                    static_url_path="/static")
     prefix = url_prefix or ""
-    if ctx is None:
-        cfg = load_config()
-        ctx = AppContext(cfg, load_materials=False)
-    ctx.cfg.url_prefix = prefix
+    if ctx is None and not by_rust:
+        ctx = AppContext(load_config(), load_materials=False)
+    cfg = load_config() if ctx is None else ctx.cfg
+    cfg.url_prefix = prefix
     bp.module_conf = {                          # type: ignore[attr-defined]
         "MODE": "main",
-        "APP_ID": ctx.cfg.app_id,
-        "VERSION": ctx.cfg.version,
-        "DISPLAY_NAME": ctx.cfg.app_name,
+        "APP_ID": cfg.app_id,
+        "VERSION": cfg.version,
+        "DISPLAY_NAME": cfg.app_name,
     }
     bp.ctx = ctx                                # type: ignore[attr-defined]
 
@@ -206,6 +210,8 @@ def build_blueprint(url_prefix: str = DEFAULT_PREFIX, *,
     @bp.route("/", defaults={"path": ""}, methods=["GET", "HEAD", "POST"])
     @bp.route("/<path:path>", methods=["GET", "HEAD", "POST"])
     def dispatch(path: str):
+        if ctx is None:
+            abort(404)
         # 統合アプリが決めたトークン・ポートを、画面へ渡す値へ写す
         ctx.cfg.app_token = current_app.config.get("TOKEN", "") or ""
         if current_app.config.get("BRIDGE"):
@@ -249,6 +255,13 @@ def register(app: Flask, url_prefix: str = DEFAULT_PREFIX) -> Blueprint:
     """統合アプリへ載せる。配布設定があれば、この端末に無い項目だけ先に読む。"""
     global _context
     cfg = load_config()
+    if rust_link.owns("ペ3"):
+        # 画面・計算・状態DB・設定は Rust が持つ(起動の準備で頼む)。同じ物を2つのプロセスで開かない
+        _context = None
+        bp = build_blueprint(url_prefix, by_rust=True)
+        app.register_blueprint(bp)
+        log.info("ペナラベルを載せました: %s (版 %s)", url_prefix or "/", cfg.version)
+        return bp
     try:
         from .app.services import distribution
         dist = distribution.apply_on_start(cfg)

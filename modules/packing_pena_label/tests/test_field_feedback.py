@@ -77,6 +77,7 @@ class TestScreens(unittest.TestCase):
 
     def test_password_is_never_asked_in_plain_text(self):
         pages = _read("app", "routes", "pages.py")
+        pages += "".join(_read("app", "templates", f"_{name}_script.html") for name in ("settings", "calibration", "all_size", "breakdown"))
         self.assertNotRegex(pages, r"window\.prompt\([^)]*合言葉")
         self.assertIn("pplAskPassword", pages)
         js = _read("app", "static", "js", "app.js")
@@ -87,7 +88,7 @@ class TestScreens(unittest.TestCase):
         pages = _read("app", "routes", "pages.py")
         self.assertIn('data-save-one="{esc(key)}"', pages)
         self.assertRegex(pages, r'it\["kind"\] in \("dir", "file"\)')
-        self.assertIn("values[only] = all[only]", pages)
+        self.assertIn("values[only] = all[only]", _read("app", "templates", "_settings_script.html"))
 
 
 if __name__ == "__main__":

@@ -44,9 +44,9 @@ pub struct Places {
 }
 
 /// 取得元の印(場所・更新日時・大きさ・`-wal` の大きさと更新日時)。**読む前に**取る
-type Stamp = (PathBuf, SystemTime, u64, Option<(u64, SystemTime)>);
+pub(crate) type Stamp = (PathBuf, SystemTime, u64, Option<(u64, SystemTime)>);
 
-fn stamp(path: &Path) -> Option<Stamp> {
+pub(crate) fn stamp(path: &Path) -> Option<Stamp> {
     let of = |p: &Path| std::fs::metadata(p).and_then(|m| Ok((m.len(), m.modified()?))).ok();
     let (size, at) = of(path)?;
     let mut wal = path.as_os_str().to_owned();
@@ -131,6 +131,9 @@ impl MaterialRepo {
 
     pub fn db_path(&self) -> &str {
         &self.places.db
+    }
+    pub fn csv_path(&self) -> &str {
+        &self.places.csv
     }
     /// 参照先フォルダーの 梱包資材マスタ.accdb(設定が空なら空)
     pub fn accdb_path(&self) -> String {

@@ -15,12 +15,18 @@ impl std::fmt::Display for NumError {
     }
 }
 impl std::error::Error for NumError {}
+impl From<NumError> for String {
+    fn from(e: NumError) -> Self {
+        e.0.into()
+    }
+}
 
 pub type Num<T> = Result<T, NumError>;
 
 /// DB・画面から来る値(Python の None / bool / int / float / str / bytes)
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Default, Debug, Clone, PartialEq)]
 pub enum Value {
+    #[default]
     Null,
     Bool(bool),
     Int(i64),

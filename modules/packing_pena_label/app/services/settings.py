@@ -12,6 +12,7 @@ VBE を開いて該当行を探す必要があった。
 
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
@@ -60,165 +61,19 @@ GROUP_LABEL = "ラベル印刷"
 GROUP_BEHAVIOR = "動作（Access(.accdb) → SQLite(.sqlite3) 移行）"
 GROUP_STARTUP = "起動（変更後に再起動が必要）"
 
-#: 画面に出す設定の一覧。ここへ 1 行足せば画面にも出る。
-SETTINGS: List[SettingSpec] = [
-    # ---------------- 参照先 ----------------
-    SettingSpec(
-        key="aim_ref_path", label="資材マスタの参照先フォルダー", kind="dir",
-        group=GROUP_REF, must_contain=ACCDB_NAME,
-        placeholder=r"\\サーバー名\共有\...",
-        help=("VBA の定数 PATH_AIM_参照 に相当。"
-              "このフォルダーの直下に " + ACCDB_NAME + " があること。"
-              "SQLite・Access・CSV のどれも読めなければ、計算を止めて理由を出す。"),
-        default_hint="未設定(Access は読まない)"),
-    SettingSpec(
-        key="debug_print_path", label="共有ログの出力先フォルダー", kind="dir",
-        group=GROUP_REF, need_write=True,
-        placeholder=r"\\サーバー名\共有\DebugPrint",
-        help=("VBA の定数 PATH_梱包_日報DebugPrint に相当。"
-              "空欄ならローカル領域の logs のみに出力する。"),
-        default_hint="ローカルの logs のみ"),
-    SettingSpec(
-        key="record_dir", label="計算・印刷の記録の保存先フォルダー", kind="dir",
-        group=GROUP_REF, need_write=True,
-        placeholder=r"\\サーバー名\共有\ペナラベル記録",
-        help=("計算・印刷の記録を、月ごとのファイル(足すだけ・消さない)にして、"
-              "この PC のローカル領域の records に加えてここにも書く(<PC名> のフォルダーを作って PC ごとに)。"
-              "共有フォルダーを入れると、PC の入れ替えや状態DB の破損でも記録が残る。"),
-        default_hint="未設定(この PC の records にだけ書く)"),
-    SettingSpec(
-        key="record_format", label="記録ファイルの形式", kind="choice",
-        group=GROUP_REF, choices=record_file.FORMAT_CHOICES,
-        help=("計算・印刷の記録を月ごとのファイルに書くときの形式(この PC の records と、上の保存先フォルダー)。"
-              "CSV は Excel でそのまま開ける(Excel で開いている間は「追記待ち」に足し、閉じたあと次の記録で書き足す)。"
-              "見るときは写しを開くか読み取り専用で開く。形式を変えても前のファイルはそのまま残る。"),
-        default_hint="CSV(Excel で開ける)"),
-    SettingSpec(
-        key="test_mode", label="テストモード（実機の試験中）", kind="bool",
-        group=GROUP_REF, need_password=True,
-        help=("実機の試験のときに入れる。計算・印刷の記録と資材マスタの編集履歴に「テストモード」と残し、"
-              "画面の右上に「テストモード」の札を出す(本番の記録と見分けられるように)。"
-              "切り替えには合言葉が要る。試験が終わったら必ず切る。"),
-        default_hint="切(本番)"),
-    SettingSpec(
-        key="line_name", label="ライン名（このPC）", kind="text",
-        group=GROUP_REF, placeholder="例: 2ライン",
-        help="計算・印刷の記録と資材マスタの編集履歴に、PC 名と一緒に残す。",
-        default_hint="未設定(PC 名だけを残す)"),
+#: 画面に出す設定の一覧。`settings_spec.json` へ 1 行足せば画面にも出る(Rust 版も同じファイルを読む)。
+#: 「帳票の保存先フォルダー」(export_dir_path)の欄は外した(統合 1.2.22)。移植元から欄だけがあって、
+#: そこへ帳票を書き出す処理がどこにも無かった。前の設定に値が残っていても使わない
+def _load_specs() -> List[SettingSpec]:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings_spec.json"),
+              encoding="utf-8") as f:
+        rows = json.load(f)
+    for row in rows:
+        row["choices"] = tuple(tuple(c) for c in row.get("choices", ()))
+    return [SettingSpec(**row) for row in rows]
 
-    # ---------------- マスタ ----------------
-    SettingSpec(
-        key="size_master_file", label="サイズ構成マスタ（JSON）", kind="file",
-        group=GROUP_MASTER, placeholder=r"C:\...\size_master.json",
-        help=("VBA の GetSizeConfig に相当。サイズ・型番・データ行・巾の定義。"
-              "空欄ならアプリ同梱のものを使う。"),
-        default_hint="同梱 data/size_master.json"),
-    SettingSpec(
-        key="material_db_file", label="梱包資材マスタ（SQLite）", kind="file",
-        group=GROUP_MASTER, placeholder=r"\\サーバー名\共有\梱包資材マスタ.sqlite3",
-        help=("設定すると **Access より優先** して読む（読取専用で開く）。"
-              "テーブル 資材重量 の 梱包資材名 / 単位質量 / 係数 を使う。"
-              "表「型番」（サイズ名 / 記号 / 型番 / 備考）があれば、"
-              "型番マスタもここから読む（CSV より先）。Access からの移行先。"),
-        default_hint="未設定（Access → CSV の順に読む）"),
-    SettingSpec(
-        key="material_csv_file", label="資材マスタ CSV（DB が無いとき）", kind="file",
-        group=GROUP_MASTER, placeholder=r"C:\...\資材重量.csv",
-        help=("読む順は DB > CSV。梱包資材マスタ（SQLite）・旧 Access を読めないときだけ使う。"
-              "列は 管理番号 / 梱包資材名 / 単位質量 / 係数。"
-              "「手本を出す」で、欄に入れたパスへ列の見出しと例を出す（あるファイルは上書きしない）。"),
-        default_hint="未設定(CSV は読まない。同梱の data/資材重量.csv は試験用で読まない)"),
-    SettingSpec(
-        key="kataban_csv_file", label="型番マスタ CSV", kind="file",
-        group=GROUP_MASTER, placeholder=r"C:\...\型番.csv",
-        help=("全サイズ画面のサイズ一覧。VBA の 型番 シートに相当。"
-              "読む順は DB > CSV。梱包資材マスタ（SQLite）に表「型番」があればそちらを読み、"
-              "無ければこの CSV。列は サイズ名 / 記号 / 型番 / 備考。"
-              "「手本を出す」で、欄に入れたパスへ列の見出しと例を出す（あるファイルは上書きしない）。"),
-        default_hint="同梱 data/型番.csv"),
 
-    # ---------------- ラベル印刷 ----------------
-    SettingSpec(
-        key="label_stock_file", label="ラベル台紙の寸法定義（JSON）", kind="file",
-        group=GROUP_LABEL, placeholder=r"C:\...\label_stock.json",
-        help=("原点・ピッチ・ラベル寸法・ラベル内の配置。"
-              "空欄ならアプリ同梱のものを使う。"),
-        default_hint="同梱 data/label_stock.json"),
-    SettingSpec(
-        key="label_stock_id", label="使う台紙の id", kind="text",
-        group=GROUP_LABEL, placeholder="tesla-default",
-        help="定義ファイルに複数の台紙がある場合に選ぶ。空欄なら先頭。",
-        default_hint="定義ファイルの先頭"),
-    SettingSpec(
-        key="barcode_mode", label="バーコードの出し方", kind="text",
-        group=GROUP_LABEL, placeholder="svg",
-        help=("svg = 自前でバーを描く（既定・フォント不要）。"
-              "font = バーコードフォントを使う（現行 Excel と同じ字形）。"
-              "font にする場合は assets/fonts/ に TTF を置き、"
-              "そのフォントが読取機で実績のあるものか確認すること。"),
-        default_hint="svg"),
-    SettingSpec(
-        key="barcode_font_family", label="バーコードフォント名", kind="text",
-        group=GROUP_LABEL, placeholder="K's BarCodeFont Code39",
-        help="font モードのときに使う font-family。",
-        default_hint="K's BarCodeFont Code39"),
-    SettingSpec(
-        key="label_offset_x_mm", label="印刷位置の補正 X（mm）", kind="float",
-        group=GROUP_LABEL, minimum=-50, maximum=50,
-        help=("印刷が左へずれていれば + を入れる（右へ動く）。0.1mm 単位。"
-              "ラベル台紙 → 位置合わせ の画面からも押すだけで入れられる。")),
-    SettingSpec(
-        key="label_offset_y_mm", label="印刷位置の補正 Y（mm）", kind="float",
-        group=GROUP_LABEL, minimum=-50, maximum=50,
-        help=("印刷が上へずれていれば + を入れる（下へ動く）。0.1mm 単位。"
-              "ラベル台紙 → 位置合わせ の画面からも押すだけで入れられる。")),
-    SettingSpec(
-        key="label_scale_pct", label="印刷倍率（%）", kind="float",
-        group=GROUP_LABEL, minimum=50, maximum=150,
-        help=("印刷が縮む端末で使う（ブラウザーが用紙に合わせて縮める場合）。"
-              "自分で割り算をしなくても、ラベル台紙 → 位置合わせ の画面で"
-              "測った mm を入れれば、ここへ自動で入る。")),
-
-    # 「帳票の保存先フォルダー」(export_dir_path)の欄は外した(統合 1.2.22)。移植元から欄だけが
-    # あって、そこへ帳票を書き出す処理がどこにも無かった(文書を作るときに見つかった)。
-    # 印刷は印刷用のタブから刷る。前の設定に値が残っていても使わない
-
-    # ---------------- 動作 ----------------
-    SettingSpec(
-        key="prefer_access", label="旧 Access(.accdb) も試す（移行中のみ）",
-        kind="bool", group=GROUP_BEHAVIOR,
-        help=("資材マスタは **SQLite(.sqlite3) が本命** で、設定されていれば"
-              "この項目に関係なく先に読みます。"
-              "ここをオンにすると、SQLite が読めなかったときに限り"
-              "旧 Access(.accdb) も試します。"
-              "オフにすると Access を飛ばして、指定した CSV を読みます(無ければ止めて理由を出す)。"),
-        default_hint="SQLite → (ここがオンなら Access) → 指定した CSV の順"),
-    SettingSpec(
-        key="access_timeout_sec", label="旧 Access 読取のタイムアウト（秒）",
-        kind="int", group=GROUP_BEHAVIOR, minimum=5, maximum=600,
-        help=("上をオンにしているときだけ使います。"
-              "cscript 経由の読取を打ち切るまでの時間。")),
-    SettingSpec(
-        key="material_refresh_sec", label="資材マスタの鮮度チェック間隔（秒）",
-        kind="int", group=GROUP_BEHAVIOR, minimum=0, maximum=86400,
-        help=("0 で毎回チェックする。業務中にマスタが更新されても"
-              "古い単重で計算し続けないための設定。")),
-    SettingSpec(
-        key="db_idle_close_sec", label="状態DB の接続を閉じるまでの無操作時間（秒）",
-        kind="int", group=GROUP_BEHAVIOR, minimum=0, maximum=86400,
-        help=("0 で閉じない。ツールを起動したまま放置したときに "
-              "DB ファイルのハンドルを解放する。")),
-
-    # ---------------- 起動 ----------------
-    SettingSpec(
-        key="port", label="使用ポート", kind="int", group=GROUP_STARTUP,
-        minimum=1024, maximum=65535, restart=True, required=True,
-        help="他のアプリと重なる場合に変更する。"),
-    SettingSpec(
-        key="db_busy_timeout_ms", label="状態DB のロック待ち時間（ミリ秒）",
-        kind="int", group=GROUP_STARTUP, minimum=1000, maximum=120000,
-        restart=True, help="接続時に適用するため、変更後は再起動が必要。"),
-]
+SETTINGS: List[SettingSpec] = _load_specs()
 
 SETTINGS_BY_KEY = {s.key: s for s in SETTINGS}
 

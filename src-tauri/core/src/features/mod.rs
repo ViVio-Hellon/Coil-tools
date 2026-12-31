@@ -19,6 +19,7 @@ mod details_work;
 mod docs;
 mod html;
 mod manual;
+mod pena;
 mod pena_master;
 mod theme;
 
@@ -28,7 +29,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Instant, SystemTime};
 
-use coil_biz::{incidents, log, logs, pyjson};
+use coil_biz::{incidents, log, logs, pyjson, query};
 use serde_json::{json, Map, Value};
 
 use crate::bridge::{Bridge, Reply};
@@ -144,9 +145,9 @@ fn always(_: &Req) -> bool {
 }
 
 /// 切り替えた区切り(Python に「持ち主は Rust」と知らせる)
-pub const PARTS: &[&str] = &["統1", "明1", "明2", "明3", "明4", "明5", "ペ1"];
+pub const PARTS: &[&str] = &["統1", "明1", "明2", "明3", "明4", "明5", "ペ1", "ペ3", "ペ4"];
 
-static TABLE: [Route; 44] = [
+static TABLE: [Route; 47] = [
     Route { part: "統1", get: Some(manual::page), post: None, guard: Guard::Open, path: manual::is_path, when: always },
     Route { part: "統1", get: Some(theme::state), post: Some(theme::save), guard: Guard::Open, path: |p| p == "/api/theme", when: always },
     Route { part: "明1", get: Some(docs::page), post: None, guard: Guard::Open, path: docs::is_path, when: always },
@@ -230,6 +231,10 @@ static TABLE: [Route; 44] = [
             path: details_work::is_edits, when: always },
     Route { part: "明5", get: Some(details_settings::get), post: Some(details_settings::post), guard: Guard::Details,
             path: |p| p.starts_with("/details/api/settings"), when: details_settings::known },
+    // ペ1・ペ3・ペ4 は状態DB と設定を共に使う。全部こちらが持つときは、マスタ管理の口もここで答える
+    Route { part: "ペ3", get: Some(pena::api), post: Some(pena::api), guard: Guard::Pena, path: pena::is_api, when: |r| ours(&r.facts, "ペ3") },
+    Route { part: "ペ3", get: Some(pena::page), post: None, guard: Guard::Open, path: pena::is_page, when: always },
+    Route { part: "ペ3", get: None, post: Some(pena::post_elsewhere), guard: Guard::Open, path: pena::is_page, when: always },
     Route { part: "ペ1", get: Some(pena_master::answer), post: Some(pena_master::answer), guard: Guard::Pena, path: pena_master::is_path, when: always },
 ];
 
@@ -242,6 +247,7 @@ pub fn install(bridge: &Arc<Bridge>) {
         "details.boot_import" => details_import::boot(&weak),
         "details.distribution" => details_settings::boot(&weak),
         "details.refresh" => details_import::refresh(&weak),
+        "pena.boot" => pena::boot(&weak),
         "pena.start" => pena_master::start(&weak),
         _ => {
             if let Some(gap) = what.strip_prefix("details.wake:") {
@@ -271,7 +277,7 @@ pub fn before_python(bridge: &Arc<Bridge>, via: Via, method: &str, path: &str, q
     let path = percent_decode(path).filter(|p| p.starts_with("/details/api/") && p != "/details/api/health")?;
     let mut holds = None;
     {
-        let req = Req { bridge, via, post: method == "POST", path, facts, args: parse_query(query), headers, body };
+        let req = Req { bridge, via, post: method == "POST", path, facts, args: query::parse(query), headers, body };
         if !req.same_origin() {
             return None;                              // 断るのは Python(文言もログも同じ)
         }
@@ -283,7 +289,7 @@ pub fn before_python(bridge: &Arc<Bridge>, via: Via, method: &str, path: &str, q
             let started = Instant::now();
             logs::set_request(&request_mark());
             let mut reply = screen_taken(&req);
-            finish(&mut reply);
+            finish(&req.path, &mut reply);
             trail(method, &req, query, &reply, started);
             logs::set_request("");
             return Some(reply);
@@ -301,10 +307,11 @@ pub fn answer(bridge: &Arc<Bridge>, via: Via, method: &str, path: &str, query: &
     let post = match method {
         "GET" => false,
         "POST" => true,
+        "HEAD" if path.starts_with("/pena/") && !path.starts_with("/pena/static/") => false,
         _ => return None,
     };
     let path = percent_decode(path)?;
-    let req = Req { bridge, via, post, path, facts, args: parse_query(query), headers, body };
+    let req = Req { bridge, via, post, path, facts, args: query::parse(query), headers, body };
     let route = TABLE.iter().find(|r| (r.path)(&req.path) && if post { r.post } else { r.get }.is_some() && (r.when)(&req))?;
     if !ours(&req.facts, route.part) {
         return None;
@@ -316,16 +323,20 @@ pub fn answer(bridge: &Arc<Bridge>, via: Via, method: &str, path: &str, query: &
     if !post && reply.status == 200 && header_of(&reply, "content-type").starts_with("text/html") {
         reply.body = html::dress(&req, String::from_utf8_lossy(&reply.body).into_owned()).into_bytes();
     }
-    finish(&mut reply);
+    finish(&req.path, &mut reply);
     trail(method, &req, query, &reply, started);
     logs::set_request("");
     Some(reply)
 }
 
 /// どの答えにも付ける見出し
-fn finish(reply: &mut Reply) {
-    for (k, v) in [("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "SAMEORIGIN"), ("Referrer-Policy", "no-referrer"),
-                   ("Cache-Control", "no-store"), ("Pragma", "no-cache"), ("Expires", "0"), ("X-Answered-By", "rust")] {
+fn finish(path: &str, reply: &mut Reply) {
+    // 版の付いていないフォントなどは、使う前に確かめてもらう
+    let keep: &[(&str, &str)] = if path.contains("/static/") || path.contains("/fonts/") { &[("Cache-Control", "no-cache")] } else {
+        &[("Cache-Control", "no-store"), ("Pragma", "no-cache"), ("Expires", "0")]
+    };
+    for (k, v) in keep.iter().copied().chain([("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "SAMEORIGIN"), ("Referrer-Policy", "no-referrer"),
+                   ("X-Answered-By", "rust")]) {
         reply.headers.push((k.into(), v.into()));
     }
 }
@@ -359,7 +370,7 @@ fn guard(req: &Req, kind: Guard) -> Option<Reply> {
         let no = |reason: &str, message: &str| Some(json_reply(403, &json!({"ok": false, "reason": reason, "message": message})));
         return if !req.same_origin() {
             no("cross_origin", "別のページからは利用できません")
-        } else if !req.token_ok() {
+        } else if pena::needs_token(&req.path) && !req.token_ok() {
             no("bad_token", "この画面を開き直してください")
         } else {
             None
@@ -391,7 +402,8 @@ fn trail(method: &str, req: &Req, query: &str, reply: &Reply, started: Instant) 
     // 画面の名乗りは何度も来るので、細かいログのときだけ
     let level = if req.path.contains("/api/screen/") { log::Level::Debug } else { log::Level::Info };
     if req.path.starts_with("/pena/") {
-        log::info("modules.packing_pena_label.server", &format!("127.0.0.1 \"{method} {url}\" {}", reply.status));
+        let level = if pena::is_quiet(&req.path) { log::Level::Debug } else { log::Level::Info };
+        log::write("modules.packing_pena_label.server", level, &format!("127.0.0.1 \"{method} {url}\" {}", reply.status));
     } else {
         log::write(APP, level, &format!("\"{method} {url}\" {} {}ms", reply.status, started.elapsed().as_millis()));
     }
@@ -414,18 +426,6 @@ fn request_mark() -> String {
     let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
     let mixed = (now ^ NEXT.fetch_add(1, Ordering::Relaxed).rotate_left(17)).wrapping_mul(0x9E37_79B9_7F4A_7C15);
     format!("R-{:06X}", mixed >> 40)
-}
-
-/// `a=1&b=%E3%81%82+x` を分ける
-fn parse_query(query: &str) -> Vec<(String, String)> {
-    let plain = |t: &str| {
-        let t = t.replace('+', " ");
-        percent_decode(&t).unwrap_or(t)
-    };
-    query.split('&').filter(|kv| !kv.is_empty()).map(|kv| {
-        let (k, v) = kv.split_once('=').unwrap_or((kv, ""));
-        (plain(k), plain(v))
-    }).collect()
 }
 
 /// 静的ファイルの版(`<版>-<中身の指紋8文字>`。Python の `security.static_version` と同じ)
@@ -463,7 +463,7 @@ mod tests {
 
     #[test]
     fn 問い合わせの文字を分ける() {
-        let got = parse_query("source=master&q=%E3%81%82+b&q=x&t=");
+        let got = coil_biz::query::parse("source=master&q=%E3%81%82+b&q=x&t=");
         assert_eq!(got[1], ("q".into(), "あ b".into()));
         assert_eq!(got.len(), 4);
     }

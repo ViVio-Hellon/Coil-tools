@@ -729,7 +729,6 @@ class ApiRoutes:
 
     def _dist_build(self, body):
         """配布用フォルダを作る（python-web-tools の scripts/make_dist.py と同じ中身）。"""
-        from pathlib import Path
         from ..services import dist_folder as DF
         from ..services import distribution as D
         from ..services import settings as S
@@ -738,21 +737,7 @@ class ApiRoutes:
             return {"ok": False, "level": "warn", "needPassword": True,
                     "message": "配布用フォルダを作るには合言葉が要ります。",
                     "distribution": D.summary(self.cfg)}
-        raw = str(body.get("out") or "").strip()
-        try:
-            r = DF.build(Path(raw) if raw else None,
-                         with_settings=bool(body.get("withSettings", True)),
-                         force=bool(body.get("force")),
-                         make_zip=bool(body.get("zip")))
-        except DF.BuildRefused as exc:
-            return {"ok": False, "level": "warn", "message": str(exc),
-                    "distribution": D.summary(self.cfg)}
-        out = r.to_dict()
-        out.update(ok=True, level="info",
-                   message="配布用フォルダを作りました（%d ファイル）: %s"
-                           % (r.files, r.out),
-                   distribution=D.summary(self.cfg))
-        return out
+        return {**DF.reply(body), "distribution": D.summary(self.cfg)}
 
     def _settings_check_password(self, body):
         """合言葉が合っているかだけを返す（何も書き換えない）。

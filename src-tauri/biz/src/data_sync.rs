@@ -46,7 +46,7 @@ pub struct Sources {
 
 pub type Found = Vec<(String, PathBuf)>;
 
-fn of<'a>(found: &'a Found, table: &str) -> Option<&'a PathBuf> {
+pub(crate) fn of<'a>(found: &'a Found, table: &str) -> Option<&'a PathBuf> {
     found.iter().find(|(t, _)| t == table).map(|(_, p)| p)
 }
 
@@ -95,6 +95,13 @@ impl Sources {
         }).collect()
     }
 
+    /// 第1パスのフォルダに3回とも届かなかったか(届かなければ、そのフォルダ)
+    pub fn unreachable(&self, table: &str) -> Option<&Path> {
+        let (_, name) = self.files().find(|(t, _)| *t == table)?;
+        let dir = self.primary(table);
+        locator().locate(dir, name, self.is_konpo(table)).unreachable().then_some(dir)
+    }
+
     /// 第1パスに**届かない**ので、代わりのファイルで入れ替えないときの理由。
     /// 前に第1パスから取り込んでいて、いま「届くが無い」と言い切れないとき
     fn held_back(&self, conn: &Connection, table: &str, path: &Path) -> String {
@@ -140,7 +147,7 @@ impl Sources {
     }
 }
 
-fn same_file(a: &Path, b: &Path) -> bool {
+pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
     let norm = |p: &Path| {
         let full = abspath(p);
         if cfg!(windows) { full.to_string_lossy().replace('/', "\\").to_lowercase().into() } else { full.into_os_string() }

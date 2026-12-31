@@ -136,6 +136,13 @@ jobs:
           COIL_PACKING_TOOLS_QUIET: "1"
         run: python tools/rust_routes.py
 
+      - name: Python と Rust の応答の並べ比べ(画面だけ Python に戻した、混ざった形)
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        env:
+          COIL_PACKING_TOOLS_TEST_EXE: ${{ github.workspace }}\src-tauri\target\release\CoilPackingTools.exe
+          COIL_PACKING_TOOLS_QUIET: "1"
+        run: python tools/rust_routes.py --only ペ1 --keep ペ3
+
       - name: ブラウザ版の画面の確かめ(本物の exe と Chromium)
         if: (success() || failure()) && steps.build.outcome == 'success'
         env:

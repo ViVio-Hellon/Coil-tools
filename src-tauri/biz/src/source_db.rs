@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use encoding_rs::SHIFT_JIS;
@@ -544,11 +544,15 @@ impl Default for Locator {
     }
 }
 
-static LOCATOR: LazyLock<Locator> = LazyLock::new(Locator::default);
+static LOCATOR: OnceLock<Locator> = OnceLock::new();
 
 /// アプリ全体で使う1つ
 pub fn locator() -> &'static Locator {
-    &LOCATOR
+    LOCATOR.get_or_init(Locator::default)
+}
+/// 使い始める前に決める(試験で待ちを無くす)。もう使っていれば何もしない
+pub fn set_locator(l: Locator) {
+    let _ = LOCATOR.set(l);
 }
 
 impl Locator {

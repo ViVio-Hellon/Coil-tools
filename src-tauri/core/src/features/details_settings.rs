@@ -6,6 +6,7 @@ use std::path::Path;
 use std::sync::{mpsc, Arc, Weak};
 use std::time::Duration;
 
+use coil_biz::storage_places as places;
 use coil_biz::admin_password::{self, MIN_LENGTH};
 use coil_biz::data_sync::{second_missing_columns, stamps, Found};
 use coil_biz::details::{Details, No, NEED_PASSWORD, SHARED};
@@ -208,55 +209,38 @@ fn record_state(d: &Details) -> Value {
 fn storage(req: &Req, d: &Details, owner: &Value) -> Value {
     let (known, src) = (&req.facts["details"], sources(&req.facts));
     let of = |k: &str| known[k].as_str().unwrap_or("").to_string();
-    let row = |name: &str, path: String, holds: &str, note: &str| json!({"name": name, "path": path, "holds": holds, "note": note});
     let at = |p: &Path| p.display().to_string();
     let list = |files: &[(String, String)]| format!("取り込み元（{}）", files.iter().map(|f| f.1.as_str()).collect::<Vec<_>>().join(" / "));
     let read_only = "読むだけ（このツールは書き換えません）";
     let user_config = of("user_config");
     let made = if Path::new(&user_config).exists() { "" } else { "まだありません（設定を保存すると作ります）" };
     let mut shared = vec![
-        row("紙面の右上の文字", at(&d.shared_dir().join(&d.master_db)), "表「梱包明細打ち出し」の右上の文字。「紙面の右上の文字」の面で変える", ""),
-        row("管理者パスワード", at(&d.json_dir().join(FILE_NAME)),
+        places::place("紙面の右上の文字", at(&d.shared_dir().join(&d.master_db)), "表「梱包明細打ち出し」の右上の文字。「紙面の右上の文字」の面で変える", ""),
+        places::place("管理者パスワード", at(&d.json_dir().join(FILE_NAME)),
             "管理者パスワード（撹拌した値）と右上の文字の控え。「管理者パスワード」の面で変える", ""),
-        row("明細の履歴", at(&d.history_dir().join(of("history_db"))), "出力した明細の履歴（全ライン・3年）。出力するたびにこのPCから送る", ""),
-        row("仕掛台帳(第1パス)", at(&src.lot_dir), &list(&src.lot), read_only),
-        row("梱包課共有の仕掛(第1パス)", at(&src.konpo_dir), &list(&src.konpo), read_only),
+        places::place("明細の履歴", at(&d.history_dir().join(of("history_db"))), "出力した明細の履歴（全ライン・3年）。出力するたびにこのPCから送る", ""),
+        places::place("仕掛台帳(第1パス)", at(&src.lot_dir), &list(&src.lot), read_only),
+        places::place("梱包課共有の仕掛(第1パス)", at(&src.konpo_dir), &list(&src.konpo), read_only),
     ];
     let records = d.record_status()["shared"].as_str().unwrap_or("").to_string();
     if !records.is_empty() {
-        shared.push(row("作業の記録（設定の保存先）", records, "作業の記録の控え（この PC の名前のフォルダに、月ごとのファイル）", ""));
+        shared.push(places::place("作業の記録（設定の保存先）", records, "作業の記録の控え（この PC の名前のフォルダに、月ごとのファイル）", ""));
     }
     let dist = format!("「配布設定」の面で書き出した値（{}）", distribution::labels().collect::<Vec<_>>().join("・"));
-    json!({"storage": {
-        "title": "保存先（このPC／複数のPCで共有）",
-        "intro": "設定とデータには、このPCに残して引き継ぐものと、複数のPCで共有するものがあります。\
-                  どちらに入っているかで、変えたときに効く範囲が違います。",
-        "badge": {"local": "このPCに保存", "shared": "全ラインで共有", "dist": "アプリのフォルダ"},
-        "groups": [
-            {"kind": "local", "title": "このPCに保存（このPCで引き継ぐ）", "note": "",
-             "lead": "このPCの中だけにあります。ツールを閉じても、新しい版に入れ替えても（アプリのフォルダを置き換えても）残り、\
-                      次に起動したときにそのまま引き継ぎます。ほかのPCへは移りません（Windows の利用者ごとに別です）。\
-                      ほかのPCにも同じ設定を入れたいときは「配布設定」を使います。",
-             "rows": [
-                row("設定ファイル", user_config,
-                    "「置き場所・取り込み」の値（仕掛台帳・梱包課共有の仕掛・CSVの出力先・梱包資材マスタのフォルダをどこにするか）・\
-                     起動時の自動取り込み・右上の文字と管理者パスワードの控え（共有に届かないときに使う）", made),
-                row("手元のDB", of("db"), "取り込んだ台帳の写し・副番履歴・作業の途中（直近5ロット）・出力した明細・\
-                                           共有へ送る前の明細の履歴（届かないときはここに残して、あとで送る）", ""),
-                owner["log"],
-                row("作業の記録", of("records"), "出力・出力し直し・全クリア・印刷画面などの記録（月ごとのファイル。足すだけで消さない）。\
-                                                   「作業の記録」の画面で見られます", ""),
-             ]},
-            {"kind": "shared", "title": "複数のPCで共有（全ライン）", "rows": shared,
-             "lead": "共有フォルダにあり、全ラインのPCが同じものを見ます。ここを変えると、ほかのPCにもすぐ効きます。",
-             "note": "共有フォルダの場所（どこを見るか）は、このPCの設定ファイルに入っています。「置き場所・取り込み」で変えても、\
-                      ほかのPCは変わりません（ほかのPCもそろえるときは配布設定）。"},
-            {"kind": "dist", "title": "配布設定（アプリのフォルダ）", "note": "",
-             "lead": "1台で書き出し、アプリのフォルダごと配ります。配った先は起動したときに、そのPCにまだ無い項目だけを\
-                      「このPCに保存」へ写し、以後はそのPCの設定として引き継ぎます（すでにある値は上書きしません）。",
-             "rows": [row("配布設定", at(&distribution(&req.facts).settings_file()), &dist, ""), owner["log_dist"]]},
-        ],
-    }})
+    let local = vec![
+        places::place("設定ファイル", user_config,
+            "「置き場所・取り込み」の値（仕掛台帳・梱包課共有の仕掛・CSVの出力先・梱包資材マスタのフォルダをどこにするか）・\
+             起動時の自動取り込み・右上の文字と管理者パスワードの控え（共有に届かないときに使う）", made),
+        places::place("手元のDB", of("db"), "取り込んだ台帳の写し・副番履歴・作業の途中（直近5ロット）・出力した明細・\
+                                   共有へ送る前の明細の履歴（届かないときはここに残して、あとで送る）", ""),
+        owner["log"].clone(),
+        places::place("作業の記録", of("records"), "出力・出力し直し・全クリア・印刷画面などの記録（月ごとのファイル。足すだけで消さない）。\
+                                           「作業の記録」の画面で見られます", ""),
+    ];
+    let note = "共有フォルダの場所（どこを見るか）は、このPCの設定ファイルに入っています。「置き場所・取り込み」で変えても、\
+                      ほかのPCは変わりません（ほかのPCもそろえるときは配布設定）。";
+    let dist = vec![places::place("配布設定", at(&distribution(&req.facts).settings_file()), &dist, ""), owner["log_dist"].clone()];
+    json!({"storage": places::table(local, shared, dist, note)})
 }
 
 /// 取り込み元が届くか・共有の様子。**待つのは `REACH_WAIT` まで**

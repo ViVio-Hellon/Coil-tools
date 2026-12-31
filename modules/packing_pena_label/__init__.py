@@ -37,10 +37,26 @@ def register(app):
 
 
 def set_shutdown_hook(func) -> None:
+    global _stop
     from . import server
+    _stop = func
     ctx = server.context()
     if ctx is not None:
         ctx.shutdown_hook = func
+
+
+#: 止め方(`start_app` が差し込む)
+_stop = None
+
+
+def request_shutdown() -> bool:
+    """止める(裏で)。止め方がまだ無ければ False。"""
+    if _stop is None:
+        return False
+    from . import server
+    server.log.info("停止要求を受け付けました。サーバーを停止します。")
+    threading.Thread(target=_stop, daemon=True).start()
+    return True
 
 
 def close() -> None:
@@ -56,6 +72,10 @@ def busy() -> bool:
     return False
 
 
+#: Rust の準備を待つ上限。Access の応答待ち(共有に届かない端末で数十秒)より長く
+BOOT_WAIT_SEC = 180
+
+
 def initialize(report) -> Optional[threading.Event]:
     """重い初期化 ── 資材マスタの初回読込。
 
@@ -65,11 +85,17 @@ def initialize(report) -> Optional[threading.Event]:
     """
     from . import server
 
+    from common import rust_link
+    if rust_link.owns("ペ3"):
+        # 配布設定を読む・状態DB を開く・資材マスタの初回読込まで、Rust がする
+        report.stage(f"{LABEL}: 資材マスタを読み込み中")
+        if not rust_link.kick_and_wait("pena.boot", BOOT_WAIT_SEC):
+            server.log.warning("ペナラベルの準備が %d 秒で終わりませんでした。続きは裏でします", BOOT_WAIT_SEC)
+        return None
     ctx = server.context()
     if ctx is None:
         return None
     report.stage(f"{LABEL}: 資材マスタを読み込み中")
-    from common import rust_link
     if rust_link.owns("ペ1"):
         rust_link.kick("pena.start")             # 編集履歴の仕掛けを入れる(裏で)
     ctx.load_materials()

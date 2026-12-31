@@ -174,3 +174,24 @@ pub fn no_parser(text: &str) -> String {
     }
     text.into()
 }
+
+/// 見本と同じ形に(試験のフォルダ・時刻・JSON の読めない理由を印に、道の区切りを / に)
+pub fn placed(v: &J, dir: &Path) -> J {
+    let once = dir.display().to_string().replace('\\', "\\\\");
+    let text = v.to_string().replace(&once.replace('\\', "\\\\"), "<W>").replace(&once, "<W>");
+    let text = regex::Regex::new("<W>[^\"（(）)]*").unwrap().replace_all(&text, |c: &regex::Captures| c[0].replace("\\\\\\\\", "/").replace("\\\\", "/")).into_owned();
+    let text = regex::Regex::new(r"20\d\d-\d\d-\d\d \d\d:\d\d:\d\d").unwrap().replace_all(&text, "<いま>").into_owned();
+    let copy = regex::Regex::new(r#"([^"]*cpt_src_[^"/\\]*[/\\]+)?(?:[0-9a-f]+|copy)_\d+\.(?:sqlite3|db)"#).unwrap();
+    let text = copy.replace_all(&text, "<写し>").into_owned();
+    let reason = regex::Regex::new(r"[a-zA-Z][\w `',:\\]* at line \d+ column \d+").unwrap();
+    serde_json::from_str(&reason.replace_all(&text, "<JSON>")).unwrap()
+}
+/// 小数を見本の書き方へ
+pub fn marked(v: &J) -> J {
+    match v {
+        J::Number(n) if n.is_f64() => f(n.as_f64().unwrap()),
+        J::Array(a) => a.iter().map(marked).collect(),
+        J::Object(o) => J::Object(o.iter().map(|(k, x)| (k.clone(), marked(x))).collect()),
+        other => other.clone(),
+    }
+}

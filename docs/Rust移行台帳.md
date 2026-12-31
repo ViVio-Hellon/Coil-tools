@@ -53,7 +53,8 @@
 | 明3 | 仕掛台帳の取り込み(ボタン・起動のとき・15分おき)と「新しい台帳があります」(1.4.1・2026-12-31) | `features/details_import.rs`・`biz/src/data_sync.rs` `import_specs.rs` |
 | 明4 | 作業(ロット → 重量 → 条 → 積み → 出力 → 修正 → 全クリア)・明細表・紙面の書き足し・右上の文字を聞き直す道・画面の持ち主(1.4.1・2026-12-31) | `features/details_work.rs` `details_page.rs` `details_screen.rs`・`biz/src/work.rs` `strand.rs` `local_db.rs` `lot_repo.rs` `report.rs` |
 | 明5 | 設定の画面・右上の文字・管理者パスワードの変更・梱包明細の配布設定・作業の記録を書く(1.4.2・2026-12-31) | `features/details_settings.rs`・`biz/src/details.rs` `shared_store.rs` `qa_mark.rs` `work_record.rs` `distribution.rs` `admin_password.rs` `edit_history.rs` |
-| ペ1 | 資材重量のマスタ管理の画面と、資材マスタの編集履歴の仕掛け(1.4.3・2026-12-31)。資材重量の読み方(SQLite・Access・CSV)は部品まで | `features/pena_master.rs`・`biz/src/pena/master_admin.rs` `material_repo.rs` `access_bridge.rs` |
+| ペ1 | 資材重量のマスタ管理の画面と、資材マスタの編集履歴の仕掛け(1.4.3・2026-12-31)。`features/pena_master.rs` は、画面だけ Python に戻したときに使う | `features/pena_master.rs`・`biz/src/pena/master_admin.rs` `material_repo.rs` `access_bridge.rs` |
+| ペ2・ペ3・ペ4 | ペナラベルの残り全部: 画面・計算・ラベル・全サイズ・印刷ビュー・記録・診断・設定・位置合わせ・配布設定(1.4.4・2026-12-31) | `features/pena.rs`(受け渡し)・`biz/src/pena/`(`api` `pages` `pages_admin` `workflow` `all_size` `screen_guard` `store` `settings` `distribution` `record` `coil_outer` ほか)・`biz/src/lot_lookup.rs` |
 
 **切り替えた道の確かめ方**: `python tools/rust_routes.py`。同じ exe を「設定で Python に戻した形」と「Rust の形」で同時に起こし、
 同じ要求を送って、応答の全部の文字・書き出したファイル・ログの行を比べる(Linux と Windows の Actions で毎回)。
@@ -61,7 +62,7 @@
 
 ### 土台(どの機能より先に要る)
 
-**土1〜土5・資1・ペ2 は、部品ができています(`src-tauri/biz`)。使う区切りを切り替えるときに、画面につなぎます。**
+**土1〜土5・資1 は、部品ができています(`src-tauri/biz`)。使う区切りを切り替えるときに、画面につなぎます。**
 Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力の全件が同じことを試験で確かめています。
 
 | 番号 | Rust | コミット | 大きい照合(`rust_golden.py --many`)の件数。違いはすべて 0 | つなぐときに移すもの |
@@ -72,8 +73,8 @@ Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力�
 | 土4 | `logs` `incidents` `log_distribution` `pyos` | deee3aa | 行と記録の文 725・置き場所と片付け 84・配布設定 720 | 画面の道(`/log` ほか)。**Windows で Python と Rust が同時に同じログへ足しても行が欠けないかの確かめ** |
 | 土5 | `local_settings` `user_settings` `admin_password` `shared_settings` | deee3aa | 設定 205・照合 90・共有の読み 264 | ―(書く側は 明5 で移した。`shared_store`) |
 | 資1 | `material` | 8b87c18 | 計算 68,567・受注 38・**VBA の実績 28** | ―(VBA の実績で、まだ書き写していない行が 3) |
-| ペ2 | `pena`(`material_table` `tare_calc` `list_calc` `barcode39` `label_*` `size_*` `tare_figure`) | 1.4.3 | 見本 7種(11 MB)と、前からある風袋の見本 4,200 | ペ3・ペ4 の画面の道 |
-| ペ1 | `pena::material_repo` `pena::access_bridge` | 1.4.3 | マスタ管理 6,344・読み方と CSV 20,000 あまり | `api/materials` `api/reload-materials`(ペ3 と一緒に。下の7章) |
+| ペ2 | `pena`(`material_table` `tare_calc` `list_calc` `barcode39` `label_*` `size_*` `tare_figure`) | 1.4.3 | 見本 7種(11 MB)と、前からある風袋の見本 4,200 | ―(1.4.4 でつないだ) |
+| ペ1 | `pena::material_repo` `pena::access_bridge` | 1.4.3 | マスタ管理 6,344・読み方と CSV 20,000 あまり | ―(1.4.4 でつないだ) |
 
 - Python と VBA の答えの違いは、見つかっていません。
 - 元の Python の癖(直していない・Rust も同じ): 配布設定の「はじめに読む.txt」は、Windows で行の終わりが二重(CR CR LF)になる。中身の文字は変わらない。
@@ -93,14 +94,7 @@ Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力�
 
 ### ペナラベル
 
-ペ1 は切り替えずみ、ペ2 は部品ができています(上の表)。
-
-| 番号 | 中身 | 道(`/pena` の下) | Python の元 | 状態の持ち主 | 見本 | 重さ |
-|---|---|---|---|---|---|---|
-| ペ3 | 作業(サイズ → 重量反映 → 計算 → 印刷)・全サイズ・小ラベル・印刷ビュー | `/` `labels*` `tare*` `list*` `all-size*` と `api/state` `api/select-*` `api/apply-weight` `api/lot-lookup` `api/calc-*` `api/all-size/*` `api/print-*` `api/clear` `api/screen/*` `api/materials` `api/reload-materials` | `workflow.py` `pages.py` `screen_guard.py` `all_size.py` | メモリと状態DB | `test_workflow` `test_http` `test_print_margins`・`tools/print_edge_check.py` | 大 |
-| ペ4 | 設定・位置合わせ・配布用フォルダ | `settings` `api/settings/*` `api/label/align` | `settings.py` `label_align.py` `distribution.py` `dist_folder.py` | 設定 JSON | `test_settings` `test_dist_folder` | 中 |
-
-`lot-lookup` は梱包明細の `lot_lookup.py` を使います(明3 の台帳の表を読むだけ)。
+ペ1〜ペ4 は全部切り替えずみ(上の「済んでいるもの」)。
 
 ### 資材計算
 
@@ -189,8 +183,15 @@ Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力�
 | 2026-12-31 | ペ1 | 見つけたこと(直していない・Python も同じ・**Linux だけ**): 書いている途中に控え(ファイルの写し)を取るので、Linux では写しを閉じたときに自分の鍵まで外れ、2台が同時に書くと「disk I/O error」で断ることがある(控えを取らない形で動かすと起きないことで確かめた)。Windows の鍵は開いた口ごとなので外れない。現場は Windows だけなので動きは変えず、2台の同時書き込みは Windows の Actions で確かめる |
 | 2026-12-31 | ペ1 | Python との違い(そのままにした): 小数を編集履歴に残すときの書き方は SQLite の部品が決め、版で違う(16けた以上の割り切れない小数は 15けたか17けたか、1e16 は `1.0e+16` か `10000000000000000.0` か。Python も、入っている版によって違う)。単重・係数に使う範囲(0〜2,000・小数3けたの 285,715 個)は同じことを試験で確かめている。マスタの値そのものは変わらない |
 | 2026-12-31 | ペ1 | 共有へ書く試験: `biz/tests/pena_master.rs`(途中で切れたら何も残らない・ほかの PC が書いている間は待って断る・消えたマスタの場所に空のファイルを作らない・同じ物を2回送る・2台が同時に30回ずつ)と、`rust_routes.py`(Python の版の PC と Rust の版の PC が同じマスタへ同時に。Windows) |
+| 2026-12-31 | ペ3・ペ4 | **1つの版(1.4.4)にまとめた。** 画面の持ち主・状態DB・この端末の設定・資材マスタの読んだ覚えを共に使うので、分けると同じ物を Python と Rust の2つが書く。戻すときも一緒に戻る。ペ1 は画面の中の1枚なので、ペ1 を戻すと3つとも戻る(逆に ペ3 だけ戻すと、マスタ管理は Rust のまま動く) |
+| 2026-12-31 | ペ3・ペ4 | 持ち主が Rust のとき、Python は状態DB を開かず、配布設定も読まない。起動の準備で Rust に頼み、終わるのを待つ(180秒まで。過ぎたら続きは裏で) |
+| 2026-12-31 | ペ3・ペ4 | 画面の長い文とスクリプトを、`pages.py` から `app/templates/` の5つのファイルへ移し、Python と Rust が同じ物を読む。出る文字は同じ |
+| 2026-12-31 | ペ3・ペ4 | 比べ方: 画面とボタンの口の全部へ同じ操作を送り(700件あまり)、応答の全部の文字・状態DB の全部の行・設定・記録・配布設定・ログの行を並べて比べる。置き場所と時刻が多いので見本のファイルは置かない。計算・ラベル・全サイズ・設定・状態DB の部品は `biz/tests/golden/ペ*.json` の見本がある |
+| 2026-12-31 | ペ3・ペ4 | 見つけたこと(Python も同じ動きにそろえた): 番号の欄に数でない文字が届くと、処理の失敗(エラー番号つき)になる。画面のボタンからは起きない |
+| 2026-12-31 | ペ3・ペ4 | 比べていない所(画面からは起きない): 文字の欄に入れ子の値、数の欄に無限大・非数が届いたときの、失敗の言い方 |
+| 2026-12-31 | ペ4 | 共有へ書くもの(サイズを足す)の試験: 共有が切れている間は断る・ほかのプログラムが掴んでいる間は15秒待って断る・同じ物を2回送ると2回目は断る(`rust_routes.py`)。Python の版の PC と Rust の版の PC が同時に10個ずつ足しても、台紙の番号が重ならない(Windows) |
 
-**Rust から Python にたずねているもの**(`common/rust_link.py`。撤1 までに無くす): ログの行・エラーの記録・CSV の書き出し先・管理者パスワードが既定のままか・`settings.json` への書き込み・置き場所と版(起動のとき1回)
+**Rust から Python にたずねているもの**(`common/rust_link.py`。撤1 までに無くす): ログの行・エラーの記録・CSV の書き出し先・管理者パスワードが既定のままか・`settings.json` への書き込み・配布用フォルダを作る・コイル外径を引く仕掛ファイルの場所(資材計算の設定)・置き場所と版(起動のとき1回)
 
 ### 実機待ち
 
@@ -199,7 +200,8 @@ Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力�
 切り替えた画面(説明書・画面の色・マスタ管理)が、本物の共有でも前と同じに見えるか /
 梱包明細の一連の作業(本物の台帳・共有の履歴・印刷)が前と同じか /
 本物の共有で、右上の文字・管理者パスワードを変えて、ほかのラインに届くか /
-資材重量のマスタ管理で直した値が、ほかのラインの計算に届くか
+資材重量のマスタ管理で直した値が、ほかのラインの計算に届くか /
+ペナラベルの一連の作業(本物の資材マスタ・ACE・ロット引き・ラベルの印刷の位置)が前と同じか
 
 ## 8. Python の処理に戻す方法
 
@@ -208,6 +210,6 @@ Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力�
 - この PC だけ: 統合アプリの設定ファイル(`settings.json`)に `"python_features": ["戻す区切りの名前"]` を書く
 - 配る全部の PC: `config/app.json` に同じ項目を書いて配る
 
-明2 か 明3 を戻すと明4 も、明4 を戻すと明5 も一緒に戻ります。確かめるときは `python tools/e2e_scenarios.py --python 明2,明4` のように、戻した形で通し試験を流せます。
+明2 か 明3 を戻すと明4 も、明4 を戻すと明5 も一緒に戻ります。ペ3 と ペ4 は一緒に、ペ1 を戻すと ペ3・ペ4 も一緒に戻ります。確かめるときは `python tools/e2e_scenarios.py --python 明2,明4` のように、戻した形で通し試験を流せます。
 
 名前は3章の「済んでいるもの」に書きます。`["all"]` なら全部戻ります。

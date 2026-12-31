@@ -58,6 +58,11 @@ jobs:
         if: success() || failure()
         run: python tools/rust_routes.py
 
+      # 画面だけ Python に戻した(持ち主が混ざった)形でも、マスタ管理が同じか
+      - name: 混ざった形の並べ比べ(rust_routes --keep)
+        if: success() || failure()
+        run: python tools/rust_routes.py --only ペ1 --keep ペ3
+
       - name: 起動から停止までの確かめ(smoke_shell)
         run: python tools/smoke_shell.py
 

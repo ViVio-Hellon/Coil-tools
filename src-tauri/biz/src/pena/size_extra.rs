@@ -1,11 +1,16 @@
-//! あとから足したサイズ(共有マスタの `ペナラベル追加サイズ` 表)を読む(元: `services/size_extra.py`)。足す側は ペ1
+//! あとから足したサイズ(共有マスタの `ペナラベル追加サイズ` 表)を読む(元: `services/size_extra.py`)。足す
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use rusqlite::{Connection, OpenFlags};
+use serde_json::{json, Value as J};
+use unicode_normalization::UnicodeNormalization;
 
-use super::size_master::{normalize_size_name, FIRST_EXTRA_OB};
+use super::form::or_empty;
+use super::master_admin::{self as admin, Fail, Stop, Who};
+use super::size_master::{normalize_size_name, SizeMaster, FIRST_EXTRA_OB};
+use crate::log;
 use crate::pynum::{py_float, strip, Value};
 
 const LOG: &str = "modules.packing_pena_label.app.services.size_extra";
@@ -63,7 +68,7 @@ pub fn py_int(v: &Value) -> Option<i64> {
         Value::Int(i) => Some(*i),
         Value::Bool(b) => Some(i64::from(*b)),
         Value::Float(f) if f.is_finite() => Some(f.trunc() as i64),
-        Value::Text(t) => strip(t).parse().ok(),
+        Value::Text(t) => crate::work::py_int(t),
         _ => None,
     }
 }
@@ -162,4 +167,94 @@ impl SizeExtra {
         }
         &self.rows
     }
+}
+
+// ------------------------------------------------------------------ 足す
+fn no<T>(why: impl Into<String>) -> Result<T, Fail> {
+    Err(Fail::Refused(admin::BAD_VALUE, why.into()))
+}
+fn nfkc(raw: Option<&J>) -> String {
+    let wide: String = or_empty(raw).nfkc().collect();
+    strip(&wide).to_string()
+}
+
+/// 厚み・巾。余分な 0 を落とした文字で返す
+fn number(raw: Option<&J>, label: &str, high: u32, places: usize) -> Result<String, Fail> {
+    let text = nfkc(raw).replace("ｍｍ", "").replace("mm", "");
+    let (whole, frac) = text.split_once('.').unwrap_or((&text, "0"));
+    if ![whole, frac].iter().all(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit())) {
+        return no(format!("{label}は数で入れてください(例: {})", if places == 3 { "1.2" } else { "45.5" }));
+    }
+    let given = if text.contains('.') { frac.len() } else { 0 };
+    let (whole, frac) = (whole.trim_start_matches('0'), frac.trim_end_matches('0'));
+    let zero = whole.is_empty() && frac.is_empty();
+    if zero || whole.len() > 4 || whole.parse().unwrap_or(0) >= high {
+        return no(format!("{label}が範囲の外です(0 より大きく {high} より小さく)"));
+    }
+    if given > places {
+        return no(format!("{label}は小数 {places} 桁までです"));
+    }
+    let whole = if whole.is_empty() { "0" } else { whole };
+    Ok(if frac.is_empty() { whole.into() } else { format!("{whole}.{frac}") })
+}
+
+/// 名前の中の「…mm」の数2つ(同じ寸法かを見る)
+fn dims(name: &str) -> (f64, f64) {
+    static MM: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"(\d+(?:\.\d+)?)mm").unwrap());
+    let nums: Vec<f64> = MM.captures_iter(name).filter_map(|m| py_float(&m[1])).take(2).collect();
+    if let [a, b] = nums[..] { (a, b) } else { (0.0, 0.0) }
+}
+
+/// サイズを1つ足す。共有の資材マスタに書く(番号は、消したサイズの分も飛ばして使い回さない)
+pub fn add(path: &str, master: &SizeMaster, body: &J, who: &Who) -> Result<J, Fail> {
+    let why = admin::why_not(path);
+    if !why.is_empty() {
+        return Err(Fail::Refused(admin::NO_SOURCE, why));
+    }
+    let (thick, width) = (number(body.get("thickness"), "厚み", 10, 3)?, number(body.get("width"), "巾", 1000, 2)?);
+    let name = normalize_size_name(&format!("{thick}mm×{width}mm"));
+    let kataban = nfkc(body.get("kataban")).to_uppercase();
+    let plain = |c: char| c.is_ascii_uppercase() || c.is_ascii_digit();
+    if !(3..=30).contains(&kataban.chars().count()) || !kataban.starts_with(plain) || !kataban.chars().all(|c| plain(c) || c == '-') {
+        return no("型番を入れてください(英数字とハイフン。例: BJB7610400QR)");
+    }
+    let symbol = nfkc(body.get("symbol"));
+    if symbol.chars().count() > 10 {
+        return no("記号は 10 文字までです");
+    }
+    let note = strip(&or_empty(body.get("note"))).to_string();
+    if note.chars().count() > 60 {
+        return no("備考は 60 文字までです");
+    }
+    if let Some(same) = master.all().filter(|c| dims(&c.base_name) == dims(&name)).last() {
+        return no(format!("同じ寸法のサイズがもうあります: {}\n画面に出ていないだけなら、表示のチェックを入れてください。", same.base_name));
+    }
+    let top = master.all().map(|c| c.ob_idx).max().unwrap_or(0).max(FIRST_EXTRA_OB - 2);
+    let (ob, backup) = admin::write(path, "書き込めませんでした", |conn| {
+        conn.execute_batch(&format!(
+            "CREATE TABLE IF NOT EXISTS \"{TABLE_NAME}\" (\"管理番号\" INTEGER, \"サイズ名\" TEXT, \"巾\" REAL, \
+             \"型番\" TEXT, \"記号\" TEXT, \"備考\" TEXT, \"登録日時\" TEXT, \"{DELETED_COLUMN}\" TEXT)"))?;
+        let column = |sql: &str| -> rusqlite::Result<Vec<Value>> { conn.prepare(sql)?.query_map([], |r| Ok(cell(r.get_ref(0)?)))?.collect() };
+        let used = column(&format!("SELECT \"管理番号\" FROM \"{TABLE_NAME}\""))?;
+        let top = used.iter().filter_map(|v| v.py_str().parse::<i64>().ok()).chain([top]).max().unwrap_or(top);
+        let deletable = !column(&format!("SELECT 1 FROM pragma_table_info('{TABLE_NAME}') WHERE name = '{DELETED_COLUMN}'"))?.is_empty();
+        let alive = if deletable { format!(" WHERE COALESCE(\"{DELETED_COLUMN}\", '') = ''") } else { String::new() };
+        for other in column(&format!("SELECT \"サイズ名\" FROM \"{TABLE_NAME}\"{alive}"))? {
+            let other = normalize_size_name(&other.text_or_empty());
+            if dims(&other) == dims(&name) {
+                return Err(Stop::Said(Fail::Refused(admin::BAD_VALUE, format!("同じ寸法のサイズがもうあります: {other}"))));
+            }
+        }
+        let ob = if top % 2 == 0 { top + 1 } else { top + 2 };
+        let backup = admin::backup(path);
+        admin::ensure_triggers(conn, &who.pc)?;
+        let mark = admin::history_mark(conn)?;
+        conn.execute(
+            &format!("INSERT INTO \"{TABLE_NAME}\" (\"管理番号\", \"サイズ名\", \"巾\", \"型番\", \"記号\", \"備考\", \"登録日時\") VALUES (?,?,?,?,?,?,?)"),
+            rusqlite::params![ob, name, py_float(&width), kataban, symbol, note, chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string()])?;
+        admin::fill_who(conn, mark, who)?;
+        Ok((ob, backup))
+    })?;
+    log::info(LOG, &format!("サイズを足しました: {name}(台紙 {ob}/{}・型番 {kataban})", ob + 1));
+    Ok(json!({"ok": true, "baseName": name, "obIdx": [ob, ob + 1], "kataban": kataban, "backup": backup}))
 }

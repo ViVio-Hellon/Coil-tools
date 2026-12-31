@@ -45,11 +45,13 @@
 
 <!-- AUTO:GIT START (圧縮のたびに hook が書き換える。手で書かない) -->
 ## 自動記録(最後の圧縮の直前)
-- 日時: 2026-12-31 11:32:21 / 圧縮: auto / ブランチ: claude/pensive-keller-gkodmu
+- 日時: 2026-12-31 16:43:05 / 圧縮: auto / ブランチ: claude/pensive-keller-gkodmu
 
 未コミットの変更:
 ```
 M .claude/SESSION_STATE.md
+ M .github/workflows/desktop-windows.yml
+ M .github/workflows/e2e-linux.yml
  M README.md
  M common/rust_link.py
  M config/app.json
@@ -70,36 +72,34 @@ M .claude/SESSION_STATE.md
  M "docs/\343\203\204\343\203\274\343\203\253\346\226\207\346\233\270/33_\350\263\207\346\235\220\350\250\210\347\256\227_\346\200\235\346\203\263\343\201\250\343\203\242\343\203\274\343\203\211.md"
  M "docs/\345\244\211\346\233\264\345\261\245\346\255\264.md"
  M modules/packing_pena_label/__init__.py
- M modules/packing_pena_label/app/config.py
+ M modules/packing_pena_label/app/routes/api.py
+ M modules/packing_pena_label/app/routes/pages.py
+ M modules/packing_pena_label/app/services/dist_folder.py
+ M modules/packing_pena_label/app/services/settings.py
  M modules/packing_pena_label/server.py
+ M modules/packing_pena_label/tests/test_field_feedback.py
+ M modules/packing_pena_label/tests/test_tare_figure.py
  M src-tauri/Cargo.lock
  M src-tauri/Cargo.toml
  M src-tauri/biz/Cargo.toml
+ M src-tauri/biz/src/data_sync.rs
  M src-tauri/biz/src/lib.rs
- M src-tauri/biz/src/pynum.rs
- M src-tauri/core/Cargo.toml
- M src-tauri/core/src/features/details_settings.rs
- M src-tauri/core/src/features/mod.rs
- M src-tauri/tauri.conf.json
- M tests/test_rust_link.py
- M tools/rust_golden.py
- M tools/rust_routes.py
-?? src-tauri/biz/src/pena/
-?? "src-tauri/biz/tests/golden/\343\203\2321_\343\203\236\343\202\271\343\202\277.json"
-?? "src-tauri/biz/tests/golden/\343\203\2322_\343\203\251\343\203\231\343\203\253.json"
-?? src-tauri/biz/tests/pena_labels.rs
-?? src-tauri/biz/tests/pena_master.rs
-... ほか 2 件
+ M src-tauri/biz/src/pena/barcode39.rs
+ M src-tauri/biz/src/pena/label_sheet.rs
+ M src-tauri/biz/src/pena/master_admin.rs
+ M src-tauri/biz/src/pena/material_repo.rs
+ M src-tauri/biz/src/pena/mod.rs
+... ほか 47 件
 ```
 直近のコミット:
 ```
+81439c6 試験の直し: Windows がファイルを離す前に名前を変えて断られる件を、少し待って繰り返す
+139c8a7 1.4.3 ペ1 を Rust へ切り替え(ペナラベルの資材重量のマスタ管理)。計算とラベルの部品(ペ2)も作った。設定で Python に戻せる
 a95f282 1.4.2 明5 を Rust へ切り替え(設定の画面・右上の文字・管理者パスワードの変更・配布設定・作業の記録を書く)。梱包明細は全部 Rust が答える。設定で Python に戻せる
 bd1bf25 1.4.1 明2・明3・明4 を Rust へ切り替え(出力履歴と作業の記録・取り込み・ロットから明細表と帳票まで)。設定で Python に戻せる
 a3c0095 1.4.0 明1・統1 を Rust へ切り替え(説明書・画面の色・梱包資材マスタの閲覧と CSV)。設定で Python に戻せる。応答・CSV・ログが同じことを rust_routes で確かめる
 9f89f31 台帳の決まりを「全部の業務機能を順番に切り替える」に書き直す
 b993d75 ready を、すぐ使える状態になってから知らせる(状態ファイルに書けて、窓に業務画面を返してから)。--status は書き換えの最中なら読み直す
 9cd642c 台帳と引き継ぎの更新(土1〜土5・資1 の部品は完了。Windows・Linux の確認に合格)
-a4f5efa Windows の確かめの直し: 見本の比べ方(行の終わり・道具の行番号)、試しの確かめは開いたブラウザの画面から引き継いでからロットを引く
-deee3aa Rust の土台(土4 ログ・エラーの記録・配布設定、土5 設定・管理パスワードの照合)。Python の答えと全件同じことを試験で確かめる(画面にはつないでいない)
 ```
 <!-- AUTO:GIT END -->

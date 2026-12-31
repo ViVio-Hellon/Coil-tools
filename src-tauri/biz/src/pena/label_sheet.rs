@@ -14,8 +14,6 @@ const LOG: &str = "modules.packing_pena_label.app.services.label_sheet";
 /// 1文字の幅の見積もり(em)。書体で測った値に余裕を足したもの
 const ADVANCE_EM: f64 = 0.65;
 const MIN_FONT_MM: f64 = 1.2;
-/// バーコードの下の文字の大きさ(mm)の既定
-const BARCODE_TEXT_MM: f64 = 3.0;
 const ROWLAB_H: f64 = 3.8;
 const TICK_BAND: f64 = 7.0;
 
@@ -50,6 +48,8 @@ pub struct LabelStock {
     cell_pad: f64,
     /// 紙の端からこれより内側にだけ刷る
     pub safe_margin: f64,
+    /// Excel の台紙を採寸した値
+    pub measured: J,
 }
 
 impl LabelStock {
@@ -89,6 +89,7 @@ impl LabelStock {
             padding: f(grid, "paddingMm", 2.0)?, header_padding: f(grid, "headerPaddingMm", 3.0)?,
             rules: list("rules"), header_rules: list("headerRules"),
             rule_mm: f(grid, "ruleMm", 0.2)?, cell_pad: f(grid, "cellPadMm", 0.6)?, safe_margin: f(grid, "safeMarginMm", 5.0)?,
+            measured: e.get("measured").cloned().unwrap_or_default(),
         })
     }
 }
@@ -195,7 +196,7 @@ fn field_html(spec: &J, data: &Dict, font: Option<(&str, Option<&Path>)>, cell_p
         if code.is_empty() {
             return Ok(String::new());
         }
-        let text_mm = num(spec, "textSize", BARCODE_TEXT_MM).unwrap_or(BARCODE_TEXT_MM);
+        let text_mm = num(spec, "textSize", BC::TEXT_MM).unwrap_or(BC::TEXT_MM);
         let inner = match font {
             Some((family, path)) => BC::font_html(&code, w, h, family, text_mm, path),
             None => BC::svg(&code, w, h, text_mm).unwrap_or_else(|e| {

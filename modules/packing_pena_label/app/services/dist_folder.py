@@ -373,6 +373,18 @@ def build(out: Optional[Path] = None, *, with_settings: bool = True,
     return result
 
 
+def reply(body: dict) -> dict:
+    """画面の「配布用フォルダを作る」への答え(合言葉は、受けた側が確かめてある)。"""
+    raw = str(body.get("out") or "").strip()
+    try:
+        made = build(Path(raw) if raw else None, with_settings=bool(body.get("withSettings", True)),
+                     force=bool(body.get("force")), make_zip=bool(body.get("zip")))
+    except BuildRefused as exc:
+        return {"ok": False, "level": "warn", "message": str(exc)}
+    return {**made.to_dict(), "ok": True, "level": "info",
+            "message": "配布用フォルダを作りました（%d ファイル）: %s" % (made.files, made.out)}
+
+
 def _memo(lines: List[str]) -> str:
     today = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
     return "\n".join([

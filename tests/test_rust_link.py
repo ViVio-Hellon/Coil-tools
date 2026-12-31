@@ -13,7 +13,7 @@ class Owner(unittest.TestCase):
         self.told = []
         for p in (mock.patch.object(rust_link, "_tell", lambda ev, **kw: self.told.append((ev, kw))),
                   mock.patch.object(rust_link, "_facts_kept", None),
-                  mock.patch.dict(os.environ, {"COIL_PACKING_TOOLS_RUST_PARTS": "統1,明1,明2,明3,明4,明5,ペ1"}),
+                  mock.patch.dict(os.environ, {"COIL_PACKING_TOOLS_RUST_PARTS": "統1,明1,明2,明3,明4,明5,ペ1,ペ3,ペ4"}),
                   mock.patch.object(local_settings, "get", return_value=None),
                   mock.patch.object(app_config, "load", return_value={})):
             p.start()
@@ -94,7 +94,8 @@ class Owner(unittest.TestCase):
             ctx = server.AppContext(load_config(), load_materials=False)
             self.addCleanup(ctx.close)
             python.assert_not_called()
-            with mock.patch.object(server, "context", return_value=ctx), mock.patch.object(ctx, "load_materials"):
+            with mock.patch.object(server, "context", return_value=ctx), mock.patch.object(ctx, "load_materials"), \
+                    mock.patch.object(local_settings, "get", return_value=["ペ3"]):         # 画面は Python・マスタ管理は Rust
                 packing_pena_label.initialize(mock.Mock())
                 self.assertEqual(self.told, [("kick", {"what": "pena.start"})])
                 with mock.patch.object(local_settings, "get", return_value=["ペ1"]):
@@ -102,6 +103,26 @@ class Owner(unittest.TestCase):
                     server.AppContext(load_config(), load_materials=False).close()
             self.assertEqual(len(self.told), 1)
             python.assert_called_once()
+
+    def test_ペナラベルの画面が_Rust_なら_Python_は状態DBを開かない(self):
+        from flask import Flask
+
+        from modules import packing_pena_label
+        from modules.packing_pena_label import server
+        from modules.packing_pena_label.app.services import distribution
+        with mock.patch.object(server, "Store") as store, mock.patch.object(distribution, "apply_on_start") as dist, \
+                mock.patch.object(server, "_context", None), mock.patch.object(rust_link, "kick_and_wait", return_value=True) as boot:
+            packing_pena_label.register(Flask("t"))
+            packing_pena_label.initialize(mock.Mock())
+            store.assert_not_called()
+            dist.assert_not_called()
+            boot.assert_called_once_with("pena.boot", packing_pena_label.BOOT_WAIT_SEC)
+            self.assertIsNone(server.context())
+
+    def test_ペナラベルは_書く人を2人にしないよう一緒に戻す(self):
+        for back, together in ((["ペ1"], {"ペ1", "ペ3", "ペ4"}), (["ペ3"], {"ペ3", "ペ4"}), (["ペ4"], {"ペ3", "ペ4"})):
+            with mock.patch.object(local_settings, "get", return_value=back):
+                self.assertEqual(set(rust_link.kept()), together)
 
 
 if __name__ == "__main__":

@@ -16,11 +16,26 @@ pub mod size_extra;
 pub mod size_master;
 pub mod tare_calc;
 pub mod tare_figure;
+pub mod workflow;
 mod wide_table;
 // ペ1 資材重量の読み方・マスタ管理
 pub mod access_bridge;
 pub mod master_admin;
 pub mod material_repo;
+// ペ3・ペ4 指定サイズ・設定・印刷
+pub mod all_size;
+pub mod api;
+pub mod coil_outer;
+pub mod config;
+pub mod csv_sample;
+pub mod distribution;
+pub mod form;
+pub mod pages;
+mod pages_admin;
+pub mod record;
+pub mod screen_guard;
+pub mod settings;
+pub mod store;
 
 /// チップボールの選択肢 → (外径mm, 半径mm)
 pub const TIP_DIAMETER: [(&str, i64, i64); 3] = [("TIP1000", 1100, 550), ("TIP950", 1000, 500), ("TIP820", 900, 450)];

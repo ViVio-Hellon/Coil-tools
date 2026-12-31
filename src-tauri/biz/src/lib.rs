@@ -12,9 +12,12 @@ pub mod vba;
 pub mod vba_compat;
 mod nd_table;
 // 土2 取り込み元の読み方
+pub mod lot_lookup;
 pub mod ls4_source;
 pub mod source_copy;
+pub mod query;
 pub mod source_db;
+pub mod storage_places;
 // 土3 手元DB・記録ファイル
 pub mod db_recover;
 pub mod pyjson;

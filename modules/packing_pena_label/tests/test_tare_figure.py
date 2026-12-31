@@ -169,6 +169,7 @@ class TarePageTest(unittest.TestCase):
 
         pages = Pages.__new__(Pages)
         pages.wf = WF()
+        pages.r = type("Renderer", (), {"_read": lambda self, name: ""})()
         pages.cfg = type("Cfg", (), {"url_prefix": ""})()
         pages._shell = lambda title, body, active, script="", print_only=False, **kw: body
         screen = pages.tare(print_view=False)
@@ -203,6 +204,7 @@ class BreakdownCoilTest(unittest.TestCase):
 
         pages = PageRoutes.__new__(PageRoutes)
         pages.wf = WF()
+        pages.r = type("Renderer", (), {"_read": lambda self, name: ""})()
         pages.cfg = type("Cfg", (), {"url_prefix": ""})()
         pages._shell = lambda title, body, active, script="", print_only=False: body
         return pages

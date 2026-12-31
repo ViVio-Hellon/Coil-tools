@@ -4,6 +4,7 @@
     python tools/rust_routes.py            exe を2つ(Python に戻した形・Rust の形)同時に起こし、同じ要求を順に送って全部比べる
     python tools/rust_routes.py --write    Python の答えを見本(tools/golden_routes/<区切り>.json)に固め直す
     python tools/rust_routes.py --only 明1 その区切りだけ
+    python tools/rust_routes.py --only ペ1 --keep ペ3   ペ3 だけ Python に戻した(混ざった)形でも同じか
 
 比べるのは、番号・見出し・本文の全部の文字と、書き出したファイルの中身。1回ごとに変わるもの(合言葉・時刻・
 試験のフォルダ・ポート)だけを印に置き換える。Rust の形では、本当に Rust が答えたか(X-Answered-By)も見る。
@@ -93,7 +94,7 @@ def move(old: Path, new: Path) -> None:
 
 class Step:
     def __init__(self, part, method, path, body=None, headers=None, live=False, ours=True, before=None):
-        self.part, self.method, self.path, self.body = part, method, path, body
+        self.part, self.method, self.path, self.body = part, method, urllib.parse.quote(path, safe="/?&=%+:;,@"), body
         self.headers = headers or {}
         self.live = live            # 版や文書が変わるたびに変わる → 見本にせず、並べて比べるだけ
         self.ours = ours            # Rust が答えるはずか
@@ -178,7 +179,7 @@ def steps() -> list:
 
     out += [get("明1", browse, before=broken), post("明1", export, {"table": "品"}),
             get("明1", browse, before=lambda w: (w / "details" / "user_config.json").write_text("{壊れ", encoding="utf-8"))]
-    return out + history_steps(setting) + import_steps() + work_steps() + setting_steps(setting) + pena_steps()
+    return out + history_steps(setting) + import_steps() + work_steps() + setting_steps(setting) + pena_steps() + pena_screen_steps() + pena_setting_steps()
 
 
 # ------------------------------------------------------------------ 明2 履歴・記録
@@ -844,8 +845,8 @@ def pena_steps() -> list:
     def write(path, table, row, values=None, **kw):
         more = {} if values is None else {"values": values}
         do(path, {"table": table, "rowId": row, "password": PW, "screenId": "pa", **more}, **kw)
-    out += [Step("準備", "POST", "/pena/api/screen/claim", {"screenId": "pa"}, ours=False), get("ペ1", top + "tables"), get("ペ1", top + "tables/"),
-            get("ペ1", top + "rows", query={"table": "資材重量"}), get("ペ1", top + "save"), get("ペ1", top + "無い", ours=False)]
+    out += [Step("準備", "POST", "/pena/api/screen/claim", {"screenId": "pa"}), get("ペ1", top + "tables"), get("ペ1", top + "tables/"),
+            get("ペ1", top + "rows", query={"table": "資材重量"}), get("ペ1", top + "save"), get("ペ1", top + "無い")]
     for path in ("tables", "rows", "save", "delete"):
         for headers in (NO, BAD, CROSS):
             do(path, {"table": "資材重量"}, headers=headers)
@@ -894,8 +895,233 @@ def pena_steps() -> list:
     write("save", "資材重量", 1, {"単位質量": "8"})
     out.append(post("ペ1", top + "rows", {"table": "資材重量"}, before=lambda w: (move(here(w), w / "pena" / "壊れた.sqlite3"), move(off(w), here(w)))))
     write("save", "資材重量", 1, {"単位質量": "8"})
-    # 直した値で、計算(まだ Python)が動く
-    out.append(post("ペ1", "/pena/api/materials", {}, ours=False, live=True))
+    # 直した値で、計算が動く
+    out.append(post("ペ1", "/pena/api/materials", {}, live=True))
+    return out
+
+
+# ------------------------------------------------------------------ ペ3・ペ4 ペナラベルの画面・計算・設定
+def pena_full(world) -> None:
+    """資材マスタに、計算に要る資材を全部入れる(ペ1 の試験で直したあとの形から)。コイル外径を引く仕掛ファイルも置く"""
+    text = (ROOT / "modules" / "packing_pena_label" / "data" / "資材重量.csv").read_text(encoding="utf-8-sig")
+    conn = sqlite3.connect(world / "pena" / "master.sqlite3", timeout=30)
+    with conn:
+        conn.execute("DELETE FROM 資材重量")
+        for r in (line.split(",") for line in text.split("\n")[1:] if line.strip()):
+            conn.execute("INSERT INTO 資材重量 (管理番号, 梱包資材名, 単位質量, 係数) VALUES (?, ?, ?, ?)", (int(r[0]), *(c.strip() for c in r[1:4])))
+        conn.execute("INSERT INTO ラベル台紙一覧 (管理番号, シート名, 型番) SELECT 1, '1.0mm×73mm 　丈1', 'K-1' WHERE NOT EXISTS (SELECT 1 FROM ラベル台紙一覧)")
+    conn.close()
+
+
+def pena_screen_steps() -> list:
+    """画面の全部と、ボタンの口の全部。置き場所や時刻が多いので見本は置かず、並べて全部の文字を比べる"""
+    top, out = "/pena/api/", []
+
+    def do(path, body=None, **kw):
+        out.append(post("ペ3", top + path, {} if body is None else body, live=True, **kw))
+
+    def view(path, **query):
+        out.append(get("ペ3", "/pena/" + path, query=query, live=True))
+
+    def cur(**more):
+        return {"current": {"selectedOb": 0, "selectedCb": 0, "namedCb": False, "tip": "TIP1000", "kensaNo": "N6X0945", "weight1": "1000", "weight2": "980.5",
+                            "coilH": {"1": "4", "2": "12", "3": "", "4": "20"}, **more}}
+
+    def look():
+        for path in ("", "tare", "list", "labels", "breakdown", "all-size", "print-log"):
+            view(path)
+
+    # 画面の持ち主(合言葉は要らない。同じ所からかは見る)
+    for name in ("claim", "ping", "state", "release"):
+        for headers in (NO, BAD, CROSS):
+            do("screen/" + name, {"screenId": ""}, headers=headers)
+    do("screen/claim", {"screenId": "pa"})
+    do("screen/claim", {"screenId": "pb"})
+    do("state", {"screenId": "pb"})
+    do("select-size", {"screenId": "pb", "obIdx": 1})
+    do("screen/ping", {"screenId": "pb"})
+    do("screen/claim", {"screenId": "pb", "force": True})
+    do("select-size", {"screenId": "pa", "obIdx": 1})
+    do("screen/release", {"screenId": "pb"})
+    for body in ({"screenId": "pa", "visibility": "hidden"}, {"screenId": "pa", "visible": False}, {"screenId": "pa"}, {"screenId": None}, {"screenId": 5}):
+        do("screen/claim", body)
+        do("screen/ping", body)
+        do("screen/visibility", {**body, "reason": "x" * 50})
+        do("screen/state", body)
+        do("screen/release", body)
+    # 断り方
+    for path in ("health", "state", "無い", "materials/", "progress"):
+        out.append(get("ペ3", top + path, live=True))
+        for headers in (NO, CROSS):
+            out.append(get("ペ3", top + path, live=True, headers=headers))
+    for path in ("state", "無い", "health"):
+        do(path, [1])
+        do(path, "x")
+    out += [post("ペ3", p, b, live=True) for p in ("/pena/", "/pena/tare", "/pena/無い") for b in ({}, [1])]
+    out += [Step("ペ3", "HEAD", p, live=True) for p in ("/pena/", "/pena/無い", "/pena/api/health", "/pena/api/state")]
+    # 何も選ばないうちの画面
+    out.append(post("ペ3", top + "reload-materials", {}, live=True, before=pena_full))
+    look()
+    for path in ("無い", "tare/", "favicon.ico", "static/無い.css", "fonts/無い.ttf", "fonts/x.txt", "fonts/../app/config.py", "diag", "settings", "labels/calibration",
+                 "tare/print", "list/print", "labels/print", "labels/sheet", "all-size/print"):
+        view(path)
+    for path in ("", "tare", "list", "labels", "breakdown", "all-size", "print-log", "diag", "settings"):
+        view(path, pane=1)
+    # サイズを選ぶ → 計算 → ラベル → 印刷
+    for ob in (1, 2, 5, 13, 99, 0, "x", None):
+        do("select-size", {**cur(), "obIdx": ob})
+    for bad in ({"selectedOb": "x"}, {"selectedCb": "1.5"}, {"selectedOb": " ２ "}):
+        do("calc-tare", cur(**bad))
+    for cb in (1, 3, 6, 9, 0, "3", "三"):
+        do("select-checkbox", {**cur(), "cbIdx": cb})
+    do("select-checkbox", {**cur(), "named": True})
+    for more in ({}, {"tip": ""}, {"tip": "TIP820"}, {"weight1": ""}, {"weight1": "１０００"}, {"kensaNo": ""}, {"kensaNo": "ｎ6x0945"}, {"coilH": {}}, {"coilH": None}, {"selectedOb": 1},
+                 {"selectedOb": 2, "weight2": ""}, {"selectedCb": 3}, {"selectedCb": 1, "tip": "TIP950"}, {"namedCb": True}):
+        for path in ("apply-weight", "calc-tare", "calc-list", "print-targets"):
+            do(path, cur(**more))
+    do("select-size", {**cur(selectedOb=1), "obIdx": 1})
+    for path in ("apply-weight", "calc-tare", "calc-list"):
+        do(path, cur(selectedOb=1))
+    for no in ("N6X0945", "h670129", "", "無い", None, 5):
+        do("lot-lookup", {**cur(selectedOb=1), "lotNo": no})
+    for n in ("", "4", "0", "-1", "x", 12.5, None, "１２"):
+        do("quick-height", {**cur(selectedOb=1), "coilCount": n})
+    do("state")
+    do("progress")
+    do("health")
+    do("materials")
+    look()
+    for coil in ("4", "12", "0", "x", "", "99999999999999999999", "４"):
+        view("breakdown", coil=coil)
+    for ob in ("1", "1,2, 5", "x", "99", "", "13,1"):
+        view("labels", ob=ob)
+        view("labels/sheet", ob=ob)
+        view("labels/print", ob=ob)
+        view("labels/print", ob=ob, guides=1)
+    view("tare/print")
+    view("list/print")
+    for path, search in (("/labels/print", "?ob=1,2&guides=1"), ("/tare/print", ""), ("/list/print", "ob=x"), ("/pena/labels/print", "?ob=5"), ("/無い", ""), ("", None), (None, "?a=b")):
+        do("print-log", {"path": path, "search": search})
+        do("print-log", {"path": path, "search": search, "screenId": "pa"})
+    view("print-log")
+    # 資材が直された → 計算し直しの印
+    out.append(post("ペ3", top + "reload-materials", {}, live=True, before=lambda w: pena_sql(w, "UPDATE 資材重量 SET 単位質量 = '0.7' WHERE 管理番号 IN (1, 2)")))
+    look()
+    do("print-targets", cur(selectedOb=1))
+    # 全サイズ
+    for combo in ("", "2.0×100", " 1.0mm×73mm ", "無い", None):
+        do("all-size/prepare", {"comboText": combo})
+        do("all-size/print-targets", {"comboText": combo})
+        for three in (None, True, False):
+            do("all-size/submit", {"comboText": combo, "kensaNo": "N6X0945", "threeDigit": three, "w1": "100", "w2": "", "w4": "5", "w5": "x"})
+        view("all-size")
+        view("all-size/print", combo=combo or "")
+    do("all-size/submit", {"comboText": "2.0×100", "threeDigit": True})
+    do("clear", cur())
+    look()
+    # 共有が切れる・戻る
+    here, off = (lambda w: w / "pena" / "master.sqlite3"), (lambda w: w / "pena" / "よけた.sqlite3")
+    out.append(post("ペ3", top + "reload-materials", {}, live=True, before=lambda w: move(here(w), off(w))))
+    for path in ("calc-tare", "calc-list", "apply-weight", "materials"):
+        do(path, cur(selectedOb=1))
+    view("")
+    view("diag")
+    view("settings")
+    out.append(post("ペ3", top + "reload-materials", {}, live=True, before=lambda w: move(off(w), here(w))))
+    do("calc-tare", cur(selectedOb=1))
+    return out
+
+
+def pena_sql(world, sql) -> None:
+    conn = sqlite3.connect(world / "pena" / "master.sqlite3", timeout=30)
+    with conn:
+        conn.execute(sql)
+    conn.close()
+
+
+def pena_setting_steps() -> list:
+    top, out = "/pena/api/", []
+
+    def do(path, body=None, **kw):
+        out.append(post("ペ4", top + path, {} if body is None else body, live=True, **kw))
+
+    def save(values, **kw):
+        do("settings/save", {"values": values, "password": PW, "screenId": "pa"}, **kw)
+
+    def look():
+        for path in ("settings", "diag", "", "labels/calibration", "list", "all-size", "print-log"):
+            out.append(get("ペ4", "/pena/" + path, live=True))
+        do("settings/distribution/state")
+    do("screen/claim", {"screenId": "pa"})
+    do("settings/save", {"screenId": "pb", "values": {"line_name": "x"}})
+    look()
+    for given in ("", None, "違う", PW, 5):
+        do("settings/check-password", {"password": given})
+        do("settings/reset", {"password": given})
+        do("settings/save", {"values": {"line_name": "L"}, "password": given})
+    for values in ({"line_name": " L1 "}, {"line_name": "L1"}, {"line_name": ""}, {}, None, [1], {"無い": 1}, {"port": 1}, {"test_mode": True}, {"test_mode": "x"}, {"test_mode": False},
+                   {"record_format": "both"}, {"record_format": "無い"}, {"record_dir": "<W>/ペナ記録"}, {"record_dir": "相対"}, {"record_dir": ""}, {"record_dir": "<W>/無い/所"},
+                   {"barcode_mode": "font"}, {"barcode_mode": "svg"}, {"barcode_mode": "?"}, {"barcode_font_family": "A'B\"<c>"}, {"barcode_font_family": None},
+                   {"label_offset_x_mm": "1.5", "label_offset_y_mm": -2}, {"label_offset_x_mm": "x"}, {"label_offset_x_mm": 999}, {"label_scale_pct": "101.5"}, {"label_scale_pct": 0},
+                   {"access_timeout_sec": "30"}, {"access_timeout_sec": "3.5"}, {"access_timeout_sec": -1}, {"material_refresh_sec": 0}, {"db_idle_close_sec": 5}, {"db_busy_timeout_ms": 4000},
+                   {"prefer_access": False}, {"material_csv_file": "<W>/pena/無い.csv"}, {"material_db_file": "<W>/pena/master.sqlite3"}, {"label_stock_id": "a4-1x2"},
+                   {"label_stock_file": "<W>/無い.json"}, {"kataban_csv_file": "<W>/pena/型番.csv"}, {"size_master_file": "<W>/無い.json"}, {"size_master_file": ""}, {"aim_ref_path": "<W>/pena"},
+                   {"debug_print_path": "<W>/pena"}):
+        save(values)
+    look()
+    for key in ("record_dir", "material_db_file", "material_csv_file", "kataban_csv_file", "size_master_file", "aim_ref_path", "label_stock_file", "line_name", "無い", "", None):
+        for value in ("", "<W>/pena", "<W>/pena/master.sqlite3", "<W>/無い/所", '"<W>/pena"', None, 5):
+            do("settings/check-path", {"key": key, "value": value})
+    for key, path in (("kataban_csv_file", "<W>/pena/型番.csv"), ("kataban_csv_file", "<W>/pena/型番.csv"), ("material_csv_file", "<W>/pena/見本.csv"), ("material_csv_file", ""),
+                      ("material_csv_file", "<W>/pena"), ("無い", "<W>/x.csv"), (None, None)):
+        do("settings/csv-sample", {"key": key, "path": path})
+        do("settings/csv-sample", {"key": key, "path": path, "password": PW})
+    for values in ({}, None, {"material_db_file": "<W>/pena/master.sqlite3"}, {"material_db_file": "<W>/無い.sqlite3"}, {"material_csv_file": "<W>/pena/見本.csv", "material_db_file": ""}):
+        do("settings/test-master", {"values": values})
+        do("settings/test-master", {"values": values, "password": PW})
+    # 出すサイズ・足すサイズ
+    for sizes in ([1, 2, 5], ["1", "2"], [], None, "x", [99], [1, "x"], {"1": True}):
+        do("settings/visible-sizes", {"sizes": sizes})
+        do("settings/visible-sizes", {"sizes": sizes, "password": PW, "screenId": "pa"})
+        out.append(get("ペ4", "/pena/", live=True))
+    for t, w, k, s, n in (("1.2", "45.5", "KX", "x", "備考"), ("1.2", "45.5", "KX", "x", ""), ("0.8", "53.5", "K<Y>", "", ""), ("", "1", "", "", ""), ("x", "1", "K", "", ""), (1.5, 80, "K", "s", None),
+                          ("1.0", "73", "K", "", ""), ("9999", "1", "K", "", ""), ("1", "2", "あ" * 60, "い" * 60, "う" * 300)):
+        body = {"thickness": t, "width": w, "kataban": k, "symbol": s, "note": n}
+        do("settings/size-add", body)
+        do("settings/size-add", {**body, "password": PW, "screenId": "pa"})
+    look()
+    # 共有が切れているあいだ・ほかのプログラムが掴んでいるあいだに足す → 断る。戻ったら足せる
+    here, off, held = (lambda w: w / "pena" / "master.sqlite3"), (lambda w: w / "pena" / "よけた.sqlite3"), {}
+    more = {"thickness": "1.7", "width": "61.5", "kataban": "KCUT", "password": PW, "screenId": "pa"}
+    out.append(post("ペ4", top + "settings/size-add", more, live=True, before=lambda w: move(here(w), off(w))))
+
+    def hold(world):
+        move(off(world), here(world))
+        held[world] = sqlite3.connect(here(world), timeout=30)
+        held[world].execute("BEGIN IMMEDIATE")
+    out.append(post("ペ4", top + "settings/size-add", more, live=True, before=hold))
+    out.append(post("ペ4", top + "settings/size-add", more, live=True, before=lambda w: held.pop(w).close()))
+    do("select-size", {"current": {"selectedOb": 0, "tip": "TIP1000"}, "obIdx": 91})
+    out.append(get("ペ4", "/pena/labels", query={"ob": "91,92"}, live=True))
+    # 印刷位置の補正
+    for body in ({}, {"mode": "nudge", "dx": 0.5}, {"mode": "nudge", "dx": "x"}, {"mode": "nudge", "dy": -99}, {"mode": "nudge", "dscale": 0.5}, {"mode": "measure", "spanX": "180", "spanY": 250},
+                 {"mode": "measure", "spanX": 1}, {"mode": "measure", "crossX": "10.5", "crossY": 11}, {"spanX": "179.5", "spanY": "250.5", "crossX": 9, "crossY": 12}, {"mode": "無い"}, {"mode": "reset"}):
+        do("label/align", body)
+        do("label/align", {**body, "password": PW, "screenId": "pa"})
+        out.append(get("ペ4", "/pena/labels/calibration", live=True))
+        out.append(get("ペ4", "/pena/labels/print", query={"ob": 1, "guides": 1}, live=True))
+    # 配布設定
+    for body in ({}, {"password": "違う"}, {"password": PW}, {"password": PW, "items": []}, {"password": PW, "items": ["line_name", "無い"]}, {"password": PW, "items": ["material_db_file", "record_format"]}):
+        for name in ("export", "reapply", "remove"):
+            do("settings/distribution/" + name, body)
+        do("settings/distribution/export", {**body, "items": ["material_db_file", "test_mode"]})
+        look()
+    for body in ({}, {"password": "違う"}, {"password": PW, "out": "相対/場所"}, {"password": PW, "out": "<アプリ>/dist"}):
+        do("settings/distribution/build", body)
+    save({"line_name": "消える"})
+    do("settings/reset", {"password": PW, "screenId": "pa"})
+    look()
+    do("shutdown", {}, headers=NO)
     return out
 
 
@@ -946,7 +1172,18 @@ def dump(world) -> str:
     conn.close()
     for path in sorted(p for p in world.rglob("*") if p.is_file() and (p.name in ("user_config.json", "梱包明細打ち出し.json", "はじめに読む.txt")
                                                                        or p.name.startswith("梱包明細記録_"))):
-        out.append(f"{path.relative_to(world)}: " + path.read_text(encoding="utf-8"))
+        out.append(f"{path.relative_to(world)}: " + patient(path.read_text, encoding="utf-8"))
+    # ペ3・ペ4 が書くもの: 状態DB・この端末の設定・記録・配布設定・書き出した見本
+    for path in sorted(p for p in world.rglob("*") if p.is_file() and "PackingPenaLabel" in p.parts or p.parent.name in ("ペナ記録", "pena") or "dist" in p.parts):
+        if path.suffix in (".json", ".jsonl", ".csv", ".txt") and path.name != "instance.json":
+            out.append(f"{path.relative_to(world)}: " + path.read_bytes().decode("utf-8", "replace"))
+        elif path.suffix == ".sqlite3" and "PackingPenaLabel" in path.parts:
+            conn = sqlite3.connect(path)
+            for name, sql in conn.execute("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name").fetchall():
+                out.append(f"{path.name} {name}: {' '.join(sql.split())}")
+                if sql.startswith("CREATE TABLE"):
+                    out += sorted(repr(r) for r in conn.execute(f'SELECT * FROM "{name}"'))
+            conn.close()
     return "\n".join(out)
 
 
@@ -988,6 +1225,13 @@ class Side:
         # JSON の読み取りの理由は、言語ごとの部品の英語の文(意味は同じ)
         text = re.sub(r"Expecting [\w ]+: line \d+ column \d+ \(char \d+\)|key must be a string at line \d+ column \d+", "<JSON の理由>", text)
         text = re.sub(r"時計確認_\w+", "<時計>", text)
+        text = re.sub(rf"(?<!\d){urllib.parse.urlsplit(self.run.url).port}(?!\d)", "<ポート>", text)
+        text = re.sub(r'("uptimeSec":)[\d.]+', r"\1<秒>", text)
+        text = re.sub(r'("heldSince":")\d\d:\d\d:\d\d', r"\1<いま>", text)
+        text = re.sub(r"(>稼働 )\d+時間\d+分\d+秒", r"\1<長さ>", text)
+        text = re.sub(r"((?:経過|最終応答) |<th>状態DB 無操作</th><td>)[\d.]+ 秒", r"\1<長さ> 秒", text)
+        text = re.sub(r'("idleSec":)[\d.]+', r"\1<秒>", text)
+        text = re.sub(r"(<th>プロセスID</th><td>)\d+", r"\1<番号>", text)
         return re.sub(r"E\d{8}-\d{6}-\w+", "<番号>", text)
 
     def send(self, step: Step) -> dict:
@@ -1018,7 +1262,7 @@ class Side:
 
     def rows(self, text: str) -> str:
         """`<行N>` を、いまの No.N の行の番号に。`<W>` を試験のフォルダに"""
-        text = text.replace("<W>", json.dumps(str(self.world))[1:-1])
+        text = text.replace("<W>", json.dumps(str(self.world))[1:-1]).replace("<アプリ>", json.dumps(str(ROOT))[1:-1])
         if json.dumps("<行")[1:-1] not in text:
             return text
         conn = sqlite3.connect(self.world / "details" / "packing_details.db")
@@ -1053,7 +1297,7 @@ class Side:
                     print(f"  … {self.label} {step.name[:90]} {time.monotonic() - started:.1f}秒", flush=True)
             self.dump = self.normal(dump(self.world))
         except Exception as exc:                    # noqa: BLE001 - 別のスレッドなので、理由を持ち帰る
-            self.error = f"{type(exc).__name__}: {exc}"
+            self.error = f"{plan[len(self.answers)].name[:90] if len(self.answers) < len(plan) else '終わりの確かめ'} の前: {type(exc).__name__}: {exc}"
         finally:
             exe_shell.call(self.env, self.world, "--stop", "--force")
             self.run.proc.wait(timeout=60)
@@ -1080,6 +1324,11 @@ def together_pena() -> list:
                     got = side.send(post("ペ1", "/pena/api/master/save", {"table": "資材重量", "rowId": at, "values": values, "password": PW}))
                     if got["status"] != 200:
                         said.append(f"{side.label} {i}回目: {got['status']} {json.loads(got['body'])}")
+                # サイズを足す(ペ4)も同じマスタに書く。台紙の番号が2台で重ならないこと
+                size = {"thickness": f"{row + 2}.{i}", "width": f"{200 + row * 20 + i}", "kataban": f"KT{row}{i}"}
+                got = side.send(post("ペ4", "/pena/api/settings/size-add", {**size, "password": PW}))
+                if got["status"] != 200 or not json.loads(got["body"])["ok"]:
+                    said.append(f"{side.label} サイズ {i}回目: {got['status']} {json.loads(got['body'])}")
         except Exception as exc:                    # noqa: BLE001
             said.append(f"{side.label}: {type(exc).__name__}: {exc}")
         finally:
@@ -1095,6 +1344,9 @@ def together_pena() -> list:
     after = [r[0] for r in conn.execute("SELECT 後 FROM 資材マスタ編集履歴 WHERE 操作 = '更新' AND 列 = '単位質量' ORDER BY rowid")]
     begun, nobody = (conn.execute(f"SELECT COUNT(*) FROM 資材マスタ編集履歴 WHERE {w}").fetchone()[0]
                      for w in ("操作 = '自動記録を開始'", "IFNULL(PC, '') = ''"))
+    sizes = [r[0] for r in conn.execute("SELECT 管理番号 FROM ペナラベル追加サイズ WHERE 型番 LIKE 'KT%'")]
+    if len(sizes) != 20 or len(set(sizes)) != 20 or any(n % 2 == 0 for n in sizes):
+        said.append(f"足したサイズの台紙の番号: {sorted(sizes)}")
     fine = conn.execute("PRAGMA integrity_check").fetchone()[0]
     conn.close()
     want = {f"{side.label}-{i}" for side in sides for i in range(10)}
@@ -1185,9 +1437,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--only", default="")
+    parser.add_argument("--keep", default="", help="Rust の側でも Python に戻しておく区切り(カンマ区切り。混ざった形の確かめ)")
+    parser.add_argument("--show", type=int, default=20, help="違いを何件まで出すか")
     args = parser.parse_args()
     plan = [s for s in steps() if args.only in ("", s.part) or s.part == "準備"]
-    sides = [Side("Python", {"python_features": ["all"]}), Side("Rust", {})]
+    sides = [Side("Python", {"python_features": ["all"]}), Side("Rust", {"python_features": args.keep.split(",")} if args.keep else {})]
     threads = [threading.Thread(target=side.go, args=(plan,)) for side in sides]
     for t in threads:
         t.start()
@@ -1208,13 +1462,13 @@ def main() -> int:
         problems = []
         if by_rust:
             problems.append("Python に戻したのに Rust が答えた")
-        if by_ours != step.ours:
+        if by_ours != step.ours and not args.keep:
             problems.append("Rust が答えていない" if step.ours else "まだ Python のはずが Rust が答えた")
         if step.part != "準備" and text(want) != text(got):
             problems.append("Rust が違う: " + first_difference(text(want), text(got)))
         if problems:
             wrong += 1
-            if wrong <= 20:
+            if wrong <= args.show:
                 print(f"  NG {step.part} {step.name}\n     " + "\n     ".join(problems))
     for part, rows in golden.items():
         path = GOLDEN / f"{part}.json"
@@ -1227,7 +1481,7 @@ def main() -> int:
             bad = "\n     ".join([f"{n}: {first_difference(text(a), text(b))}" for (n, a), (_, b) in zip(old, rows) if a != b][:5]) or "件数が違う"
             print(f"  NG {part} 置いてある見本と Python の答えが違う(計算や画面を直したなら --write): {bad}")
             wrong += 1
-    if args.only in ("", "明2", "明3", "明4", "明5", "ペ1"):
+    if args.only in ("", "明2", "明3", "明4", "明5", "ペ1", "ペ3", "ペ4"):
         if python.dump != rust.dump:
             wrong += 1
             print("  NG 共有・手元の履歴の中身が違う: " + first_difference(python.dump, rust.dump))

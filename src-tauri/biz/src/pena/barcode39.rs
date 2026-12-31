@@ -20,6 +20,8 @@ const PATTERNS: [(char, &str); 44] = [
 ];
 
 /// 太い線は細い線の何倍か
+/// 下に出す文字の高さ(mm)
+pub const TEXT_MM: f64 = 3.0;
 const WIDE_RATIO: f64 = 2.5;
 const INTER_CHAR_GAP: f64 = 1.0;
 /// 静止帯の下限(0.1 インチ)と、細い線の何本ぶんか

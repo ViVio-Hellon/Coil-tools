@@ -1,0 +1,39 @@
+<script>
+(function(){
+  // 枠(#allSize)はその場で差し替えるので、ボタンは document で受ける(読み直さない。統合 1.2.11)
+  function v(id){var e=document.getElementById(id);return e?e.value:"";}
+  function digit(){var r=document.querySelector("input[name=asDigit]:checked");
+    return r? r.value==="3" : null;}
+  function payload(){return {comboText:v("asCombo"),kensaNo:v("asKen"),
+    threeDigit:digit(),w1:v("asW1"),w2:v("asW2"),w4:v("asW4"),w5:v("asW5")};}
+  function redraw(){ return pplRefresh().catch(function(e){ pplToast(String(e), "warn"); }); }
+  document.addEventListener("change",function(e){
+    if(e.target.name==="asDigit"){
+      document.getElementById("asW45").style.opacity = e.target.value==="3" ? "" : ".4";
+    }
+    if(e.target.id==="asCombo"){
+      pplPost("/api/all-size/prepare",{comboText:v("asCombo")}).then(function(j){
+        pplToast(j.message,j.ok?"info":"warn"); redraw();});
+    }
+  });
+  document.addEventListener("click",function(e){
+    var b = e.target.closest ? e.target.closest("button") : null;
+    if(!b){return;}
+    if(b.id==="asSubmit"){
+      pplPost("/api/all-size/submit",payload()).then(function(j){
+        pplToast(j.message,j.ok?"info":(j.level||"warn"));
+        if(j.ok){redraw();}});
+    } else if(b.id==="asPrint"){
+      pplPost("/api/all-size/print-targets",{comboText:v("asCombo")}).then(function(j){
+        if(!j.ok){pplToast(j.message,"warn");return;}
+        // 画面の中で確かめ、OK を押したその操作で開く(window.confirm のあとだとポップアップの
+        // ブロックに止められることがある。統合 1.2.20。app.js の pplConfirmOpen)
+        pplConfirmOpen(j.message, pplUrl("/all-size/print?combo="+encodeURIComponent(v("asCombo"))));});
+    } else if(b.id==="asClear"){
+      if(!window.confirm("この台紙の反映内容を消します。よろしいですか？")){return;}
+      pplPost("/api/all-size/prepare",{comboText:v("asCombo")}).then(function(j){
+        pplToast("クリアしました","info"); redraw();});
+    }
+  });
+})();
+</script>

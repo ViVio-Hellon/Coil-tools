@@ -1,0 +1,655 @@
+<script>
+(function(){
+  function collect(){
+    var out={};
+    document.querySelectorAll("[data-key]").forEach(function(el){
+      out[el.dataset.key] = (el.dataset.kind==="bool") ? el.checked : el.value;
+    });
+    return out;
+  }
+  function showErrors(errs){
+    document.querySelectorAll(".err").forEach(function(e){
+      e.hidden=true; e.textContent="";
+    });
+    Object.keys(errs||{}).forEach(function(k){
+      var e=document.getElementById("err_"+k);
+      if(e){ e.textContent=errs[k]; e.hidden=false; }
+    });
+  }
+  function result(html, cls){
+    var e=document.getElementById("setResult");
+    e.className = cls || "hint";
+    e.innerHTML = html;
+  }
+  // --- 設定の中のページ切替（パス設定 / マスタ管理）---
+  document.querySelectorAll(".subtab").forEach(function(b){
+    b.addEventListener("click", function(){
+      var want = b.dataset.sub;
+      document.querySelectorAll(".subtab").forEach(function(x){
+        x.classList.toggle("on", x === b);
+      });
+      document.querySelectorAll(".subpane").forEach(function(p){
+        p.hidden = (p.dataset.sub !== want);
+      });
+      if (want === "master" && window.pplMasterInit) { window.pplMasterInit(); }
+    });
+  });
+
+  // ラベル台紙の「新しいサイズを足すには」から #sizes で来たら「サイズ」のタブを開く(統合 1.2.18)
+  // #pw で来たら「合言葉」のタブ(統合 1.2.46)
+  if (location.hash === "#sizes" || location.hash === "#pw") {
+    var st = document.querySelector('.subtab[data-sub="' + location.hash.slice(1) + '"]');
+    if (st) { st.click(); }
+  }
+
+  // --- テストモード(「合言葉」のタブ。統合 1.2.46)---
+  // 「パス設定」の「保存する」では送らない(data-key を付けない)。このボタンだけで切り替える
+  (function(){
+    var btn = document.getElementById("tmSave");
+    var box = document.getElementById("tmToggle");
+    if (!btn || !box) { return; }
+    function show(on){
+      var st = document.getElementById("tmState");
+      if (st) { st.textContent = on ? "いま: テストモード" : "いま: 本番(切)";
+                st.className = "pwstate " + (on ? "ng" : ""); }
+      // 右上の札も読み直さずに出し入れする
+      var right = document.querySelector(".appbar-right");
+      var badge = document.querySelector(".appbar-right .testmode");
+      if (on && !badge && right) {
+        badge = document.createElement("span");
+        badge.className = "testmode";
+        badge.title = "記録に「テストモード」と残します。試験が終わったら設定で切ってください";
+        badge.textContent = "テストモード";
+        right.insertBefore(badge, right.firstChild);
+      } else if (!on && badge) { badge.remove(); }
+    }
+    function send(password){
+      var body = {values: {test_mode: box.checked}};
+      if (password) { body.password = password; }
+      return pplPost("/api/settings/save", body).then(function(j){
+        if (j && j.needPassword) {
+          return pplAskPassword(j.message + "\n\n合言葉を入力してください").then(function(pw){
+            if (pw === null) { pplToast("テストモードの切り替えは取り消しました。", "warn"); return null; }
+            var b = document.getElementById("setPassword");
+            if (b) { b.value = pw; }
+            return send(pw);
+          });
+        }
+        return j;
+      });
+    }
+    btn.addEventListener("click", function(){
+      var pwBox = document.getElementById("setPassword");
+      btn.disabled = true;
+      send(pwBox ? pwBox.value : "").then(function(j){
+        if (!j) { return; }
+        if (!j.ok) { pplToast(j.message || "保存できませんでした", "warn"); return; }
+        show(box.checked);
+        pplToast(box.checked ? "テストモードにしました。試験が終わったら必ず切ってください。"
+                             : "テストモードを切りました(本番)。", box.checked ? "warn" : "info");
+      }).catch(function(e){ pplToast(String(e), "error"); })
+        .then(function(){ btn.disabled = false; });
+    });
+  })();
+
+  // --- 合言葉の確認 ---
+  // 入れただけでは合っているか分からないので、その場で ○× を出す。
+  function pwState(text, cls){
+    var e = document.getElementById("setPwState");
+    if (e) { e.textContent = text; e.className = "pwstate " + (cls || ""); }
+  }
+  (function(){
+    var box = document.getElementById("setPassword");
+    var btn = document.getElementById("setPwCheck");
+    if (!box || !btn) { return; }
+    function check(){
+      if (!box.value) { pwState("未入力", "ng"); return; }
+      pwState("確認しています…", "");
+      pplPost("/api/settings/check-password", {password: box.value})
+        .then(function(j){
+          pwState(j.valid ? "合っています" : "違います", j.valid ? "ok" : "ng");
+          pplToast(j.message, j.valid ? "info" : "warn");
+        }).catch(function(e){ pwState("確認できません", "ng");
+                              pplToast(String(e), "error"); });
+    }
+    btn.addEventListener("click", check);
+    box.addEventListener("keydown", function(ev){
+      if (ev.key === "Enter") { ev.preventDefault(); check(); }
+    });
+    box.addEventListener("input", function(){ pwState("未確認", ""); });
+  })();
+
+  // `only` を渡すとその欄だけを保存する(欄ごとの「この欄を保存」)
+  function save(password, only){
+    var all = collect(), values = all;
+    if (only) { values = {}; values[only] = all[only]; }
+    var body = {values: values};
+    if (password) { body.password = password; }
+    return pplPost("/api/settings/save", body).then(function(j){
+      if (j) { j.onlyKey = only || ""; }
+      // パスを変えようとしたのに合言葉が無い／違う → その場で聞く(伏せ字)
+      if (j.needPassword) {
+        return pplAskPassword(j.message + "\n\n合言葉を入力してください").then(function(pw){
+          if (pw === null) {
+            result("パスの変更は取り消しました。", "warnbox");
+            return null;
+          }
+          var box = document.getElementById("setPassword");
+          if (box) { box.value = pw; }
+          return save(pw, only);
+        });
+      }
+      return j;
+    });
+  }
+
+  document.querySelectorAll("[data-save-one]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var box = document.getElementById("setPassword");
+      btn.disabled = true;
+      save(box ? box.value : "", btn.dataset.saveOne).then(saved)
+        .catch(function(e){ pplToast(String(e), "error"); })
+        .then(function(){ btn.disabled = false; });
+    });
+  });
+
+  // 「手本を出す」(資材マスタ CSV・型番マスタ CSV)。出す先は欄に入れたパス(保存していなくてよい)
+  document.querySelectorAll("[data-sample]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var key = btn.dataset.sample;
+      var box = document.getElementById("set_" + key);
+      var out = document.getElementById("sample_" + key);
+      btn.disabled = true;
+      pplPost("/api/settings/csv-sample", {key: key, path: box ? box.value : ""})
+        .then(function(j){
+          pplToast(j.message.split("\n")[0], j.ok ? "info" : "warn");
+          // .csv を付けて出したときは、欄もその名前にする(保存すればそのファイルを読む)
+          if (j.ok && j.path && box) {
+            box.value = j.path;
+            // 欄の下を「入力中の値: ファイルがあります。まだ保存していません」に(その場で)
+            checkField(key);
+          }
+          if (out) {
+            out.className = (j.ok ? "okbox" : (j.level === "error" ? "errbox" : "warnbox"));
+            out.style.cssText = "margin:6px 0 0;padding:5px 9px;font-size:11.5px;white-space:pre-line";
+            out.textContent = j.message;
+            out.hidden = false;
+          }
+        })
+        .catch(function(e){ pplToast(String(e), "error"); })
+        .then(function(){ btn.disabled = false; });
+    });
+  });
+
+  document.getElementById("setSave").addEventListener("click", function(){
+    var box = document.getElementById("setPassword");
+    save(box ? box.value : "").then(saved)
+      .catch(function(e){ pplToast(String(e), "error"); });
+  });
+
+  function saved(j){
+      if (!j) { return; }
+      showErrors(j.errors);
+      pplToast(j.message, j.ok ? "info" : "warn");
+      if(!j.ok){ result("入力を確認してください。", "errbox"); return; }
+      var html = "保存先: <span class='mono'>" + j.path + "</span>";
+      if(j.changed && j.changed.length){
+        html += "<br>変更: " + j.changed.join(" / ");
+      }
+      if(j.applied && j.applied.length){
+        html += "<br>反映済み: " + j.applied.join(" / ");
+      }
+      if(j.warnings && j.warnings.length){
+        html += "<br><b>到達できないパス:</b><br>" + j.warnings.join("<br>");
+      }
+      if(j.warnings && j.warnings.length && !(j.restart||[]).length){
+        result(html, "warnbox");
+      } else if(j.restart && j.restart.length){
+        html += "<br><b>再起動が必要: " + j.restart.join(" / ") +
+                "</b>（stop.bat で止めてから Start.vbs で起動し直してください）";
+        result(html, "warnbox");
+      } else {
+        result(html, "okbox");
+      }
+      // 読み直さずに、札・確かめ・保存先・右上の取得元をその場で新しくする(統合 1.2.11)
+      pplRefresh({values: j.onlyKey ? [j.onlyKey] : "all"})
+        .catch(function(e){ pplToast(String(e), "warn"); });
+  }
+
+  // --- 入力中の値をその場で確かめる(フォルダー・ファイルの欄) ---
+  // 描いたときの確かめは「保存してある値」。打ったり「手本を出す」で値が変わったら、
+  // 「入力中の値」を確かめて書き換える(保存してある値の結果を出しっぱなしにしない)
+  function showCheck(key, j){
+    var chk = document.getElementById("check_" + key);
+    if (!chk || !j) { return; }
+    chk.className = {ok: "okbox", warn: "warnbox", error: "errbox"}[j.level] || "hint";
+    chk.textContent = j.message;
+  }
+  function checkField(key){
+    var box = document.getElementById("set_" + key);
+    if (!box) { return Promise.resolve(); }
+    return pplPost("/api/settings/check-path", {key: key, value: box.value})
+      .then(function(j){ showCheck(key, j); })
+      .catch(function(){});
+  }
+  var checkTimers = {};
+  document.querySelectorAll('[data-kind="dir"], [data-kind="file"]').forEach(function(box){
+    box.addEventListener("input", function(){
+      var key = box.dataset.key;
+      clearTimeout(checkTimers[key]);
+      checkTimers[key] = setTimeout(function(){ checkField(key); }, 500);
+    });
+  });
+  document.getElementById("setTest").addEventListener("click", function(){
+    result("確認しています…", "hint");
+    pplPost("/api/settings/test-master", {values: collect()}).then(function(j){
+      pplToast(j.message, j.ok ? "info" : "warn");
+      result(j.detail || j.message, j.ok ? "okbox" : "errbox");
+    }).catch(function(e){ pplToast(String(e), "error"); });
+  });
+  // ================================================ 配布設定
+  // 選んだ項目と合言葉を送り、返ってきた状態を写すだけ（python-web-tools と同じ）。
+  // 合言葉は一番上の欄を読み、空・違うならその場で聞く。
+  function dEl(id){ return document.getElementById(id); }
+  function dRender(d){
+    if (!d || !dEl("distRows")) { return; }
+    var st = dEl("distState");
+    st.textContent = d.exists ? "あり" : "なし";
+    st.className = "pill " + (d.exists ? "ok" : "warn");
+    dEl("distMeta").textContent = d.exists
+      ? (d.createdAt + " に " + d.createdOn + " で作成")
+      : "まだありません。下で書き出すと、アプリのフォルダーの「配布設定\\packing_pena_label」にできます。";
+    var tb = dEl("distRows");
+    tb.innerHTML = "";
+    (d.contents || []).forEach(function(c){
+      var tr = document.createElement("tr");
+      [c.label, c.value].forEach(function(t, i){
+        var td = document.createElement("td");
+        if (i === 1) { td.className = "mono"; }
+        td.textContent = t;
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    dEl("distPath").textContent = d.path;
+    dEl("distApplied").textContent = d.appliedAt
+      ? ("この端末が最後に読み込んだ／書き出したとき: " + d.appliedAt)
+      : "この端末はまだ配布設定を読み込んでいません。";
+  }
+  function dResult(text, cls){
+    var e = dEl("distResult");
+    if (e) { e.className = cls || "hint"; e.textContent = text || ""; }
+  }
+  function dPost(url, body, password){
+    var b = {};
+    Object.keys(body).forEach(function(k){ b[k] = body[k]; });
+    var box = dEl("setPassword");
+    var pw = (password === undefined) ? (box ? box.value : "") : password;
+    if (pw) { b.password = pw; }
+    return pplPost(url, b).then(function(j){
+      if (!j.needPassword) { return j; }
+      return pplAskPassword(j.message + "\n\n合言葉を入力してください").then(function(got){
+        if (got === null) { return null; }
+        if (box) { box.value = got; }
+        return dPost(url, body, got);
+      });
+    });
+  }
+  function dSend(url, body, confirmText){
+    if (confirmText && !window.confirm(confirmText)) { return; }
+    dResult("処理しています…", "hint");
+    dPost(url, body).then(function(j){
+      if (!j) { dResult("取り消しました。", "warnbox"); return; }
+      dRender(j.distribution);
+      var text = j.message || (j.ok ? "済みました" : "できませんでした");
+      if (j.kept && j.kept.length) {
+        text += "\nすでにあったので読まなかったもの: " + j.kept.join("・");
+      }
+      dResult(text, j.ok ? "okbox" : "errbox");
+      pplToast(j.message, j.ok ? "info" : "warn");
+      if (j.ok && url.indexOf("reapply") >= 0) {
+        // 読み込み直した値を、パス設定の面にもその場で出す(読み直さない)
+        pplRefresh({values: "all"}).catch(function(e){ pplToast(String(e), "warn"); });
+      }
+    }).catch(function(e){ dResult(String(e), "errbox"); });
+  }
+  function dChecked(){
+    return Array.prototype.slice.call(
+      document.querySelectorAll("[data-dist-item]"))
+      .filter(function(b){ return b.checked; })
+      .map(function(b){ return b.getAttribute("data-dist-item"); });
+  }
+  if (dEl("distBuild")) {
+    dEl("distBuild").addEventListener("click", function(){
+      var log = dEl("distBuildResult");
+      var msg = dEl("distBuildMsg");
+      function bResult(text, cls){ msg.className = cls || "hint"; msg.textContent = text || ""; }
+      bResult("配布用フォルダを作っています…（数秒かかります）", "hint");
+      if (log) { log.hidden = true; }
+      dPost("/api/settings/distribution/build", {
+        out: dEl("distOut").value,
+        withSettings: dEl("distWithSettings").checked,
+        zip: dEl("distZip").checked,
+        force: dEl("distForce").checked
+      }).then(function(j){
+        if (!j) { bResult("取り消しました。", "warnbox"); return; }
+        bResult(j.message || "", j.ok ? "okbox" : "errbox");
+        pplToast(j.message, j.ok ? "info" : "warn");
+        if (log) {
+          log.hidden = !(j.lines && j.lines.length);
+          log.textContent = (j.lines || []).join("\n");
+        }
+      }).catch(function(e){ bResult(String(e), "errbox"); });
+    });
+  }
+  if (dEl("distExport")) {
+    dEl("distExport").addEventListener("click", function(){
+      dSend("/api/settings/distribution/export", {items: dChecked()},
+            "この端末の設定を配布設定として書き出します（前の中身は置き換えます）。");
+    });
+    dEl("distReapply").addEventListener("click", function(){
+      dSend("/api/settings/distribution/reapply", {},
+            "配布設定を読み込み直します。この端末の設定も上書きされます。");
+    });
+    dEl("distRemove").addEventListener("click", function(){
+      dSend("/api/settings/distribution/remove", {},
+            "配布設定を消します。この端末の設定はそのままです。");
+    });
+    dEl("distAll").addEventListener("click", function(){
+      document.querySelectorAll("[data-dist-item]").forEach(function(b){ b.checked = true; });
+    });
+    dEl("distNone").addEventListener("click", function(){
+      document.querySelectorAll("[data-dist-item]").forEach(function(b){ b.checked = false; });
+    });
+  }
+
+  // ================================================ マスタ管理
+  // 行は「__行」(取り込み元の rowid) で指す。管理番号は業務の列であって
+  // 行の名前ではない（重複も欠番もありうる）。ここを取り違えると
+  // 「直したつもりが別の行だった」になる。
+  var M = {table:"", columns:[], editableColumns:[], fixedRows:false, canDelete:false,
+           rowKey:"__行", rows:[], editable:false, cur:null,
+           sort:"", sortDir:"asc"};
+
+  // マスタを直すと全員の計算・印刷に影響するので、合言葉を使う。
+  // パス設定と同じ欄を読み、空なら必要になった時点で聞く。
+  function mPassword(){
+    var box = document.getElementById("setPassword");
+    return box ? box.value : "";
+  }
+  function mPost(url, body, password){
+    var b = {};
+    Object.keys(body).forEach(function(k){ b[k] = body[k]; });
+    var pw = (password === undefined) ? mPassword() : password;
+    if (pw) { b.password = pw; }
+    return pplPost(url, b).then(function(j){
+      if (!j.needPassword) { return j; }
+      return pplAskPassword(j.message + "\n\n合言葉を入力してください").then(function(got){
+        if (got === null) { return null; }
+        var box = document.getElementById("setPassword");
+        if (box) { box.value = got; }
+        return mPost(url, body, got);
+      });
+    });
+  }
+
+  function mEl(id){ return document.getElementById(id); }
+  function mResult(text, cls){
+    var e = mEl("mResult");
+    if(e){ e.className = cls || "hint"; e.textContent = text || ""; }
+  }
+
+  function mLoadTables(){
+    return pplPost("/api/master/tables", {}).then(function(j){
+      var sel = mEl("mTable");
+      sel.innerHTML = "";
+      (j.tables||[]).forEach(function(t){
+        var o = document.createElement("option");
+        o.value = t.table;
+        o.textContent = t.mark + " " + t.label + (t.note ? "（" + t.note + "）" : "")
+                      + (t.missing ? " ※この資材マスタには無い表" : "");
+        sel.appendChild(o);
+      });
+      mEl("mNew").disabled = !j.editable;
+      if(sel.options.length){ return mLoadRows(); }
+    });
+  }
+
+  function mLoadRows(){
+    var table = mEl("mTable").value;
+    // 表を切り替えたら並び替えは外す(別の表の列名は意味が無い)
+    if (table !== M.table) { M.sort = ""; M.sortDir = "asc"; }
+    return pplPost("/api/master/rows",
+                   {table: table, keyword: mEl("mKeyword").value,
+                    sort: M.sort, sortDir: M.sortDir})
+      .then(function(j){
+        var head = mEl("mTbl").querySelector("thead tr");
+        var body = mEl("mTbl").querySelector("tbody");
+        head.innerHTML = ""; body.innerHTML = "";
+        if(!j.ok){
+          mEl("mNote").textContent = j.message || "読めませんでした";
+          return;
+        }
+        M.table = j.table; M.columns = j.columns; M.rowKey = j.rowKey;
+        M.rows = j.rows; M.editable = j.editable;
+        M.sort = j.sort || ""; M.sortDir = j.sortDir || "asc";
+        M.editableColumns = j.editableColumns || j.columns;
+        M.fixedRows = !!j.fixedRows;
+        M.canDelete = !!j.canDelete;
+        mEl("mNew").disabled = !j.editable || M.fixedRows;
+        mEl("mNote").textContent =
+          (j.viewOnlyWhy ? j.viewOnlyWhy + " " : "") +
+          (j.whyNot ? j.whyNot + " " : "") +
+          (j.note || ("全 " + j.total + " 件"));
+
+        // 見出しを押すと、その列で並べ替える(もう一度押すと逆順)。
+        // **サーバで並べ替える** ── 出していない行(200件より後)も含めた並びにするため
+        j.columns.forEach(function(c){
+          var th = document.createElement("th");
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "sortbtn"; b.dataset.column = c;
+          b.textContent = c;
+          b.title = "押すとこの列で並べ替えます（もう一度押すと逆順）";
+          if (M.sort === c) {
+            var mark = document.createElement("span");
+            mark.className = "sortmark";
+            mark.setAttribute("aria-hidden", "true");
+            mark.textContent = M.sortDir === "asc" ? "▲" : "▼";
+            b.appendChild(mark);
+            th.setAttribute("aria-sort", M.sortDir === "asc" ? "ascending" : "descending");
+          }
+          b.addEventListener("click", function(){ mSortBy(c); });
+          th.appendChild(b); head.appendChild(th);
+        });
+        var thx = document.createElement("th");
+        thx.textContent = ""; head.appendChild(thx);
+
+        j.rows.forEach(function(r){
+          var tr = document.createElement("tr");
+          j.columns.forEach(function(c){
+            var td = document.createElement("td");
+            td.textContent = r[c]; tr.appendChild(td);
+          });
+          var td = document.createElement("td");
+          if(j.editable){
+            var b = document.createElement("button");
+            b.type = "button"; b.className = "btn"; b.textContent = "直す";
+            b.style.width = "auto"; b.style.margin = "0"; b.style.padding = "2px 8px";
+            b.addEventListener("click", function(){ mOpen(r); });
+            td.appendChild(b);
+          }
+          tr.appendChild(td);
+          body.appendChild(tr);
+        });
+      });
+  }
+
+  function mSortBy(column){
+    M.sortDir = (M.sort === column && M.sortDir === "asc") ? "desc" : "asc";
+    M.sort = column;
+    return mLoadRows();
+  }
+
+  function mOpen(row){
+    M.cur = row || null;
+    var wrap = mEl("mFields");
+    wrap.innerHTML = "";
+    M.columns.forEach(function(c){
+      var d = document.createElement("div");
+      d.className = "setrow";
+      var lab = document.createElement("label");
+      lab.textContent = c;
+      var inp = document.createElement("input");
+      inp.type = "text";
+      // 開いたときの値を defaultValue に置く(書き込んでいない直しを見分ける。統合 1.2.5)
+      inp.defaultValue = row ? (row[c] || "") : "";
+      if (M.editableColumns.indexOf(c) < 0) {
+        // 直せない列は隠さずに出す。隠すと画面が壊れて見える
+        inp.readOnly = true;
+        lab.textContent = c + "（直せません）";
+      } else {
+        inp.dataset.col = c;
+      }
+      d.appendChild(lab); d.appendChild(inp);
+      wrap.appendChild(d);
+    });
+    mEl("mEditTitle").textContent =
+      row ? ("行を直す（" + M.rowKey + "=" + row[M.rowKey] + "）") : "行を足す";
+    mEl("mDelete").hidden = !row || !M.canDelete;
+    mEl("mEdit").hidden = false;
+    mResult("");
+  }
+
+  function mValues(){
+    var out = {};
+    mEl("mFields").querySelectorAll("input[data-col]").forEach(function(i){
+      out[i.dataset.col] = i.value;
+    });
+    return out;
+  }
+
+  function mBind(){
+    if (mBind.done) { return; }
+    mBind.done = true;
+    mEl("mTable").addEventListener("change", mLoadRows);
+    mEl("mFind").addEventListener("click", mLoadRows);
+    mEl("mKeyword").addEventListener("keydown", function(e){
+      if(e.key === "Enter"){ e.preventDefault(); mLoadRows(); }
+    });
+    mEl("mNew").addEventListener("click", function(){ mOpen(null); });
+    mEl("mClose").addEventListener("click", function(){ mEl("mEdit").hidden = true; });
+    mEl("mSave").addEventListener("click", function(){
+      var id = M.cur ? M.cur[M.rowKey] : null;
+      mPost("/api/master/save",
+            {table: M.table, rowId: id, values: mValues()}).then(function(j){
+        if (!j) { return; }
+        pplToast(j.message, j.ok ? "info" : "warn");
+        mResult(j.message + (j.backup ? "（控え: " + j.backup + "）" : ""),
+                j.ok ? "okbox" : "errbox");
+        if(j.ok){ mEl("mEdit").hidden = true; mLoadRows(); }
+      }).catch(function(e){ pplToast(String(e), "error"); });
+    });
+    mEl("mDelete").addEventListener("click", function(){
+      if(!M.cur){ return; }
+      if(!window.confirm("この行を消します。よろしいですか？")){ return; }
+      mPost("/api/master/delete",
+            {table: M.table, rowId: M.cur[M.rowKey]}).then(function(j){
+        if (!j) { return; }
+        pplToast(j.message, j.ok ? "info" : "warn");
+        mResult(j.message, j.ok ? "okbox" : "errbox");
+        if(j.ok){ mEl("mEdit").hidden = true; mLoadRows(); }
+      }).catch(function(e){ pplToast(String(e), "error"); });
+    });
+  }
+
+  window.pplMasterInit = function(){
+    mBind();
+    if (!M.columns.length) { mLoadTables(); }
+  };
+
+  document.getElementById("setReset").addEventListener("click", function(){
+    if(!window.confirm("この端末の設定を消して、同梱の既定へ戻します。よろしいですか？")){
+      return;
+    }
+    // 参照先のパスも戻るので合言葉が要る(統合 1.2.22)。欄に入っていなければ聞く
+    var box = document.getElementById("setPassword");
+    var typed = box ? box.value : "";
+    (typed ? Promise.resolve(typed)
+           : pplAskPassword("既定へ戻すには合言葉が要ります。\n\n合言葉を入力してください")
+    ).then(function(pw){
+      if (pw === null) { result("既定へ戻すのは取り消しました。", "warnbox"); return null; }
+      return pplPost("/api/settings/reset", {password: pw});
+    }).then(function(j){
+      if (!j) { return; }
+      if (!j.ok) { pplToast(j.message, "warn"); result(j.message, "warnbox"); return; }
+      pplToast(j.message, "info");
+      result(j.message, "okbox");
+      // 同梱の既定に戻った値を、その場で欄に出す(読み直さない)
+      pplRefresh({values: "all"}).catch(function(e){ pplToast(String(e), "warn"); });
+    });
+  });
+})();
+
+// ---- サイズ(統合 1.2.16): 出すサイズの保存・サイズを足す。どちらも合言葉が要る ----
+// #sizesPane は保存のあと差し替わる(pplRefresh)ので、押下は document で受ける
+(function(){
+  function pw(){ var b = document.getElementById("setPassword"); return b ? b.value : ""; }
+  // 合言葉が無い・違う → その場で聞いて送り直す(パス設定と同じ)
+  function send(url, body){
+    return pplPost(url, body).then(function(j){
+      if (j && j.needPassword) {
+        return pplAskPassword(j.message + "\n\n合言葉を入力してください").then(function(got){
+          if (got === null) { return null; }
+          var box = document.getElementById("setPassword");
+          if (box) { box.value = got; }
+          body.password = got;
+          return send(url, body);
+        });
+      }
+      return j;
+    });
+  }
+  function done(j, btn, after){
+    if (btn) { btn.disabled = false; }
+    if (!j) { pplToast("取り消しました", "info"); return; }
+    pplToast(j.message, j.ok ? "info" : "warn");
+    if (j.ok) {
+      if (after) { after(); }
+      pplRefresh().catch(function(e){ pplToast(String(e), "warn"); });
+    }
+  }
+  document.addEventListener("click", function(e){
+    var t = e.target;
+    if (!t || !t.closest) { return; }
+    if (t.closest("#sizeVisSave")) {
+      var sizes = [];
+      document.querySelectorAll("[data-vsize]").forEach(function(c){
+        if (c.checked) { sizes.push(c.dataset.vsize); }
+      });
+      if (!sizes.length) { pplToast("1 つ以上のサイズにチェックを入れてください", "warn"); return; }
+      var b1 = t.closest("#sizeVisSave"); b1.disabled = true;
+      send("/api/settings/visible-sizes", {sizes: sizes, password: pw()})
+        .then(function(j){ done(j, b1); })
+        .catch(function(err){ b1.disabled = false; pplToast(String(err), "error"); });
+      return;
+    }
+    if (t.closest("#szAdd")) {
+      var v = function(id){ var el = document.getElementById(id); return el ? el.value : ""; };
+      var show = document.getElementById("szShow");
+      var body = {thickness: v("szT"), width: v("szW"), kataban: v("szK"), symbol: v("szS"),
+                  note: v("szN"), show: show ? show.checked : true, password: pw()};
+      if (!body.thickness || !body.width || !body.kataban) {
+        pplToast("厚み・巾・型番を入れてください", "warn"); return;
+      }
+      if (!window.confirm("サイズ " + body.thickness + "mm×" + body.width + "mm(型番 " + body.kataban
+                          + ")を足します。全ラインで選べるようになります。\nサイズ(厚み・巾)はあとから直せません。よろしいですか？")) {
+        return;
+      }
+      var b2 = t.closest("#szAdd"); b2.disabled = true;
+      send("/api/settings/size-add", body)
+        .then(function(j){ done(j, b2); })
+        .catch(function(err){ b2.disabled = false; pplToast(String(err), "error"); });
+    }
+  });
+})();
+</script>

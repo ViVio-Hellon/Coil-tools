@@ -1,0 +1,85 @@
+<script>
+(function(){
+  "use strict";
+  function el(id){ return document.getElementById(id); }
+  function msg(text, cls){
+    var e = el("calMsg");
+    if (e) { e.className = cls || "hint"; e.textContent = text || ""; }
+  }
+  function show(j){
+    var now = el("calNow");
+    if (now && j.stateText) { now.innerHTML = j.stateText; }
+    var text = j.plainMessage || j.message || "";
+    (j.notes || []).forEach(function(n){ text += "\n" + n; });
+    msg(text + "\nもう一度「試し刷り」で確かめてください。", "okbox");
+    pplToast(j.plainMessage || j.message, "info");
+    // 試し刷りは補正込みで描いているので、図と補正の数値をその場で差し替える(読み直さない)
+    pplRefresh().catch(function(e){ pplToast(String(e), "warn"); });
+  }
+  function send(payload){
+    msg("直しています…", "hint");
+    return pplPost("/api/label/align", payload).then(function(j){
+      if (!j || !j.ok) {
+        msg((j && j.message) || "うまくいきませんでした", "errbox");
+        if (j && j.message) { pplToast(j.message, "warn"); }
+        return;
+      }
+      show(j);
+    }).catch(function(e){ msg(String(e), "errbox"); });
+  }
+  function num(id){
+    var t = String(el(id).value || "").trim()
+      .replace(/[０-９．]/g, function(c){
+        return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+    if (t === "") { return 0; }
+    var v = parseFloat(t);
+    return isNaN(v) ? null : v;
+  }
+  var gap = el("calGap");
+  if (gap) {
+    gap.addEventListener("click", function(){
+      var gx = num("calGapX"), gy = num("calGapY");
+      if (gx === null || gy === null) { msg("数字で入れてください。", "errbox"); return; }
+      if (!gx && !gy) { msg("ずれている量を入れてください。", "warnbox"); return; }
+      // 印刷が左へずれている → 右へ動かす（補正 X を +）
+      var dx = (el("calDirX").value === "left") ? gx : -gx;
+      // 印刷が上へずれている → 下へ動かす（補正 Y を +）
+      var dy = (el("calDirY").value === "up") ? gy : -gy;
+      send({mode:"nudge", dx: dx, dy: dy});
+    });
+  }
+  function step(){
+    var s = el("calStep");
+    return s ? parseFloat(s.value) : 0.5;
+  }
+  document.querySelectorAll("[data-nx]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var k = step();
+      send({mode:"nudge", dx: parseFloat(b.dataset.nx) * k,
+            dy: parseFloat(b.dataset.ny) * k});
+    });
+  });
+  document.querySelectorAll("[data-ns]").forEach(function(b){
+    b.addEventListener("click", function(){
+      send({mode:"nudge", dscale: parseFloat(b.dataset.ns)});
+    });
+  });
+  var reset = el("calReset");
+  if (reset) {
+    reset.addEventListener("click", function(){
+      if (!window.confirm("ずらしをやめて、最初の位置・大きさで刷るように戻します。よろしいですか？")) {
+        return;
+      }
+      send({mode:"reset"});
+    });
+  }
+  var apply = el("calApply");
+  if (apply) {
+    apply.addEventListener("click", function(){
+      send({mode:"measure",
+            spanX: el("calSpanX").value, spanY: el("calSpanY").value,
+            crossX: el("calCrossX").value, crossY: el("calCrossY").value});
+    });
+  }
+})();
+</script>

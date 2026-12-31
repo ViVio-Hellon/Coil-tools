@@ -43,6 +43,10 @@ def kept() -> List[str]:
     # 設定・作業の記録(明5)は作業の画面も書く。そちらを戻すなら、書く人を2人にしないよう一緒に戻す
     if "明4" in out and "明5" not in out:
         out.append("明5")
+    # ペナラベルの画面・計算(ペ3)と設定・印刷(ペ4)は、状態DB・この端末の設定・画面の持ち主を共に使う。
+    # どちらかを戻すなら一緒に戻す。マスタ管理(ペ1)は画面の中の1枚なので、そちらを戻すときも同じ
+    if {"ペ1", "ペ3", "ペ4"} & set(out):
+        out += [part for part in ("ペ3", "ペ4") if part not in out]
     return out
 
 
@@ -116,6 +120,27 @@ def facts(app) -> dict:
             "distribution_shown": dist_settings.where(distribution.DIR),
             "node": platform.node(),
         },
+        "pena": _pena_facts(app),
+    }
+
+
+def _pena_facts(app) -> dict:
+    """ペナラベルの置き場所・版・だれが(変わらない値)。設定の中身は Rust が自分で読む。"""
+    import sys
+
+    from modules.packing_pena_label.app import config
+    from modules.packing_pena_label.app.services import dist_folder, distribution, work_record
+
+    from . import app_config, dist_settings
+    cfg = config.load_config()
+    return {
+        "root": config.ROOT_DIR, "app_root": str(app_config.APP_ROOT), "local": app_config.real_location(cfg.local_dir),
+        "app_name": cfg.app_name, "version": cfg.version, "build": cfg.build, "code_stamp": config.code_stamp(),
+        "pc": work_record.pc_name(), "user": work_record.user_name(), "node": platform.node(),
+        "distribution": str(distribution.DIR), "distribution_shown": dist_settings.where(distribution.DIR),
+        "default_out": str(dist_folder.default_out()), "log_dir": app_config.real_location(cfg.logs_dir),
+        "port": 0 if app.config.get("BRIDGE") else int(app.config.get("PORT") or cfg.port),        # 窓はポートを使わない
+        "about": [["Python", sys.version.split()[0], sys.executable], ["OS", platform.platform(), ""]],
     }
 
 
@@ -237,6 +262,26 @@ def _pena_master_changed(_body: dict) -> dict:
     return {}
 
 
+def _pena_results(_body: dict) -> dict:
+    """コイル外径を引く仕掛ファイルの場所(資材計算の設定。資材計算が Rust に移るまで Python が持ち主)。"""
+    from modules.packing_material_calculation.coil_tool import config
+    dirs = config.lot_db_dirs()
+    return {"first": [str(config.konpo_db_dir()), config.konpo_db_file()],
+            "second": [str(dirs[1]), config.ls4_db2_file()] if len(dirs) > 1 else None}
+
+
+def _pena_dist_build(body: dict) -> dict:
+    """配布用フォルダを作る(合言葉は Rust が確かめてある)。`scripts/make_dist.py` と同じ部品。"""
+    from modules.packing_pena_label.app.services import dist_folder
+    return dist_folder.reply(body)
+
+
+def _pena_stop(_body: dict) -> dict:
+    """「終了」。止め方は `start_app` が差し込んだもの。"""
+    from modules import packing_pena_label
+    return {"ok": packing_pena_label.request_shutdown()}
+
+
 def _pena_incident(body: dict) -> dict:
     """ペナラベルの Rust の処理が失敗した。エラーの記録を作って番号を返す。"""
     from . import incidents
@@ -299,6 +344,9 @@ ASKS: Dict[str, Callable[[dict], Any]] = {
     "pena.context": _pena_context,
     "pena.password": _pena_password,
     "pena.master_changed": _pena_master_changed,
+    "pena.results": _pena_results,
+    "pena.dist_build": _pena_dist_build,
+    "pena.stop": _pena_stop,
     "pena.incident": _pena_incident,
     "save_setting": _save_setting,
 }

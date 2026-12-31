@@ -338,8 +338,10 @@ def raw(text, encoding) -> dict:
 
 
 def dec(value):
-    """入力の {"b": 16進} をバイト列に。"""
-    return bytes.fromhex(value["b"]) if isinstance(value, dict) else value
+    """入力の {"b": 16進} をバイト列に、{"f": 小数} を小数に。"""
+    if not isinstance(value, dict):
+        return value
+    return float(value["f"]) if "f" in value else bytes.fromhex(value["b"])
 
 
 def make_db(path: Path, statements) -> None:
@@ -1320,9 +1322,443 @@ def pena_master(rng, many):
     return {"bases": enc(bases), "whos": whos, "runs": runs, "odd": odd, "acts": enc(acts), "csvs": {k: v.hex() for k, v in csvs.items()}, "reads": reads, "texts": texts}
 
 
+# ==================================================================
+# ペ3・ペ4 入力の状態・状態DB・設定・配布設定・手本
+# ==================================================================
+PENA_LOCAL = "PackingPenaLabel"
+JSON_REASON = r"(?:Expecting|Extra data|Unterminated|Invalid)[\w ',\\]*: line \d+ column \d+ \(char \d+\)|[a-zA-Z][\w `',:\\]* at line \d+ column \d+"
+
+
+def placed(value, root):
+    """試験のフォルダと時刻・JSON の読めない理由を印に、道の区切りを / に。"""
+    once = json.dumps(str(root))[1:-1]
+    text = json.dumps(enc(value), ensure_ascii=False).replace(json.dumps(once)[1:-1], "<W>").replace(once, "<W>")
+    text = re.sub(r'<W>[^"（(）)]*', lambda m: m.group().replace("\\" * 4, "/").replace("\\" * 2, "/"), text)
+    text = re.sub(r"20\d\d-\d\d-\d\d \d\d:\d\d:\d\d", "<いま>", text)
+    # 手元の写しの場所と名前(実行のたびに変わる)
+    text = re.sub(r'([^"]*cpt_src_[^"/\\]*[/\\]+)?(?:[0-9a-f]+|copy)_\d+\.(?:sqlite3|db)', "<写し>", text)
+    return json.loads(re.sub(JSON_REASON, "<JSON>", text))
+
+
+def pena_state(rng, many):
+    from modules.packing_pena_label.app.models import FormState
+    from modules.packing_pena_label.app.repositories.sqlite_store import Store, is_network_path
+    from modules.packing_pena_label.app.services import validation as V
+    pick = rng.choice
+
+    # ---- 入力の状態
+    odd = [None, "", "1", " 2 ", "4", "TIP950", "TIP1000", "x", "1000", "３"]     # 画面からも状態DB からも、文字だけが来る
+    four = lambda: pick([None, {}, {str(i): pick(odd) for i in rng.sample(range(1, 6), 3)}])   # noqa: E731
+    names = ["tip", "tipNote", "lotNo", "lotKensa", "kensaNo", "weight1", "weight2", "lblKensaNo", "lblSize1", "lblWeight1", "lblSize2", "lblWeight2"]
+    forms = []
+    for i in range(20000 if many else 250):
+        d = {"selectedOb": pick([0, 0, 1, 2, 7, 8, 14, 15, 16, 101, None, "3", 2.0]), "selectedCb": pick([0, 0, 0, 1, 3, 7, None]), "namedCb": pick([False, False, True, None, 1])}
+        d.update({k: pick(odd[1:] if k == "tip" else odd) for k in names if rng.random() < 0.6})
+        d.update({k: four() for k in ("coilH", "nw", "gw", "ta") if rng.random() < 0.6})
+        try:
+            st = FormState.from_dict(d if i else {})
+            got = [st.to_dict(), st.all_coil_empty(), V.check_weight_inputs(st), V.validate_settings(st)]
+        except Exception:                           # noqa: BLE001
+            got = {"err": True}
+        forms.append([enc(d if i else {}), enc(got)])
+    pool = "AB12 0-_ー・.:/ａＢ１２３ｱア漢9Z\n　+eE%"
+    texts = ["", "NAB123", "NAB1234", "NA1B2C3", "N1234567", "TA1234", "TAB12 34", "A123B4", "AB12C34", "AB123C4", "Ａ12", "1000", "1,000", "1.5", ".", "-1", "1e3", "４５", "inf", "nan", " 12 "]
+    texts += ["".join(pick(pool) for _ in range(rng.randrange(1, 10))) for _ in range(20000 if many else 300)]
+    texts += ["".join([pick("NTABK0"), pick("AB01"), *(pick("0129AB") for _ in range(rng.randrange(3, 7)))]) for _ in range(20000 if many else 300)]
+    checks = [[t, enc([V.is_lot_no(t), V.normalize_kensa_no(t), V.validate_kensa_no(t), V.validate_kensa_no(V.normalize_kensa_no(t)), answer(V.weight_number, t),
+                       V.filter_alnum_upper(t), V.filter_numeric_text(t), V.filter_coil_text(t)])] for t in texts]
+
+    # ---- 状態DB
+    work = Path(tempfile.mkdtemp(dir=_WORK))
+    acts = [["header", 1], ["all_tare"], ["kv", "無い"], ["log", 5]]
+    payloads = [{"a": 1, "あ": [1.5, None, True]}, [], "文字\n\"", 0, {"b": {"c": 1e16}}, None]
+    for _ in range(4000 if many else 160):
+        ob = rng.randrange(1, 4)
+        acts.append(pick([["set_header", ob, pick(["", "NAB123"]), pick(["", "1000kg"]), pick(["K", "ｱ'\""])], ["header", ob],
+                          ["put", ob, [[rng.randrange(1, 5), rng.randrange(1, 5), pick(["", "x", "あ\n"])] for _ in range(rng.randrange(0, 4))]],
+                          ["clear", ob, pick([[], [[1, 1], [2, 3]]])], ["cell", ob, 1, 1], ["cells", ob], ["tare", rng.randrange(1, 5), pick(payloads)],
+                          ["all_tare"], ["clear_tare"], ["set_kv", pick("ab"), pick(payloads)], ["kv", pick("abc")], ["del_kv", pick("ab")],
+                          ["add_log", pick(["計算", "印刷画面"]), pick(["", "題"]), pick(payloads)], ["log", rng.randrange(0, 6)], ["close"]]))
+    store = Store(str(work / "state.sqlite3"))
+    steps = []
+    for act in acts:
+        what, a = act[0], act[1:]
+        got = {"header": lambda: store.get_sheet_header(*a), "set_header": lambda: store.set_sheet_header(*a),
+               "put": lambda: store.put_cells(a[0], {(r, c): v for r, c, v in a[1]}), "clear": lambda: store.clear_cells(a[0], [tuple(x) for x in a[1]]),
+               "cell": lambda: store.get_cell(*a),
+               "cells": lambda: [[r, c, v] for (r, c), v in store.get_cells(*a).items()], "tare": lambda: store.set_tare(*a),
+               "all_tare": lambda: [[k, v] for k, v in store.all_tare().items()], "clear_tare": store.clear_tare, "set_kv": lambda: store.set_kv(*a),
+               "kv": lambda: store.get_kv(*a), "del_kv": lambda: store.del_kv(*a), "add_log": lambda: store.add_log(*a), "log": lambda: store.recent_log(*a),
+               "close": store.close}[what]()
+        steps.append([enc(act), placed(got, work)])
+    store.close()
+    conn = sqlite3.connect(work / "state.sqlite3")
+    dump = [[name, sql] for name, sql in conn.execute("SELECT name, sql FROM sqlite_master ORDER BY name")]
+    raw = {t: [[enc(v) for v in r] for r in conn.execute(f"SELECT * FROM {t} ORDER BY 1, 2, 3")] for t in ("sheet_state", "sheet_cell", "tare_result", "kv_store", "work_log")}
+    conn.close()
+    nets = [[t, is_network_path(t)] for t in (r"\\srv\x", "//srv/x", "", "a", r"\x")]
+    return {"forms": forms, "texts": checks, "steps": steps, "dump": dump, "rows": placed(raw, work), "nets": nets}
+
+
+def pena_settings(rng, many):
+    from common import app_config, dist_settings
+    from modules.packing_pena_label.app import config as C
+    from modules.packing_pena_label.app.services import csv_sample, distribution as D, settings as S
+    pick = rng.choice
+    root = ROOT / "modules" / "packing_pena_label"
+    shipped = {"app_id": "x", "version": "9", "aim_ref_path": "<W>/共有", "prefer_access": True, "port": "8000", "label_scale_pct": 99, "知らない": 1,
+               "access_timeout_sec": "読めない", "monitor_level": 2, "visible_sizes": ["a"], "line_name": None}
+    first = {"pena/config/app.json": json.dumps(shipped, ensure_ascii=False), "pena/data/資材重量.csv": (root / "data" / "資材重量.csv").read_text(encoding="utf-8-sig"),
+             "pena/data/型番.csv": "見出し,b\r\n1,2\r\n\r\n3,4", "共有/梱包資材マスタ.accdb": "x", "共有/a.csv": "x", "べつ/読む.txt": "x", "べつ/m.sqlite3": "x"}
+    own = f"local/{PENA_LOCAL}/config/local.json"
+    dist = "app/配布設定/packing_pena_label/設定.json"
+    good = {"format": 1, "created_at": "2026-01-01 00:00:00", "created_on": "PC-A", "settings": {
+        "aim_ref_path": "<W>/べつ/", "port": 9000, "test_mode": "on", "label_scale_pct": "101.5", "db_idle_close_sec": "x", "知らない": 1, "record_format": "both", "line_name": ""}}
+    values = {"": ["", None, " ", "x", 1, True, 2.5, [], "<W>/無い", "a" * 5], "bool": [True, False, "on", "TRUE", " 1 ", "0", 0, 1, None, "はい"],
+              "int": [0, 1, "12", " 30 ", "1.9", "-3", "99999999", "1e2", "nan", "abc", "", None, True, 7.5, "１２", 1000, 120],
+              "float": [0, "0.5", "-1.25", 100, 99, 99.0, "101", "1e400", "", None, "50", 1000, -30, "x"], "choice": ["csv", "both", " jsonl ", "x", "", None, 0],
+              "dir": ["<W>/共有", "<W>/共有/", "<W>/べつ", "<W>/無い", "<W>/app/中", "<W>/app", "<W>/べつ/読む.txt", "", " ", None, "C:\\", "/", "///", "x", 5],
+              "file": ["<W>/共有/a.csv", "<W>/べつ/読む.txt", "<W>/べつ", "<W>/無い.csv", '"<W>/共有/a.csv"', "", None]}
+    specs = {s.key: s for s in S.SETTINGS}
+
+    def a_value(key):
+        s = specs.get(key)
+        if s is None:
+            return 1
+        pool = values.get(s.kind, values[""])
+        return pick([c[0] for c in s.choices]) if s.choices and rng.random() < 0.5 else pick(pool)
+    keys = list(specs)
+    fixed = [["config"], ["describe"], ["summary"], ["start"], ["reset"], ["save", {}], ["save", {"無い": 1}], ["export", ["line_name"]], ["export", []], ["export", ["無い", "x"]],
+             ["save", {"line_name": " L1 ", "port": 1, "test_mode": True}], ["save", {"line_name": "L1", "test_mode": "0"}], ["describe"], ["export", ["line_name", "aim_ref_path", "db_idle_close_sec", "test_mode", "record_dir", "port"]],
+             ["summary"], ["export", ["line_name", "aim_ref_path"]], ["save", {"line_name": "L2"}], ["start"], ["reapply"], ["config"], ["remove"], ["summary"], ["remove"], ["reapply"],
+             ["put", dist, json.dumps(good, ensure_ascii=False)], ["summary"], ["start"], ["config"], ["start"], ["reapply"], ["describe"], ["summary"],
+             ["put", dist, "{壊れ"], ["summary"], ["start"], ["put", dist, '{"format": 2, "settings": {"port": 1}}'], ["summary"], ["put", dist, '{"format": 1, "settings": {"x": 1}}'], ["start"],
+             ["put", dist, "\ufeff" + json.dumps(good, ensure_ascii=False)], ["put", own, "{壊れ"], ["config"], ["start"], ["reapply"], ["save", {"line_name": "x"}], ["export", ["line_name"]], ["reset"], ["reset"],
+             ["put", own, "[1]"], ["save", {"line_name": "x"}], ["put", own, '{"_x": 1, "port": true, "material_refresh_sec": 5.9, "prefer_access": "no", "label_offset_x_mm": "1", "app_name": 5, "visible_sizes": null}'],
+             ["config"], ["describe"], ["save", {"aim_ref_path": "<W>/共有/"}], ["save", {"aim_ref_path": "<W>/無い"}], ["save", {"record_dir": "<W>/app/記録"}],
+             *[["sample", k, v] for k in ("material_csv_file", "kataban_csv_file", "x") for v in ("", None, "<W>/出/a.csv", '"<W>/べつ/手本"', "<W>/べつ/手本.csv", "<W>/べつ", "<W>/べつ/b.CSV", "<W>/共有/a.csv", "<W>/べつ/c.txt")],
+             *[["check", k, v] for k in ("aim_ref_path", "record_dir", "material_csv_file", "kataban_csv_file", "label_stock_file", "port", "無い") for v in values["dir"] + values["file"]]]
+    runs = []
+    for n in range(60 if many else 4):
+        ops = fixed if n == 0 else [pick([
+            ["save", {k: a_value(k) for k in rng.sample(keys + ["無い"], rng.randrange(1, 4))}], ["save", {k: a_value(k) for k in rng.sample(keys, 1)}], ["check", pick(keys), pick(values["dir"] + values["file"])],
+            ["changed", {k: a_value(k) for k in rng.sample(keys + ["無い"], 6)}], ["export", rng.sample(keys, rng.randrange(1, 9))], ["reapply"], ["start"], ["summary"], ["describe"], ["config"], ["reset"],
+            ["put", dist, json.dumps({**good, "settings": {k: a_value(k) for k in rng.sample(keys, 5)}}, ensure_ascii=False)]]) for _ in range(40)]
+        w = Path(tempfile.mkdtemp(dir=_WORK)).resolve()
+        here = lambda v: json.loads(json.dumps(v, ensure_ascii=False).replace("<W>", json.dumps(str(w))[1:-1]))   # noqa: E731,B023
+        plant(w, first)
+        for text_file in w.rglob("*.json"):
+            text_file.write_text(text_file.read_text(encoding="utf-8").replace("<W>", json.dumps(str(w))[1:-1]), encoding="utf-8")
+        (w / "app").mkdir(exist_ok=True)
+        steps, before = [], {}
+        with mock.patch.object(C, "ROOT_DIR", str(w / "pena")), mock.patch.object(C, "local_app_dir", lambda *_: str(w / "local" / PENA_LOCAL)), \
+                mock.patch.object(app_config, "APP_ROOT", w / "app"), mock.patch.object(dist_settings, "APP_ROOT", w / "app"), mock.patch.object(D, "DIR", w / "app" / "配布設定" / "packing_pena_label"), \
+                mock.patch.object(D, "_default_out", lambda: "<既定>"), mock.patch("platform.node", return_value="PC-A"), mock.patch.object(S, "password_ok", lambda p: p == "合"), \
+                mock.patch.dict(os.environ, {k: v for k, v in os.environ.items() if not k.startswith("PPL_")}, clear=True), mock.patch.object(sys, "stderr", open(os.devnull, "w")):  # noqa: SIM115
+            for op in ops:
+                cfg = C.load_config()
+                cfg.url_prefix = "/pena"
+                what, a = op[0], here(op[1:])
+                if what == "put":
+                    text = op[2].replace("<W>", json.dumps(str(w))[1:-1])
+                    (w / a[0]).parent.mkdir(parents=True, exist_ok=True)
+                    (w / a[0]).write_text(text, encoding="utf-8", newline="")
+                    got = None
+                elif what == "config":
+                    skip = ("version", "build", "app_name")
+                    got = [{k: v for k, v in cfg.to_dict().items() if k not in skip}, {k: v for k, v in cfg.sources.items() if k not in skip and v != "default"}, cfg.accdb_path, cfg.export_dir, cfg.size_master_path]
+                else:
+                    try:
+                        got = {"save": lambda: S.save(a[0], cfg), "check": lambda: S.check_input(cfg, *a), "describe": lambda: S.describe(cfg),       # noqa: B023
+                               "changed": lambda: S.changed_path_keys(a[0], cfg), "reset": lambda: S.reset(cfg), "summary": lambda: D.summary(cfg),         # noqa: B023
+                               "export": lambda: D.export("合", a[0], cfg).to_dict(), "remove": lambda: D.remove("合").to_dict(), "start": lambda: D.apply_on_start(cfg).to_dict(),   # noqa: B023
+                               "reapply": lambda: D.reapply("合", cfg).to_dict(), "sample": lambda: csv_sample.write_sample(cfg, *a)}[what]()           # noqa: B023
+                    except Exception as exc:        # noqa: BLE001 - 思わず止まるところも同じか
+                        got = {"err": True} if many else {"err": type(exc).__name__}
+                files = {k: v for k, v in tree(w).items() if k not in first or first[k] == "x" and v != "x"}
+                files, now = None if placed(files, w) == before else placed(files, w), placed(files, w)
+                before = now
+                steps.append([op, placed(got, w), files])
+        runs.append(steps)
+    return {"first": first, "runs": runs}
+
+
+def pena_lookup(rng, many):
+    """ロット番号から検査番号・コイル外径を引き、近いチップボールを選ぶ。"""
+    from common import source_copy
+    from common import source_db as shared_db
+    from modules.packing_details.meisai import config as MC, lot_lookup, source_db as details_db
+    from modules.packing_material_calculation.coil_tool import config as CC
+    from modules.packing_pena_label.app.services import coil_outer
+    pick = rng.choice
+    lots = ["NAB101", "NAB102", "TA1", "L9"]
+    firsts = {"仕掛ロット": "SIKALOT.sqlite3", "仕掛引当": "SIKAHIKI.sqlite3", "仕掛受注": "SIKAODR.sqlite3"}
+    old = ["ﾛｯﾄ番号", "BOX設計_縦割数", "BOX設計_横割数", "BOX実績_作業開始_日付"]
+    shapes = [["ﾛｯﾄ番号", "検査番号"], ["ﾛｯﾄ番号", "検査ＮＯ", "x"], ["ﾛｯﾄ番号", "ｹﾝｻ番号"], ["ﾛｯﾄ番号", "検査日", "検品"], ["ﾛｯﾄ番号"], ["番号"],
+              [*old, "BOX実績_ｺｲﾙ内径", "BOX実績_ｺｲﾙ肉厚"], [*old, "BOX実績_ｺｲﾙ内径", "BOX実績_ｺｲﾙ肉厚", "検番"], ["ﾛｯﾄ番号", "BOX実績_ｺｲﾙ内径", "BOX実績_ｺｲﾙ肉厚"], old]
+    cells = {"ﾛｯﾄ番号": [*lots, " NAB101 ", "nab101", None], "BOX実績_作業開始_日付": ["2026/01/05", "2026/11/02", "2025/3/1", "", None], "BOX実績_ｺｲﾙ内径": [508, 400.5, "508", " 300 ", 0, None, "x"],
+             "BOX実績_ｺｲﾙ肉厚": [100, 80.25, "120", 221, 0, "", None, 246]}
+    kensa = ["0000000000", "K123", " k9 ", "", None, 0, 12, "００", 1.5]
+
+    def a_file():
+        if rng.random() < 0.06:
+            return "これは DB ではありません" * 40
+        out = []
+        for table in rng.sample(["仕掛", "SIKA", "別"], pick([1, 1, 1, 2])):
+            cols = pick(shapes)
+            out.append([f"CREATE TABLE \"{table}\" ({', '.join(chr(34) + c + chr(34) for c in cols)})"])
+            for _ in range(rng.randrange(0, 9)):
+                out.append([f"INSERT INTO \"{table}\" VALUES ({', '.join('?' * len(cols))})", *(enc(pick(cells.get(c, kensa))) for c in cols)])
+        return out
+    runs = []
+    for _ in range(110 if many else 30):
+        w = Path(tempfile.mkdtemp(dir=_WORK)).resolve()
+        for d in ("台帳", "梱包課", "第2", "アプリ"):
+            (w / d).mkdir()
+        two = rng.random() < 0.7
+        ls4 = pick(["LS4LOT.sqlite3", "LS4LOT.sqlite3", "実績_LS4", "LS4.sqlite3"])
+        renamed = pick([{}, {"仕掛当工程": "実績2.sqlite3"}, {"仕掛ロット": "ロット2", "仕掛当工程": "LS4.sqlite3"}])
+        seconds = {**firsts, "仕掛当工程": ls4, **renamed}
+        results = [["梱包課", pick(["LS4LOT.sqlite3", "LS4LOT", "実績_R.sqlite3"])], pick([None, ["第2", pick(["LS4LOT", "実績_R", "実績2.sqlite3"])]])]
+        names = [("台帳", n) for n in firsts.values()] + [("梱包課", ls4), ("梱包課", "実績_R.sqlite3"), ("アプリ", "SIKALOT.sqlite3"), ("アプリ", "LS4LOT.sqlite3")] + [("第2", n) for n in seconds.values()] + [("第2", "実績_R.db")]
+        names = [f"{d}/{n if '.' in n else n + '.sqlite3'}" for d, n in names]
+        ops = [["file", n, a_file()] for n in dict.fromkeys(names) if rng.random() < 0.65]
+        for _ in range(3):
+            ops += [["lookup", pick([*lots, " nab101 ", ""]), rng.random() < 0.8] for _ in range(4)] + [["choose", pick([*lots, " NAB101", ""]), pick(["TIP950", "TIP750", "", "x"])] for _ in range(4)]
+            ops += [pick([["gone", pick(["台帳", "梱包課", "第2"])], ["back"], ["file", pick(names), a_file()], ["rm", pick(names)]]) for _ in range(2)]
+        ops += [["back"], ["copies"], ["lookup", "NAB101", True]]
+        steps = []
+        there = lambda p: p if p.exists() else None     # noqa: E731
+        with mock.patch.object(MC, "APP_DIR", w / "アプリ"), mock.patch.object(MC, "lot_db_dir", lambda: w / "台帳"), mock.patch.object(MC, "konpo_db_dir", lambda: w / "梱包課"), \
+                mock.patch.object(MC, "konpo_db_files", lambda: {"仕掛当工程": ls4}), mock.patch.object(MC, "lot_db_dir2", lambda: w / "第2" if two else None), mock.patch.object(MC, "lot_db2_files", lambda: seconds), \
+                mock.patch.object(CC, "konpo_db_dir", lambda: w / results[0][0]), mock.patch.object(CC, "konpo_db_file", lambda: results[0][1]), \
+                mock.patch.object(CC, "lot_db_dirs", lambda: [w / "台帳"] + ([w / results[1][0]] if results[1] else [])), mock.patch.object(CC, "ls4_db2_file", lambda: results[1][1] if results[1] else ""), \
+                mock.patch.object(coil_outer, "SOURCES_TTL_SEC", 0), mock.patch.object(shared_db, "LOCATE_WAIT_SEC", 0), mock.patch.object(shared_db, "LOCATE_REMEMBER_SEC", 0), \
+                mock.patch.object(details_db, "LOCATE_WAIT_SEC", 0):
+            for op in ops:
+                what, a, got = op[0], op[1:], None
+                if what == "file":
+                    if (w / a[0]).parent.exists():
+                        (w / a[0]).unlink(missing_ok=True)
+                        if isinstance(a[1], str):
+                            (w / a[0]).write_text(a[1], encoding="utf-8")
+                        else:
+                            make_db(w / a[0], a[1])
+                elif what == "rm":
+                    (w / a[0]).unlink(missing_ok=True)
+                elif what == "gone":
+                    if there(w / a[0]):
+                        (w / a[0]).rename(w / (a[0] + "_無い"))
+                elif what == "back":
+                    for d in w.glob("*_無い"):
+                        d.rename(w / d.name[:-3])
+                elif what == "lookup":
+                    got = lot_lookup.lookup(a[0], kensa=a[1])
+                elif what == "copies":
+                    got = lot_lookup.refresh_copies()
+                else:
+                    got = list(coil_outer.choose(a[0].strip(), a[1]))
+                steps.append([op, placed(enc(got), w)])
+        runs.append({"ls4": ls4, "second": [two, seconds], "results": results, "steps": steps})
+        source_copy.forget()
+    tips = [[enc(v), coil_outer.nearest_tip(v)] for v in [0.0, 700.0, 850.0, 1025.0, 1e9, *(rng.uniform(500, 1400) for _ in range(40)), *(float(rng.randrange(600, 1300)) for _ in range(60))]]
+    return {"runs": runs, "tips": tips}
+
+
+def pena_all_size(rng, many):
+    """全サイズのラベルと、計算・印刷の記録のファイル。"""
+    from modules.packing_pena_label.app.repositories.sqlite_store import Store
+    from modules.packing_pena_label.app.routes.api import ApiRoutes
+    from modules.packing_pena_label.app.services import all_size as A
+    pick = rng.choice
+    names = ["0.6×80×Coil", "1.0×63.0×Coil", "2.0×100", "あ"]
+
+    def csv_of():
+        head = pick(["サイズ名,記号,型番,備考", "サイズ名,記号,型番,備考", "記号,型番,サイズ名", "サイズ名,型番,型番", "x,y", " サイズ名,記号,型番"])
+        return head + "\r\n" + "".join(",".join(pick([*names, "", " ", "K1", " 2 ", '"a,b"']) for _ in range(rng.randrange(1, 6))) + "\r\n" for _ in range(rng.randrange(0, 7)))
+
+    def db_of():
+        if rng.random() < 0.15:
+            return "壊れた DB" * 200
+        cols = pick([["サイズ名", "記号", "型番", "備考"], ["型番", "サイズ名"], ["x"]])
+        table = pick(["型番", "型番", "型番", "別"])
+        return [[f"CREATE TABLE \"{table}\" ({', '.join(cols)})"], *([f"INSERT INTO \"{table}\" VALUES ({', '.join('?' * len(cols))})", *(enc(pick([*names, None, "", " K ", 5, 1.5])) for _ in cols)] for _ in range(rng.randrange(0, 6)))]
+    weights = ["", "", "1000", "980.5", " ", "-", "0", "1,000", "x"]
+    runs = []
+    for _ in range(300 if many else 60):
+        w = Path(tempfile.mkdtemp(dir=_WORK)).resolve()
+        where = [str(w / "k.csv"), pick(["", str(w / "m.sqlite3"), str(w / "m.sqlite3")])]
+        ops = [["csv", csv_of()], *([["db", db_of()]] if rng.random() < 0.6 else []), ["open"], ["rows"]]
+        for _ in range(12):
+            combo = pick([*names, "", "無い"])
+            good = rng.random() < 0.6
+            ops.append(pick([["submit", combo, pick(["N6X0945", "H5Z1404", "n6x0945"] if good else ["", "x", "Ｋ1", "K123"]), pick([True, False] if good else [None, True, False]), [pick(weights[:4] if good else weights) for _ in range(4)]]] * 5
+                            + [["targets", combo], ["targets", combo], ["drift", combo], ["drift", combo], ["sheet", combo + "1"], ["prepare", combo], ["state"], ["refresh"], ["csv", csv_of()], ["db", db_of()], ["rm"], ["rows"]]))
+        store = Store(str(w / "state.sqlite3"))
+        svc, steps = None, []
+        for op in ops:
+            what, a, got = op[0], op[1:], None
+            if what in ("csv", "db"):
+                path = w / {"csv": "k.csv", "db": "m.sqlite3"}[what]
+                path.unlink(missing_ok=True)
+                if isinstance(a[0], str):
+                    path.write_text(a[0], encoding="utf-8-sig" if what == "csv" else "utf-8", newline="")
+                else:
+                    make_db(path, a[0])
+            elif what == "rm":
+                (w / "m.sqlite3").unlink(missing_ok=True)
+            elif what == "open":
+                svc = A.AllSizeService(store, *where)
+            elif what == "rows":
+                got = [svc.master.rows, svc.master.source, svc.master.kind]
+            elif what == "submit":
+                got = svc.submit(a[0], a[1], a[2], *a[3])
+            elif what in ("prepare", "targets"):
+                fn = {"prepare": ApiRoutes._all_size_prepare, "targets": ApiRoutes._all_size_print_targets}[what]
+                got = fn(mock.Mock(wf=mock.Mock(all_size=svc)), {"comboText": a[0]})
+            else:
+                got = {"drift": svc.kataban_drift, "sheet": svc.get_sheet, "state": svc.load_state, "refresh": svc.refresh}[what](*a)
+            steps.append([op, placed(enc(got), w)])
+        store.close()
+        runs.append({"db": bool(where[1]), "steps": steps})
+    areas = [[t, list(A.blocks_in_area(t))] for t in ("$A$1:$BJ$186", "a1:bj93", "$A$94:$BJ$186", "", "x")]
+    return {"runs": runs, "areas": areas}
+
+
+def pena_workflow(rng, many):
+    """サイズを選ぶ → 重量反映 → 風袋計算・羅列計算 → 印刷・記録 の流れ。"""
+    from common import source_copy
+    from common import source_db as shared_db
+    from modules.packing_details.meisai import config as MC
+    from modules.packing_material_calculation.coil_tool import config as CC
+    from modules.packing_pena_label.app import config as C
+    from modules.packing_pena_label.app.repositories.material_repo import MaterialRepository
+    from modules.packing_pena_label.app.repositories.sqlite_store import Store
+    from modules.packing_pena_label.app.routes.api import ApiRoutes
+    from modules.packing_pena_label.app.services import coil_outer, work_record as WR
+    from modules.packing_pena_label.app.services.size_master import SizeMaster
+    from modules.packing_pena_label.app.services.workflow import Workflow
+    pick = rng.choice
+    data = ROOT / "modules" / "packing_pena_label" / "data"
+    csv_text = (data / "資材重量.csv").read_text(encoding="utf-8-sig")
+    rows = [r.split(",") for r in csv_text.split("\n")[1:] if r.strip()]
+    base = [['CREATE TABLE "資材重量" ("管理番号" INTEGER, "梱包資材名" TEXT, "単位質量" TEXT, "係数" TEXT)'], *[['INSERT INTO "資材重量" VALUES (?,?,?,?)', int(r[0]), *(c.strip() for c in r[1:4])] for r in rows],
+            ['CREATE TABLE "ラベル台紙一覧" ("管理番号" INTEGER, "シート名" TEXT, "型番" TEXT)'], ['INSERT INTO "ラベル台紙一覧" VALUES (1, \'1.0mm×73mm　丈1\', \'K-1\')'],
+            ['CREATE TABLE "ペナラベル追加サイズ" ("管理番号" INTEGER, "サイズ名" TEXT, "巾" REAL, "型番" TEXT, "記号" TEXT, "備考" TEXT, "登録日時" TEXT)'],
+            *[['INSERT INTO "ペナラベル追加サイズ" VALUES (?,?,?,?,?,?,?)', *r] for r in [(15, "1.2mm×45.0mm", {"f": "45.0"}, "EX", "x", "", "前"), (17, "0.8mm×53.5mm-B", {"f": "53.5"}, "EY", "y", "b", "前")]],
+            ['CREATE TABLE "型番" ("サイズ名" TEXT, "記号" TEXT, "型番" TEXT, "備考" TEXT)'], ['INSERT INTO "型番" VALUES (\'2.0×100\', \'z\', \'KT\', \'\')']]
+    cols = ["ﾛｯﾄ番号", "検査番号", "BOX設計_縦割数", "BOX設計_横割数", "BOX実績_作業開始_日付", "BOX実績_ｺｲﾙ内径", "BOX実績_ｺｲﾙ肉厚"]
+    slips = [[f"CREATE TABLE \"仕掛\" ({', '.join(chr(34) + c + chr(34) for c in cols)})"],
+             *[['INSERT INTO "仕掛" VALUES (?,?,?,?,?,?,?)', *r] for r in [("N6X0945", "K1", 1, 1, "2026/01/05", 508, 221), ("H5Z1404", "H670129", 1, 1, "2026/01/05", 508, 180), ("L3", "0000", 1, 1, "", None, 1), ("H670129", "", 1, 1, "", 400, 250)]]]
+    edits = [["UPDATE \"資材重量\" SET \"単位質量\" = '0.4' WHERE \"管理番号\" = 1"], ["UPDATE \"資材重量\" SET \"係数\" = '1.1' WHERE \"管理番号\" IN (2, 3)"], ["UPDATE \"資材重量\" SET \"単位質量\" = '9', \"係数\" = '2'"],
+             ["DELETE FROM \"資材重量\" WHERE \"管理番号\" = 21"], ["UPDATE \"資材重量\" SET \"単位質量\" = '重い' WHERE \"管理番号\" IN (4, 7)"], ["DELETE FROM \"資材重量\""], ["DROP TABLE \"資材重量\""],
+             ["UPDATE \"ラベル台紙一覧\" SET \"型番\" = 'K-9', \"シート名\" = '1.0mm×73mm　丈1'"], ["UPDATE \"ラベル台紙一覧\" SET \"型番\" = ''"], ["DELETE FROM \"ペナラベル追加サイズ\" WHERE \"管理番号\" = 15"], ["DELETE FROM \"ペナラベル追加サイズ\""],
+             ["UPDATE \"型番\" SET \"型番\" = 'KU'"]]
+    obs, kens = [1, 2, 3, 5, 6, 8, 11, 13, 14, 15, 16, 17, 99], ["N6X0945", "h670129", "TA1234", "", "x", "N6X0945"]
+
+    def current(good):
+        d = {"selectedOb": 0, "selectedCb": 0, "namedCb": False, "tip": pick(["TIP1000", "TIP950", "TIP820"]), "kensaNo": pick(["N6X0945", "H670129"]), "weight1": pick(["1000", "980.5"]), "weight2": pick(["1000", "870"]),
+             "coilH": {str(i): pick(["", "4", "12", "20"]) for i in range(1, 5)}}
+        how = rng.random()
+        if how < 0.55:
+            d["selectedOb"] = pick(obs)
+        elif how < 0.85:
+            d["selectedCb"] = pick([1, 2, 3, 5, 6, 8])
+        elif how < 0.95:
+            d["namedCb"] = True
+        if not good:
+            d.update({k: v for k, v in {"tip": pick(["", None, "x"]), "kensaNo": pick(kens), "weight1": pick(["", "-", "0", "1,000"]), "weight2": pick(["", "-", "abc"]), "coilH": pick([None, {}, {"1": "x", "3": " 7 "}, {"2": "0"}])}.items() if rng.random() < 0.4})
+        return d
+
+    def flow():
+        cur = current(True)
+        prints = [["print", p, q, False, ""] for p, q in (("/labels/print", [["ob", f"{cur['selectedOb'] or 1}"], ["ob", "2,x, 7"]]), ("/tare/print", []), ("/list", []), ("/tare", [["a", "b"]]))]
+        chosen = ["size", cur["selectedOb"], cur] if cur["selectedOb"] else ["check", cur["selectedCb"], cur["namedCb"], cur]
+        view = [["view", cur["selectedOb"] or 5], ["stale"], pick(prints)]
+        return [chosen, ["weight", cur], ["tare", cur], *view, ["targets", cur], ["list", cur], pick(prints), ["quick", cur, pick([{"f": "4.0"}, {"f": "0.0"}, {"f": "12.5"}])],
+                pick([["edit", pick(edits)], ["weight", dict(cur, kensaNo=pick(kens))], ["lot", cur, pick(["N6X0945", " h5z1404 ", "L3", "無い", ""])], ["gone"], ["state"]]), *view, ["tare", cur], ["list", cur], ["back"]]
+
+    def odd():
+        cur = pick([None, {}, current(False), current(True)])
+        return pick([["size", pick(obs), cur], ["check", pick([1, 3, 6, 8, 9, 40]), rng.random() < 0.2, cur], ["weight", cur], ["weight", cur], ["tare", cur], ["tare", cur], ["list", cur], ["clear", cur], ["targets", cur], ["quick", cur, {"f": "3.0"}],
+                     ["lot", cur, pick(["N6X0945", "H5Z1404", "L3"])], ["view", pick(obs)], ["stale"], ["refresh"], ["edit", pick(edits)], ["gone"], ["back"], ["put", {k: pick(["", "1", "x"]) for k in ("tip", "lblWeight1", "kensaNo")}],
+                     ["print", pick(["/labels/print", "/labels/sheet", "/tare", "/list/print", "/all-size/print", "/x"]), [["ob", pick(["1", "13,14", "", "15"])], ["combo", "2.0×100"]], rng.random() < 0.5, pick(["", "理由"])],
+                     ["all", "2.0×100", "N6X0945", pick([True, False]), ["100", "", "5", ""]]])
+    runs = []
+    for n in range(36 if many else 9):
+        w = Path(tempfile.mkdtemp(dir=_WORK)).resolve()
+        test_mode, fmt = n % 3 == 1, ["csv", "both", "jsonl"][n % 3]
+        source = pick(["db", "db", "db", "csv", "both"]) if n else "db"
+        ops = [["state"], *(op for _ in range(2) for op in flow())] if n % 2 == 0 else [odd() for _ in range(26)]
+        for d in ("台帳", "梱包課", "アプリ"):
+            (w / d).mkdir()
+        make_db(w / "梱包課" / "LS4LOT.sqlite3", slips)
+        make_db(w / "m.sqlite3", base)
+        plant(w, {"m.csv": csv_text, f"local/{PENA_LOCAL}/config/local.json": json.dumps({
+            "material_db_file": "" if source == "csv" else str(w / "m.sqlite3"), "material_csv_file": "" if source == "db" else str(w / "m.csv"), "kataban_csv_file": str(w / "k.csv"), "line_name": " L1 ", "test_mode": test_mode,
+            "record_dir": str(w / "記録"), "record_format": fmt, "quick_height_width_override": {"73.0": 80}, "material_refresh_sec": 0, "prefer_access": False}, ensure_ascii=False)})
+        results = [["梱包課", "LS4LOT"], None]
+        steps, before = [], {}
+        with mock.patch.object(MC, "APP_DIR", w / "アプリ"), mock.patch.object(MC, "lot_db_dir", lambda: w / "台帳"), mock.patch.object(MC, "konpo_db_dir", lambda: w / "梱包課"), \
+                mock.patch.object(MC, "konpo_db_files", lambda: {"仕掛当工程": "LS4LOT.sqlite3"}), mock.patch.object(MC, "lot_db_dir2", lambda: None), \
+                mock.patch.object(CC, "konpo_db_dir", lambda: w / "梱包課"), mock.patch.object(CC, "konpo_db_file", lambda: "LS4LOT"), mock.patch.object(CC, "lot_db_dirs", lambda: [w / "台帳"]), \
+                mock.patch.object(coil_outer, "SOURCES_TTL_SEC", 0), mock.patch.object(shared_db, "LOCATE_WAIT_SEC", 0), mock.patch.object(shared_db, "LOCATE_REMEMBER_SEC", 0), \
+                mock.patch.object(C, "local_app_dir", lambda *_: str(w / "local" / PENA_LOCAL)), mock.patch.object(WR, "versions", lambda: {"pena": "P", "app": "A", "stamp": "S"}), \
+                mock.patch.object(WR, "pc_name", lambda: "PC-A"), mock.patch.object(WR, "user_name", lambda: "U"), \
+                mock.patch.dict(os.environ, {k: v for k, v in os.environ.items() if not k.startswith("PPL_")}, clear=True):
+            cfg = C.load_config()
+            store = Store(str(w / "state.sqlite3"))
+            repo = MaterialRepository(accdb_dir=cfg.aim_ref_path, csv_path=cfg.material_csv_file, prefer_access=cfg.prefer_access, timeout_sec=5, refresh_sec=0, db_path=cfg.material_db_file)
+            wf = Workflow(store, SizeMaster(cfg.size_master_path), repo, cfg)
+            api = ApiRoutes.__new__(ApiRoutes)
+            api.wf = wf
+            for op in ops:
+                what, a = op[0], [dec(x) if isinstance(x, dict) and set(x) == {"f"} else x for x in op[1:]]
+                st = lambda cur: api._state_from({"current": cur})      # noqa: E731,B023
+                if what == "edit" or what in ("gone", "back"):
+                    here, away = w / "m.sqlite3", w / "m.away"
+                    if what == "edit" and here.exists():
+                        conn = sqlite3.connect(here)
+                        try:
+                            conn.execute(*a[0])
+                        except sqlite3.OperationalError:
+                            pass
+                        conn.commit()
+                        conn.close()
+                    elif what == "gone" and here.exists():
+                        here.rename(away)
+                    elif what == "back" and away.exists():
+                        away.rename(here)
+                    got = None
+                else:
+                    try:
+                        got = {"state": lambda: wf.load_state().to_dict(), "put": lambda: store.set_kv("form_state", dict(wf.load_state().to_dict(), **a[0])),     # noqa: B023
+                               "size": lambda: wf.select_size(st(a[1]), a[0]).to_dict(), "check": lambda: wf.select_checkbox(st(a[2]), a[0], named=a[1]).to_dict(),    # noqa: B023
+                               "weight": lambda: wf.apply_weight(st(a[0])).to_dict(), "tare": lambda: wf.calc_tare(st(a[0])).to_dict(), "list": lambda: wf.calc_list(st(a[0])).to_dict(),    # noqa: B023
+                               "clear": lambda: wf.clear_all(st(a[0])).to_dict(), "targets": lambda: wf.print_targets(st(a[0])).to_dict(), "quick": lambda: wf.quick_height(st(a[0]), a[1]).to_dict(),   # noqa: B023
+                               "lot": lambda: wf.lookup_lot(st(a[0]), a[1]).to_dict(), "view": lambda: wf.label_view(a[0]), "stale": lambda: [wf.calc_stale_info(), wf.tare_stale_info(), wf.list_stale_info()],     # noqa: B023
+                               "refresh": lambda: wf.refresh_label_sheets(True), "all": lambda: wf.all_size.submit(a[0], a[1], a[2], *a[3])["message"],    # noqa: B023
+                               "print": lambda: wf.record_print(a[0], {k: [v for kk, v in a[1] if kk == k] for k, _ in a[1]}, a[2], a[3]).to_dict()}[what]()    # noqa: B023
+                    except Exception:           # noqa: BLE001
+                        got = {"err": True}
+                if what in ("list", "view") and isinstance(got, dict) and len(str(got)) > 3000:
+                    got = {"digest": digest(placed(got, w))}
+                conn = sqlite3.connect(w / "state.sqlite3")
+                now = {t: placed([list(r) for r in conn.execute(f"SELECT * FROM {t} ORDER BY 1, 2, 3")], w) for t in ("sheet_state", "sheet_cell", "tare_result", "kv_store", "work_log")}
+                conn.close()
+                steps.append([op, placed(got, w), {t: digest(v) for t, v in now.items() if v != before.get(t)}, [r[1:4] for r in now["work_log"][len(before.get("work_log", [])):]]])
+                before = now
+            store.close()
+        files = {f"{d}/{k}": v for d in ("local", "記録") for k, v in tree(w / d).items() if "ペナラベル記録" in k}
+        runs.append({"config": [source, test_mode, fmt], "steps": steps, "files": placed({re.sub(r"_20\d\d-\d\d", "", k): v for k, v in files.items()}, w)})
+        source_copy.forget()
+    return {"base": base, "slips": slips, "csv": csv_text, "runs": runs}
+
+
 PARTS = {"土1_丸め.json": rounding, "土2_取り込み元.json": sources, "土3_手元.json": local_store, "土4_ログ.json": logs, "土5_設定.json": settings,
          "資1_員数.json": material, "資1_受注.json": orders, "ペ2_ラベル.json": pena_labels,
-         "ペ1_マスタ.json": pena_master}
+         "ペ1_マスタ.json": pena_master,
+         "ペ3_状態.json": pena_state, "ペ3_引き当て.json": pena_lookup, "ペ3_全サイズ.json": pena_all_size, "ペ3_流れ.json": pena_workflow, "ペ4_設定.json": pena_settings}
 
 
 def text_of(data) -> str:

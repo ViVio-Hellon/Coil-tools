@@ -252,6 +252,9 @@ impl SizeMaster {
         }
         n
     }
+    pub fn extra_rows(&self) -> &[ExtraSize] {
+        &self.extra_rows
+    }
 
     pub fn is_extra(&self, ob: i64) -> bool {
         self.extra_obs.contains(&ob)

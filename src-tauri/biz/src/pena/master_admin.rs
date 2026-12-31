@@ -60,7 +60,7 @@ pub(super) fn refuse<T>(kind: &'static str, message: impl Into<String>) -> Out<T
 }
 
 /// 書いている途中の失敗。もう断ると決めたものはそのまま
-enum Stop {
+pub(super) enum Stop {
     Said(Fail),
     Sql(String),
 }
@@ -348,6 +348,21 @@ pub(super) fn fill_who(conn: &Connection, mark: i64, who: &Who) -> rusqlite::Res
                  rusqlite::params![pc, who.line, who.user, who.mode, mark]).map(drop)
 }
 
+/// 編集履歴(新しい順)と、読めない理由。表がまだ無ければ空
+pub fn history(path: &str, limit: i64) -> (Vec<Map<String, J>>, String) {
+    if path.is_empty() || !Path::new(path).exists() {
+        return (vec![], "資材マスタ(SQLite)がありません".into());
+    }
+    let read = || query(&open_read(path)?, &format!("SELECT * FROM {} ORDER BY rowid DESC LIMIT ?", quote(HISTORY_TABLE)), &[limit.into()]);
+    match read() {
+        Ok(rows) => (rows.iter().map(|r| HISTORY_COLUMNS.iter().map(|c| (c.to_string(), json!(r.get(c).text_or_empty()))).collect()).collect(), String::new()),
+        Err(e) => {
+            let why = error_text(&e);
+            (vec![], if why.contains("no such table") { String::new() } else { format!("編集履歴を読めません: {why}") })
+        }
+    }
+}
+
 // ------------------------------------------------------------------ 書き
 /// 書く前の控え。取れなければ空(書くのは続ける)
 pub(super) fn backup(path: &str) -> String {
@@ -380,7 +395,7 @@ pub(super) fn begin(path: &str) -> Out<Connection> {
 }
 
 /// 1つのまとまりで書く。途中で断る・切れる・閉じると、何も書かなかったことになる
-fn write<T>(path: &str, failed: &str, work: impl FnOnce(&Connection) -> Result<T, Stop>) -> Out<T> {
+pub(super) fn write<T>(path: &str, failed: &str, work: impl FnOnce(&Connection) -> Result<T, Stop>) -> Out<T> {
     let conn = begin(path)?;
     let done = work(&conn).and_then(|v| Ok(conn.execute_batch("COMMIT").map(|()| v)?));
     done.map_err(|stop| match stop {
