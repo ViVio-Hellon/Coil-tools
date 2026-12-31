@@ -13,7 +13,7 @@ class Owner(unittest.TestCase):
         self.told = []
         for p in (mock.patch.object(rust_link, "_tell", lambda ev, **kw: self.told.append((ev, kw))),
                   mock.patch.object(rust_link, "_facts_kept", None),
-                  mock.patch.dict(os.environ, {"COIL_PACKING_TOOLS_RUST_PARTS": "統1,明1,明2,明3,明4"}),
+                  mock.patch.dict(os.environ, {"COIL_PACKING_TOOLS_RUST_PARTS": "統1,明1,明2,明3,明4,明5"}),
                   mock.patch.object(local_settings, "get", return_value=None),
                   mock.patch.object(app_config, "load", return_value={})):
             p.start()

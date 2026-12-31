@@ -104,6 +104,98 @@ fn now() -> String {
     crate::sqlite_toolkit::now_db_string()
 }
 
+fn previous(dir: &Path) -> PathBuf {
+    with_suffix(dir, ".前")
+}
+
+/// 置いてある配布設定を読む。`check` は、知らない鍵なら None、形が違えば理由(どの項目か付き)
+pub(crate) fn read_bundle(dir: &Path, button: &str, check: &dyn Fn(&str, &J) -> Option<Option<String>>) -> Result<Option<Bundle>, String> {
+    let again = "書き出し直してください。";
+    let path = dir.join(SETTINGS_NAME);
+    if !path.is_file() {
+        if dir.is_dir() {
+            let name = crate::source_copy::file_name(dir);
+            return Err(format!("{name} フォルダはありますが、{SETTINGS_NAME} がありません。"));
+        }
+        if previous(dir).join(SETTINGS_NAME).is_file() {
+            return Err(format!("前回の書き出しが途中で止まりました。前の配布設定は {} に残っています。\
+                                もう一度「{button}」を押してください。", previous(dir).display()));
+        }
+        return Ok(None);
+    }
+    let unread = |why: String| format!("{SETTINGS_NAME} を読めません（{why}）。{again}");
+    let text = std::fs::read_to_string(&path).map_err(|e| unread(reason(&e)))?;
+    let data: J = serde_json::from_str(text.strip_prefix('\u{feff}').unwrap_or(&text)).map_err(|e| unread(e.to_string()))?;
+    let format = data.get("format");
+    if !(format.and_then(J::as_f64) == Some(FORMAT as f64) || format == Some(&J::Bool(true))) {
+        return Err(format!("{SETTINGS_NAME} の形が違います（format が {FORMAT} ではありません）。{again}"));
+    }
+    let empty = Map::new();
+    let raw = match data.get("settings") {
+        Some(J::Object(o)) => o,
+        None | Some(J::Null | J::Bool(false)) => &empty,
+        Some(v) if v.as_str() == Some("") || v.as_f64() == Some(0.0) || v.as_array().is_some_and(Vec::is_empty) => &empty,
+        _ => return Err(format!("{SETTINGS_NAME} の settings の形が違います。{again}")),
+    };
+    let mut out = Bundle::default();
+    for (key, value) in raw.iter() {
+        match check(key, value) {
+            None => {}                                       // 知らない鍵は捨てる
+            Some(Some(why)) => out.skipped.push(why),
+            Some(None) => {
+                out.settings.insert(key.clone(), trimmed(value));
+            }
+        }
+    }
+    if out.settings.is_empty() {
+        let skipped = if out.skipped.is_empty() { String::new() }
+                      else { format!("（読まなかったもの: {}）", out.skipped.join(" / ")) };
+        return Err(format!("入っている項目がありません{skipped}。{again}"));
+    }
+    out.created_at = data.get("created_at").map_or(String::new(), py_str);
+    out.created_on = data.get("created_on").map_or(String::new(), py_str);
+    Ok(Some(out))
+}
+
+/// 書けなかった理由の文の作り方
+type Why = fn(&io::Error, &Path) -> String;
+
+/// 入れ替える。作ってから、前のものをよけ、新しいものを置き、よけたものを消す。**失敗しても前のものを壊さない**
+pub(crate) fn swap_folder(dir: &Path, settings: &Map<String, J>, at: &str, node: &str, readme: &str, why: Why) -> Result<(), String> {
+    let (staging, previous) = (with_suffix(dir, ".作成中"), previous(dir));
+    let said = |e: io::Error| why(&e, dir);
+    if !dir.exists() && previous.exists() {
+        std::fs::rename(&previous, dir).map_err(said)?;   // 前回ここで止まっていたら、まず戻す
+    }
+    let _ = std::fs::remove_dir_all(&staging);
+    let run = || -> Result<(), String> {
+        std::fs::create_dir_all(&staging).map_err(said)?;
+        let meta = json!({"format": FORMAT, "created_at": at, "created_on": node, "settings": settings});
+        write_text(&staging.join(SETTINGS_NAME), &dumps_indent(&meta, 2)).map_err(said)?;
+        let readme = format!("\u{feff}{}", os_text(readme));
+        std::fs::write(staging.join(README_NAME), readme).map_err(said)?;
+        let _ = std::fs::remove_dir_all(&previous);
+        let moved = dir.exists();
+        if moved {
+            std::fs::rename(dir, &previous).map_err(said)?;
+        }
+        std::fs::rename(&staging, dir).map_err(|e| {
+            let text = why(&e, dir);
+            match moved.then(|| std::fs::rename(&previous, dir)) {
+                Some(Err(again)) => format!("{text}。前の配布設定は {} に残っています（戻せませんでした: {}）",
+                                            previous.display(), why(&again, &previous)),
+                _ => text,
+            }
+        })
+    };
+    let done = run();
+    let _ = std::fs::remove_dir_all(&staging);
+    if done.is_ok() {
+        let _ = std::fs::remove_dir_all(&previous);
+    }
+    done
+}
+
 impl Distribution {
     /// 案内の文に出す置き場所。ツールのフォルダの中なら、そこからの道
     fn place(&self) -> String {
@@ -112,56 +204,11 @@ impl Distribution {
             Err(_) => self.dir.display().to_string(),
         }
     }
-    fn previous(&self) -> PathBuf {
-        with_suffix(&self.dir, ".前")
-    }
-
     /// 置いてある配布設定。無ければ `Ok(None)`、読めなければ理由
     pub fn load(&self) -> Result<Option<Bundle>, String> {
-        let again = "書き出し直してください。";
-        let path = self.dir.join(SETTINGS_NAME);
-        if !path.is_file() {
-            if self.dir.is_dir() {
-                let name = crate::source_copy::file_name(&self.dir);
-                return Err(format!("{name} フォルダはありますが、{SETTINGS_NAME} がありません。"));
-            }
-            if self.previous().join(SETTINGS_NAME).is_file() {
-                return Err(format!("前回の書き出しが途中で止まりました。前の配布設定は {} に残っています。\
-                                    もう一度「配布設定に書き出す」を押してください。", self.previous().display()));
-            }
-            return Ok(None);
-        }
-        let unread = |why: String| format!("{SETTINGS_NAME} を読めません（{why}）。{again}");
-        let text = std::fs::read_to_string(&path).map_err(|e| unread(reason(&e)))?;
-        let data: J = serde_json::from_str(text.strip_prefix('\u{feff}').unwrap_or(&text)).map_err(|e| unread(e.to_string()))?;
-        let format = data.get("format");
-        if !(format.and_then(J::as_f64) == Some(FORMAT as f64) || format == Some(&J::Bool(true))) {
-            return Err(format!("{SETTINGS_NAME} の形が違います（format が {FORMAT} ではありません）。{again}"));
-        }
-        let empty = Map::new();
-        let raw = match data.get("settings") {
-            Some(J::Object(o)) => o,
-            None | Some(J::Null | J::Bool(false)) => &empty,
-            Some(v) if v.as_str() == Some("") || v.as_f64() == Some(0.0) || v.as_array().is_some_and(Vec::is_empty) => &empty,
-            _ => return Err(format!("{SETTINGS_NAME} の settings の形が違います。{again}")),
-        };
-        let mut out = Bundle::default();
-        for (key, value) in raw.iter().filter(|(k, _)| ITEMS.iter().any(|(i, _)| i == k)) {
-            match check(key, value) {
-                Some(why) => out.skipped.push(format!("{}: {why}", label(key))),
-                None => {
-                    out.settings.insert(key.clone(), trimmed(value));
-                }
-            }
-        }
-        if out.settings.is_empty() {
-            let skipped = if out.skipped.is_empty() { String::new() }
-                          else { format!("（読まなかったもの: {}）", out.skipped.join(" / ")) };
-            return Err(format!("入っている項目がありません{skipped}。{again}"));
-        }
-        out.created_at = data.get("created_at").map_or(String::new(), py_str);
-        out.created_on = data.get("created_on").map_or(String::new(), py_str);
-        Ok(Some(out))
+        read_bundle(&self.dir, "配布設定に書き出す", &|key, value| {
+            ITEMS.iter().any(|(k, _)| *k == key).then(|| check(key, value).map(|why| format!("{}: {why}", label(key))))
+        })
     }
 
     /// この PC のいまの設定を書き出す(前の中身は置き換える)
@@ -180,8 +227,9 @@ impl Distribution {
             return Outcome::no(format!("書き出せる設定がありません（{} はこのPCで変えていないため既定のままです）。\
                                         先に出力先を保存してください。", defaults.join("・")), "bad_input");
         }
+        let at = now();
         let names: Vec<String> = settings.keys().map(|k| label(k).to_string()).collect();
-        if let Err(why) = self.replace(&settings, &now()) {
+        if let Err(why) = swap_folder(&self.dir, &settings, &at, &self.node, &self.readme(&settings, &at), |e, _| reason(e)) {
             return Outcome::no(format!("{} に書けませんでした（前の配布設定はそのままです）: {why}", self.dir.display()), "failed");
         }
         self.mark();
@@ -191,42 +239,6 @@ impl Distribution {
             message += &format!(" 既定のままなので入れていないもの（配った先も既定）: {}。", defaults.join("・"));
         }
         Outcome { ok: true, message, applied: names, ..Outcome::default() }
-    }
-
-    /// 入れ替える。作ってから、前のものをよけ、新しいものを置き、よけたものを消す。**失敗しても前のものを壊さない**
-    fn replace(&self, settings: &Map<String, J>, at: &str) -> Result<(), String> {
-        let (staging, previous) = (with_suffix(&self.dir, ".作成中"), self.previous());
-        let said = |e: io::Error| reason(&e);
-        if !self.dir.exists() && previous.exists() {
-            std::fs::rename(&previous, &self.dir).map_err(said)?;   // 前回ここで止まっていたら、まず戻す
-        }
-        let _ = std::fs::remove_dir_all(&staging);
-        let run = || -> Result<(), String> {
-            std::fs::create_dir_all(&staging).map_err(said)?;
-            let meta = json!({"format": FORMAT, "created_at": at, "created_on": self.node, "settings": settings});
-            write_text(&staging.join(SETTINGS_NAME), &dumps_indent(&meta, 2)).map_err(said)?;
-            let readme = format!("\u{feff}{}", os_text(&self.readme(settings, at)));
-            std::fs::write(staging.join(README_NAME), readme).map_err(said)?;
-            let _ = std::fs::remove_dir_all(&previous);
-            let moved = self.dir.exists();
-            if moved {
-                std::fs::rename(&self.dir, &previous).map_err(said)?;
-            }
-            std::fs::rename(&staging, &self.dir).map_err(|e| {
-                let why = reason(&e);
-                match moved.then(|| std::fs::rename(&previous, &self.dir)) {
-                    Some(Err(again)) => format!("{why}。前の配布設定は {} に残っています（戻せませんでした: {}）",
-                                                previous.display(), reason(&again)),
-                    _ => why,
-                }
-            })
-        };
-        let done = run();
-        let _ = std::fs::remove_dir_all(&staging);
-        if done.is_ok() {
-            let _ = std::fs::remove_dir_all(&previous);
-        }
-        done
     }
 
     /// 「はじめに読む.txt」の文

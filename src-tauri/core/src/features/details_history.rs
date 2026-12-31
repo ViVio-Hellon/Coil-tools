@@ -13,7 +13,7 @@ use coil_biz::user_settings::{Kind, UserSettings};
 use coil_biz::{edit_history, log, markdown::escape, records, report};
 use serde_json::{json, Map, Value};
 
-use super::{details_master::shared_dir, details_work, html_reply, json_reply, refuse, text_of, Reply, Req};
+use super::{details_settings, details_master::shared_dir, details_work, html_reply, json_reply, refuse, text_of, Reply, Req};
 use crate::bridge::Bridge;
 use crate::config;
 
@@ -177,12 +177,12 @@ pub fn sheets(req: &Req) -> Reply {
             "<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\"><title>履歴の紙面</title></head><body>\
              <h1>紙面を作り直せませんでした</h1><p>{}</p></body></html>", escape(&e.message))),
     };
-    let qa = req.bridge.ask_owner("details.qa", &json!({})).unwrap_or_else(|e| panic!("右上の文字を読めません: {e}"));
-    let html = page(&sheets, qa["qa"].as_str().unwrap_or(""), source, report::test_mode_badge(test_mode(req)));
+    let (qa, _) = details_settings::qa_mark(req);
+    let html = page(&sheets, &qa, source, report::test_mode_badge(test_mode(req)));
     log::info(NAME, &format!("履歴から紙面を作り直しました: {}枚({source})", sheets.len()));
-    let _ = req.bridge.ask_owner("details.record", &json!({"kind": "履歴の紙面を開いた", "payload": {
+    details_settings::record(req, "履歴の紙面を開いた", &json!({
         "slips": sheets.iter().map(|s| s.slip.name()).collect::<Vec<_>>(),
-        "historyIds": sheets.iter().map(|s| s.id.clone()).collect::<Vec<_>>()}}));
+        "historyIds": sheets.iter().map(|s| s.id.clone()).collect::<Vec<_>>()}));
     html_reply(200, html)
 }
 
@@ -190,7 +190,7 @@ pub fn sheets(req: &Req) -> Reply {
 pub fn records(req: &Req) -> Reply {
     let known = &req.facts["details"];
     let items = records::recent(Path::new(known["records"].as_str().unwrap_or("")), chrono::Local::now().date_naive());
-    let status = req.bridge.ask_owner("details.record_status", &json!({})).unwrap_or(Value::Null);
+    let status = details_settings::record_status(req);
     let edits = edit_history::read(&shared_dir(req), known["master_db"].as_str().unwrap_or(""), records::LIMIT as i64);
     html_reply(200, records::page(&items, &status, &edits, test_mode(req)))
 }

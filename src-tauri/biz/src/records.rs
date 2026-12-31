@@ -1,5 +1,5 @@
 //! 作業の記録の画面(明2。元: `app/routes/records.py` と `meisai/work_record.py` の読む側)。読むだけ。
-//! 記録を書くのは、明4・明5 まで Python(持ち主)
+//! 書く側は `work_record`
 
 use std::path::Path;
 
@@ -15,7 +15,7 @@ use crate::record_file::read_month;
 use crate::sqlite_toolkit::Row;
 
 const NAME: &str = "meisai.work_record";
-const PREFIX: &str = "梱包明細記録";
+pub const PREFIX: &str = "梱包明細記録";
 pub const LIMIT: usize = 300;
 const NONE: &str = "<span class=\"old\">(記録なし)</span>";
 

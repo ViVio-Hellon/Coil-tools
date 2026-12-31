@@ -49,5 +49,11 @@ pub mod local_db;
 pub mod lot_repo;
 pub mod strand;
 pub mod work;
+// 明5 設定・右上の文字・記録を書く・配布設定
+pub mod details;
+pub mod distribution;
+pub mod qa_mark;
+pub mod shared_store;
+pub mod work_record;
 // 資1 員数の計算
 pub mod material;

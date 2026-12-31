@@ -12,9 +12,10 @@
 ## 完了した作業
 - 土1〜土5・資1 の部品(src-tauri/biz)。before-switch(9cd642c)・before-rust-stage1(d307cd7)送信ずみ。
 - `ready` が早すぎる問題の直し(Linux の窓版・ブラウザ版で20回ずつ 0。Windows は Actions で確かめる)。
+- 切り替えずみ: 統1・明1〜明5(1.4.0〜1.4.2)。
 
 ## 未完了の作業
-- 順番: 明1・統1 → 明2 → 明3 → 明4 → 明5 → ペ2 → ペ1 → ペ3 → ペ4 → 資2 → 資3 → 資4 → 統3 → 統2 → 撤1(利用者の返事のあと)。進み具合は台帳の3章。
+- 順番: ペ2 → ペ1 → ペ3(`api/materials` `api/reload-materials` も) → ペ4 → 資2 → 資3 → 資4 → 統3 → 統2 → 撤1(利用者の返事のあと)。進み具合は台帳の3章・7章。
 - 実機待ち: 本物のランチャーから起動・確認・停止、ラインPCの共有と ACE、実プリンターの位置、日本語名の exe を Start.vbs から起動、
   日本語版 Windows での「試しに起動.bat」の見た目、共有が遅いときの起動。
 - 決定: 未保存・処理中なら --stop は 3。stop.bat だけが Y/N(既定 N)。現場の版の入れ替えはしない。
@@ -44,17 +45,16 @@
 
 <!-- AUTO:GIT START (圧縮のたびに hook が書き換える。手で書かない) -->
 ## 自動記録(最後の圧縮の直前)
-- 日時: 2026-12-31 05:34:43 / 圧縮: auto / ブランチ: claude/pensive-keller-gkodmu
+- 日時: 2026-12-31 10:43:10 / 圧縮: auto / ブランチ: claude/pensive-keller-gkodmu
 
 未コミットの変更:
 ```
 M .claude/SESSION_STATE.md
  M .gitattributes
- M .github/workflows/desktop-windows.yml
- M .github/workflows/e2e-linux.yml
  M README.md
  M bridge.py
  M common/auto_refresh.py
+ M common/rust_link.py
  M config/app.json
  M "docs/4M\345\244\211\345\214\226\347\202\271_VBA\347\247\273\350\241\214\345\257\276\345\277\234.md"
  M "docs/Rust\347\247\273\350\241\214\345\217\260\345\270\263.md"
@@ -73,25 +73,27 @@ M .claude/SESSION_STATE.md
  M "docs/\343\203\204\343\203\274\343\203\253\346\226\207\346\233\270/33_\350\263\207\346\235\220\350\250\210\347\256\227_\346\200\235\346\203\263\343\201\250\343\203\242\343\203\274\343\203\211.md"
  M "docs/\345\244\211\346\233\264\345\261\245\346\255\264.md"
  M modules/packing_details/__init__.py
+ M modules/packing_details/app/__init__.py
+ M modules/packing_details/app/routes/health.py
  M modules/packing_details/app/routes/meisai.py
  M modules/packing_details/meisai/data_sync.py
+ M modules/packing_details/meisai/shared_settings.py
  M modules/packing_details/meisai/slip_history.py
  M src-tauri/Cargo.lock
  M src-tauri/Cargo.toml
  M src-tauri/biz/Cargo.toml
+ M src-tauri/biz/src/admin_password.rs
  M src-tauri/biz/src/lib.rs
- M src-tauri/biz/src/logs.rs
- M src-tauri/biz/src/pyjson.rs
- M src-tauri/biz/src/pyos.rs
+ M src-tauri/biz/src/log_distribution.rs
+ M src-tauri/biz/src/shared_settings.rs
+ M src-tauri/biz/src/user_settings.rs
+ M src-tauri/biz/tests/settings.rs
  M src-tauri/core/Cargo.toml
- M src-tauri/core/src/bridge.rs
- M src-tauri/core/src/lib.rs
- M src-tauri/core/src/router.rs
- M src-tauri/tauri.conf.json
-... ほか 24 件
+... ほか 43 件
 ```
 直近のコミット:
 ```
+a3c0095 1.4.0 明1・統1 を Rust へ切り替え(説明書・画面の色・梱包資材マスタの閲覧と CSV)。設定で Python に戻せる。応答・CSV・ログが同じことを rust_routes で確かめる
 9f89f31 台帳の決まりを「全部の業務機能を順番に切り替える」に書き直す
 b993d75 ready を、すぐ使える状態になってから知らせる(状態ファイルに書けて、窓に業務画面を返してから)。--status は書き換えの最中なら読み直す
 9cd642c 台帳と引き継ぎの更新(土1〜土5・資1 の部品は完了。Windows・Linux の確認に合格)
@@ -99,6 +101,5 @@ a4f5efa Windows の確かめの直し: 見本の比べ方(行の終わり・道�
 deee3aa Rust の土台(土4 ログ・エラーの記録・配布設定、土5 設定・管理パスワードの照合)。Python の答えと全件同じことを試験で確かめる(画面にはつないでいない)
 76795ef 見本を Python の版によらず同じにする(単精度に入らない値)。試しの確かめは画面を名乗ってからロットを引く
 5f10e51 Rust の土台(土2 取り込み元の読み方・土3 手元DB と記録ファイル)。Python の答えと全件同じことを試験で確かめる(画面にはつないでいない)
-2adf658 試しに起動.bat --status/--stop の答えの行が Windows で出ないのを直す(窓用の exe に書き先を渡す)
 ```
 <!-- AUTO:GIT END -->

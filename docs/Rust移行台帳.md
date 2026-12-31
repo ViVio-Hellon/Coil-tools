@@ -47,12 +47,12 @@
 | 済1 | 窓・印刷プレビューの窓・起動・2つ目の判断・`--status`・`--stop`・通知 | `src-tauri/src/` `src-tauri/core/` |
 | 済2 | ブラウザ版の待ち受け・Host と Origin の確認 | `web.rs` `router.rs` |
 | 済3 | CSS・JS・画像・説明書の写真(`/static` `/details/static` `/pena/static` `/material/static`) | `router.rs` |
-
 | 統1 | 説明書・画面の色(1.4.0・2026-12-31) | `core/src/features/manual.rs` `theme.rs` |
 | 明1 | 梱包明細の文書・梱包資材マスタを見る・CSV(1.4.0・2026-12-31)。`source=history` は明2 と一緒に切り替え | `features/docs.rs` `details_master.rs`・`biz/src/master_browse.rs` `markdown.rs` |
 | 明2 | 梱包明細の履歴(探す・作り直した紙面・CSV・共有へ送る)・作業の記録の画面・マスタ管理の「梱包明細履歴」(1.4.1・2026-12-31) | `features/details_history.rs`・`biz/src/slip_history.rs` `report.rs` `records.rs` `edit_history.rs` `shared_lock.rs` |
 | 明3 | 仕掛台帳の取り込み(ボタン・起動のとき・15分おき)と「新しい台帳があります」(1.4.1・2026-12-31) | `features/details_import.rs`・`biz/src/data_sync.rs` `import_specs.rs` |
 | 明4 | 作業(ロット → 重量 → 条 → 積み → 出力 → 修正 → 全クリア)・明細表・紙面の書き足し・右上の文字を聞き直す道・画面の持ち主(1.4.1・2026-12-31) | `features/details_work.rs` `details_page.rs` `details_screen.rs`・`biz/src/work.rs` `strand.rs` `local_db.rs` `lot_repo.rs` `report.rs` |
+| 明5 | 設定の画面・右上の文字・管理者パスワードの変更・梱包明細の配布設定・作業の記録を書く(1.4.2・2026-12-31) | `features/details_settings.rs`・`biz/src/details.rs` `shared_store.rs` `qa_mark.rs` `work_record.rs` `distribution.rs` `admin_password.rs` `edit_history.rs` |
 
 **切り替えた道の確かめ方**: `python tools/rust_routes.py`。同じ exe を「設定で Python に戻した形」と「Rust の形」で同時に起こし、
 同じ要求を送って、応答の全部の文字・書き出したファイル・ログの行を比べる(Linux と Windows の Actions で毎回)。
@@ -69,7 +69,7 @@ Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力�
 | 土2 | `source_copy` `source_db` `ls4_source` | 5f10e51 | 文字 60,128・中身 1,838・LS4 44,543・探し方 39・書き戻し 18 | ― |
 | 土3 | `sqlite_toolkit` `db_recover` `record_file` `pyjson` | 5f10e51 | 記録 3,405・JSON と CSV 3,010・手元DB 28 | ― |
 | 土4 | `logs` `incidents` `log_distribution` `pyos` | deee3aa | 行と記録の文 725・置き場所と片付け 84・配布設定 720 | 画面の道(`/log` ほか)。**Windows で Python と Rust が同時に同じログへ足しても行が欠けないかの確かめ** |
-| 土5 | `local_settings` `user_settings` `admin_password` `shared_settings` | deee3aa | 設定 205・照合 90・共有の読み 264 | 共有への**書き込み**(パスワードを変える・戻す、控えをマスタに合わせる、鍵)と、共有が遅いとき2秒で待つのをやめる仕組み |
+| 土5 | `local_settings` `user_settings` `admin_password` `shared_settings` | deee3aa | 設定 205・照合 90・共有の読み 264 | ―(書く側は 明5 で移した。`shared_store`) |
 | 資1 | `material` | 8b87c18 | 計算 68,567・受注 38・**VBA の実績 28** | ―(VBA の実績で、まだ書き写していない行が 3) |
 
 - Python と VBA の答えの違いは、見つかっていません。
@@ -86,9 +86,7 @@ Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力�
 
 ### 梱包明細
 
-| 番号 | 中身 | 道(`/details` の下) | Python の元 | 状態の持ち主 | 見本 | 重さ |
-|---|---|---|---|---|---|---|
-| 明5 | 設定・QA印(右上の文字)の決め方・配布設定・作業の記録を書く | `api/settings*` | `settings.py` `shared_settings.py` `qa_mark.py` `distribution.py` | 設定 JSON・共有のマスタ | `test_shared_settings` `test_settings_screen` | 中 |
+明1〜明5 は全部切り替えずみ(上の「済んでいるもの」)。
 
 ### ペナラベル
 
@@ -175,16 +173,21 @@ Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力�
 | 2026-12-31 | 明4 | 作業状態(積みかけの盤面)はメモリにあり、持ち主は Rust。途中経過は前と同じく手元DB に書くので、開き直しても続けられる。Python で書いた途中経過を Rust が読め、逆もできる(同じ表・同じ形) |
 | 2026-12-31 | 明4 | 見つけたこと(直していない・Python も同じ): 空の段を「下ろす」要求は、注釈には「何も起きない」とあるが、実際は「スロット番号が不正です。」と断る。画面の空の段は押せないので、利用者には見えない |
 | 2026-12-31 | 明4 | 書く試験(`biz/tests/work.rs`): 出力の途中で書けなければ1行も残さず連番も進めない・2つの書き手が同時に出しても No が重ならない・送る間に変わった紙は送れたことにしない。条数の配分は、現場の写しから固めた期待値と全件同じ |
+| 2026-12-31 | 明5 | この PC の梱包明細の設定(`user_config.json`)に書くのは Rust だけ。Python の側(ペナラベル・資材計算・管理者の停止の照合)は**読むだけ**にし、共有の写しも控えの合わせも Rust がする。資材計算の画面からの管理者パスワードの変更は、資4 まで Python が共有へ書く(ほかの PC が書くのと同じ扱い。同じ鍵で順番を待つ) |
+| 2026-12-31 | 明5 | 管理者パスワードの既定の値は Rust に書かない。変えていない PC の照合だけ、打たれた文字が既定と同じかを Python に聞く(値は返さない・ログに出さない) |
+| 2026-12-31 | 明5 | 配布設定は、起動のとき取り込みより先に Rust が読み、終わるまで Python が待つ(30秒まで。自動の取り込みをするかどうかも配布設定に入るため) |
+| 2026-12-31 | 明5 | 明2〜明4 のどれかを Python に戻すと、明5 も一緒に戻る(作業の記録を2つのプロセスが書かないように) |
+| 2026-12-31 | 明5 | 共有へ書く試験: `biz/tests/details.rs`(2台が同時に、パスワードと右上の文字を変えてどちらも残る・同じ物を2回送っても1回だけ・控えが見えない間は作り直さない・共有ごと切れたら断る)と、`rust_routes.py`(**Python の版の PC と Rust の版の PC が、1つの共有へ同時に10回ずつ**書いて、20件の編集履歴が全部残り、マスタと控えが同じ値で終わる) |
 
-**Rust から Python にたずねているもの**(`common/rust_link.py`。撤1 までに無くす): 作業の記録を足す・右上の文字・ログの行・エラーの記録・
-CSV の書き出し先・`settings.json` への書き込み・置き場所と版(起動のとき1回)
+**Rust から Python にたずねているもの**(`common/rust_link.py`。撤1 までに無くす): ログの行・エラーの記録・CSV の書き出し先・管理者パスワードが既定のままか・`settings.json` への書き込み・置き場所と版(起動のとき1回)
 
 ### 実機待ち
 
 本物のランチャーから起動・確認・停止 / ラインPC の共有と ACE / 実プリンターの位置 / 日本語名の exe を Start.vbs から起動 /
 共有が遅いときの起動 / 取り込み中に閉じるときの確認の使い勝手 / 日本語版 Windows での「試しに起動.bat」の見た目 / VBA の実績でまだ書き写していない3行 /
 切り替えた画面(説明書・画面の色・マスタ管理)が、本物の共有でも前と同じに見えるか /
-梱包明細の一連の作業(本物の台帳・共有の履歴・印刷)が前と同じか
+梱包明細の一連の作業(本物の台帳・共有の履歴・印刷)が前と同じか /
+本物の共有で、右上の文字・管理者パスワードを変えて、ほかのラインに届くか
 
 ## 8. Python の処理に戻す方法
 
@@ -193,6 +196,6 @@ CSV の書き出し先・`settings.json` への書き込み・置き場所と版
 - この PC だけ: 統合アプリの設定ファイル(`settings.json`)に `"python_features": ["戻す区切りの名前"]` を書く
 - 配る全部の PC: `config/app.json` に同じ項目を書いて配る
 
-明2 か 明3 を戻すと、明4 も一緒に戻ります。確かめるときは `python tools/e2e_scenarios.py --python 明2,明4` のように、戻した形で通し試験を流せます。
+明2 か 明3 を戻すと明4 も、明4 を戻すと明5 も一緒に戻ります。確かめるときは `python tools/e2e_scenarios.py --python 明2,明4` のように、戻した形で通し試験を流せます。
 
 名前は3章の「済んでいるもの」に書きます。`["all"]` なら全部戻ります。

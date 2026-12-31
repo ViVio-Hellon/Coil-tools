@@ -14,6 +14,7 @@ mod details_import;
 mod details_master;
 mod details_page;
 mod details_screen;
+mod details_settings;
 mod details_work;
 mod docs;
 mod html;
@@ -140,9 +141,9 @@ fn always(_: &Req) -> bool {
 }
 
 /// 切り替えた区切り(Python に「持ち主は Rust」と知らせる)
-pub const PARTS: &[&str] = &["統1", "明1", "明2", "明3", "明4"];
+pub const PARTS: &[&str] = &["統1", "明1", "明2", "明3", "明4", "明5"];
 
-static TABLE: [Route; 42] = [
+static TABLE: [Route; 43] = [
     Route { part: "統1", get: Some(manual::page), post: None, guard: Guard::Open, path: manual::is_path, when: always },
     Route { part: "統1", get: Some(theme::state), post: Some(theme::save), guard: Guard::Open, path: |p| p == "/api/theme", when: always },
     Route { part: "明1", get: Some(docs::page), post: None, guard: Guard::Open, path: docs::is_path, when: always },
@@ -224,6 +225,8 @@ static TABLE: [Route; 42] = [
             path: details_work::is_sheets, when: always },
     Route { part: "明4", get: None, post: Some(details_work::edits), guard: Guard::Paper,
             path: details_work::is_edits, when: always },
+    Route { part: "明5", get: Some(details_settings::get), post: Some(details_settings::post), guard: Guard::Details,
+            path: |p| p.starts_with("/details/api/settings"), when: details_settings::known },
 ];
 
 /// ログの行をログの持ち主(Python)に頼み、裏の仕事の合図を受ける
@@ -233,6 +236,7 @@ pub fn install(bridge: &Arc<Bridge>) {
     bridge.set_on_kick(move |what| match what {
         "details.history" => send(),
         "details.boot_import" => details_import::boot(&weak),
+        "details.distribution" => details_settings::boot(&weak),
         "details.refresh" => details_import::refresh(&weak),
         _ => {
             if let Some(gap) = what.strip_prefix("details.wake:") {

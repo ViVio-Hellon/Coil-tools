@@ -75,6 +75,18 @@ def master_db(folder: Path) -> None:
 
 
 # ------------------------------------------------------------------ 送るもの
+def move(old: Path, new: Path) -> None:
+    """名前を変える。Windows では、裏でまだ読んでいる間は断られるので、少し待って繰り返す"""
+    end = time.monotonic() + 15
+    while True:
+        try:
+            return os.replace(old, new)
+        except PermissionError:
+            if time.monotonic() > end:
+                raise
+            time.sleep(0.1)
+
+
 class Step:
     def __init__(self, part, method, path, body=None, headers=None, live=False, ours=True, before=None):
         self.part, self.method, self.path, self.body = part, method, path, body
@@ -162,7 +174,7 @@ def steps() -> list:
 
     out += [get("明1", browse, before=broken), post("明1", export, {"table": "品"}),
             get("明1", browse, before=lambda w: (w / "details" / "user_config.json").write_text("{壊れ", encoding="utf-8"))]
-    return out + history_steps(setting) + import_steps() + work_steps()
+    return out + history_steps(setting) + import_steps() + work_steps() + setting_steps(setting)
 
 
 # ------------------------------------------------------------------ 明2 履歴・記録
@@ -493,7 +505,7 @@ def work_steps() -> list:
     view("/details/api/settings", headers=OTHER)                    # Python に残る道も、持ち主でなければ断る
     do("screen/claim", {"screen": SCREEN})
     do("screen/claim", {"screen": SCREEN})
-    out.append(get("明4", "/details/api/settings", live=True, ours=False))
+    out.append(get("明5", "/details/api/settings", live=True))
     for body in ({"screen": SCREEN, "state": "hidden", "reason": "hidden"}, {"screen": "2枚目"}, {"screen": SCREEN, "state": "visible"}, {}):
         do("alive", body, live=True, ours=False)
     view("/details/meisai", before=lots, live=True)
@@ -617,6 +629,190 @@ def work_steps() -> list:
     return out
 
 
+# ------------------------------------------------------------------ 明5 設定・右上の文字・管理者パスワード・配布設定・作業の記録を書く
+#: 試験だけの合言葉(現場のものではない)
+PW = "試験の既定"
+
+
+def setting_steps(setting) -> list:
+    api, out = "/details/api/settings", []
+
+    def do(path, body=None, **kw):                                  # うまくいく形。置き場所・PC名が入るので、並べて比べるだけ
+        out.append(post("明5", api + path, {} if body is None else body, **{"live": True, **kw}))
+
+    def refuse(path, body=None, **kw):                              # 断る形。見本に置く
+        do(path, body, **{"live": False, **kw})
+
+    def look():
+        out.extend(get("明5", api + p, live=True) for p in ("", "/share", "/lot2"))
+
+    def sql(world, text, name="梱包資材マスタ.sqlite3"):
+        conn = sqlite3.connect(world / "details" / "share" / name, timeout=30)
+        with conn:
+            conn.executescript(text)
+        conn.close()
+
+    control = lambda w: w / "details" / "share" / "梱包明細打ち出し.json"          # noqa: E731
+
+    def start(world):
+        """取り込み元の4つを置く(無いと、無いと言い切るまで1回6秒待つ)。SIKALOT2 は列が足りない"""
+        setting(world, "")
+        for folder, names in (("lot", ("SIKALOT", "SIKAHIKI", "SIKAODR", "LS4LOT")), ("konpo", ("LS4LOT", "べつ", "SIKALOT2"))):
+            (world / folder).mkdir(exist_ok=True)
+            for name in names:
+                if not (world / folder / f"{name}.sqlite3").exists():
+                    conn = sqlite3.connect(world / folder / f"{name}.sqlite3")
+                    conn.execute("CREATE TABLE 仕掛 (ﾛｯﾄ番号 TEXT)")
+                    conn.close()
+    # 起動のとき無かったという覚えを捨てさせる(覚えの残り時間は、並べた2つで違う)
+    out.append(post("明5", "/details/api/import", {"force": True}, live=True, before=start))
+    look()
+    for headers in (NO, BAD, OTHER, CROSS):
+        out.append(get("明5", api, headers=headers))
+        refuse("", {"key": "lot_db_dir", "value": "x"}, headers=headers)
+    out.append(get("明5", api + "/無い", ours=False))
+    # 置き場所
+    for body in ({}, {"key": "admin_password", "value": "x"}, {"key": "shared_dir"}, {"key": None}, {"key": "lot_db_dir", "value": '""'},
+                 {"key": "konpo_db_dir", "value": "x", "file": "a/b:c.db"}, {"key": "konpo_db_dir", "value": "x", "file": 12.5}):
+        refuse("", body, live="file" in body and body["file"] == 12.5)
+    for value in (" 相対/場所 ", '"<W>/lot"', "<W>/lot/../lot", ""):
+        do("", {"key": "lot_db_dir", "value": value})
+    for body in ({"value": "<W>/konpo", "file": " べつ.sqlite3 "}, {"value": "<W>/konpo"}, {"value": "", "file": None}, {"value": "<W>/lot", "file": ""}):
+        do("", {"key": "konpo_db_dir", **body})
+    for value in ("<W>/出力", "相対の出力", "<W>/details/user_config.json", "<W>/details/user_config.json/下", ""):
+        do("", {"key": "export_dir", "value": value})
+    look()
+    for body in ({}, {"dir": "<W>/konpo", "files": {"仕掛ロット": "SIKALOT2"}}, {"dir": "<W>/lot", "files": []}, {"dir": "二つ目", "files": {"仕掛引当": None}},
+                 {"dir": "../外"}, {"dir": "~/家"}, {"dir": "", "files": {"仕掛当工程": "x.db"}}):
+        do("/lot2", body)
+    for body in ({"files": [1]}, {"dir": '"', "files": {}}, {"dir": "x", "files": {"仕掛受注": "a|b?"}}):
+        refuse("/lot2", body)
+    # 右上の文字: 合言葉 → 値の順に見る
+    for body in ({}, {"value": "", "password": "違う"}, {"value": "", "password": PW}, {"value": "\t\n\u200b", "password": PW},
+                 {"value": None, "password": PW}, {"value": "あ" * 21, "password": PW}, {"reset": True}):
+        refuse("/qa-mark", body)
+    for body in ({"value": "あ" * 20}, {"value": " QA\t2\r\nB\u200b "}, {"value": "QA 2 B"}, {"value": 12.0}, {"value": "それは'引用\"<b>"}, {"reset": 1}, {"reset": True}):
+        do("/qa-mark", {**body, "password": PW})
+    out.append(get("明5", "/details/report/qa-mark", live=True))
+    # 管理者パスワード
+    new, other = "あたらしい言葉", "もう1つの言葉"
+    for body in ({}, {"current": "違う", "new": new, "confirm": new}, {"current": PW, "new": "abc", "confirm": "abc"},
+                 {"current": PW, "new": new, "confirm": "ちがう"}, {"current": PW, "new": PW, "confirm": PW}, {"reset": True, "current": "違う"}):
+        refuse("/admin-password", body)
+    do("/admin-password", {"current": PW, "new": new, "confirm": new})
+    refuse("/admin-password", {"current": PW, "new": new, "confirm": new})          # 同じ物を2回送った
+    refuse("/admin-password", {"current": new, "new": new, "confirm": new})
+    refuse("/qa-mark", {"value": "x", "password": PW})
+    do("/qa-mark", {"value": "QA-3", "password": new})
+    do("/qa-mark", {"value": "QA-3", "password": new})                              # 同じ物を2回送った
+    out.append(get("明5", api + "/share", live=True))
+    # 共有のほうが変わる・おかしい
+    row = "UPDATE 梱包明細打ち出し SET 設定文字列 = {} WHERE ID = 1"
+    for change in ("DELETE FROM 梱包明細打ち出し", "INSERT INTO 梱包明細打ち出し VALUES ('1', 'A'), (1.0, 'B'), (2, 'C')", row.format("NULL"),
+                   row.format("'" + "長" * 30 + "'"), "ALTER TABLE 梱包明細打ち出し RENAME TO しまった"):
+        out.append(get("明5", api + "/share", live=True, before=lambda w, change=change: sql(w, change)))
+        do("/qa-mark", {"value": "QA-4", "password": new})
+    do("/qa-mark", {"value": "QA-5", "password": new}, before=lambda w: sql(w, "ALTER TABLE しまった RENAME TO 梱包明細打ち出し"))
+    # ほかの端末が書いている・途中で切れる・読めない
+    lock = lambda w: control(w).with_name(control(w).name + ".lock")                # noqa: E731
+    refuse("/qa-mark", {"value": "待つ", "password": new}, before=lambda w: lock(w).write_text("ほかの PC", encoding="utf-8"))
+    do("/qa-mark", {"value": "QA-6", "password": new}, before=lambda w: os.utime(lock(w), (time.time() - 99,) * 2))
+    held = {}
+
+    def hold(world):
+        held[world] = sqlite3.connect(world / "details" / "share" / "梱包資材マスタ.sqlite3", timeout=30)
+        held[world].execute("BEGIN IMMEDIATE")
+    do("/qa-mark", {"value": "書けない", "password": new}, before=hold)
+    do("/qa-mark", {"value": "QA-7", "password": new}, before=lambda w: held.pop(w).close())
+    hidden = lambda w: w / "details" / "しまった控え"                                 # noqa: E731
+    do("/qa-mark", {"value": "控えが無い", "password": new}, before=lambda w: move(control(w), hidden(w)))
+    out.append(get("明5", api + "/share", live=True, before=lambda w: control(w).write_text("{壊れ", encoding="utf-8")))
+    do("/qa-mark", {"value": "控えが壊れ", "password": new})
+    refuse("/admin-password", {"reset": True, "current": PW}, live=True)
+    out.append(get("明5", api + "/share", live=True, before=lambda w: move(hidden(w), control(w))))
+    share, gone = (lambda w: w / "details" / "share"), (lambda w: w / "details" / "切れた")   # noqa: E731
+    out.append(get("明5", api + "/share", live=True, before=lambda w: move(share(w), gone(w))))
+    out.append(get("明5", "/details/report/qa-mark", live=True))
+    # 親のフォルダはあるので「まだ作っていないだけ」と見る。下の「無い/所」は届かない
+    for body in ({"value": "x"}, {"which": "history"}, {"which": "無い", "password": PW}, {"value": '"', "password": new}):
+        refuse("/shared-dir", body)
+    do("/shared-dir", {"value": "<W>/無い/所", "password": PW}, before=lambda w: move(gone(w), share(w)))
+    do("/shared-dir", {"value": "<W>/無い/所", "password": new})
+    out.append(get("明5", api + "/share", live=True))
+    do("/qa-mark", {"value": "届かない", "password": new})
+    do("/qa-mark", {"value": "届かない", "password": PW})
+    do("/admin-password", {"current": PW, "new": other, "confirm": other})
+    do("/shared-dir", {"value": "", "password": PW})
+    do("/shared-dir", {"value": "", "password": new})
+    # 履歴・控えを別の所に
+    do("/shared-dir", {"which": "history", "value": "<W>/べつ", "password": new}, before=lambda w: (w / "べつ").mkdir())
+    do("/shared-dir", {"which": "history", "value": "<W>/無い/履歴", "password": new})
+    do("/shared-dir", {"which": "history", "value": "", "password": new})
+    do("/shared-dir", {"which": "json", "value": "<W>/無い/控え", "password": new})
+    do("/shared-dir", {"which": "json", "value": "<W>/べつ", "password": new})
+    do("/shared-dir", {"which": "json", "value": "", "password": new})
+    do("/qa-mark", {"value": "べつの控え", "password": PW})
+    do("/shared-dir", {"which": "json", "value": "", "password": PW})
+    do("/shared-dir", {"which": "", "value": "<W>/details/share", "password": new})
+    # 作業の記録
+    for value in ("第1ライン", " a\tb ", "", None, 7):
+        do("/line-name", {"value": value})
+    refuse("/line-name", {"value": "長" * 41})
+    do("/line-name", {"value": "試験ライン"})
+    for value in ("", "xml", None):
+        refuse("/record-format", {"value": value})
+    for value in ("both", " BOTH ", "jsonl", "csv"):                                # 記録の画面は秒の順に並べる。秒をまたがせてそろえる
+        do("/record-format", {"value": value}, before=lambda w: time.sleep(1.1))
+    refuse("/record-dir", {"value": "x"})
+    refuse("/record-dir", {"value": '"', "password": new})
+    for value in ("<W>/記録", "アプリの中", "<W>/details/user_config.json", "<W>/記録"):
+        do("/record-dir", {"value": value, "password": new})
+    refuse("/test-mode", {"enabled": True})
+    for on in (True, True, "true", 1, True, False):
+        do("/test-mode", {"enabled": on, "password": new})
+    do("/record-format", {"value": "both"})
+    for on in (0, "no", None, True):
+        refuse("/auto-import", {"enabled": on})
+    do("/qa-mark", {"value": "QA-8", "password": new})
+    # 配布設定
+    everything = ["lot_db_dir", "shared_dir", "record_dir", "record_format", "auto_import_on_start", "export_dir"]
+    for body in ({}, {"items": "x"}, {"items": [1]}, {"items": everything}, {"items": [], "password": new}, {"items": ["admin_password", "x"], "password": new}):
+        refuse("/distribution/export", body)
+    do("/distribution/export", {"items": ["lot_db_dir_2"], "password": new})
+    refuse("/distribution/reapply", {"password": new})
+    refuse("/distribution/reapply", {})
+    refuse("/distribution/remove", {})
+    do("/distribution/export", {"items": everything, "password": new})
+    do("/distribution/export", {"items": everything, "password": new})              # 同じ物を2回送った
+    out.append(get("明5", api, live=True))
+    do("/record-format", {"value": "csv"})
+    do("/distribution/reapply", {"password": new})
+
+    def edit(world, change):
+        path = world / "details" / "dist" / "設定.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        change(data)
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    for change in (lambda d: d["settings"].update(record_format="xml", record_dir=" ", auto_import_on_start="する", lot_db2_file_lot="a:b", 知らない=1),
+                   lambda d: d.update(format=2), lambda d: d.update(format=1, settings=[1]), lambda d: d.update(settings={"lot_db_dir": 1})):
+        do("/distribution/reapply", {"password": new}, before=lambda w, change=change: edit(w, change))
+        out.append(get("明5", api, live=True))
+    do("/distribution/remove", {"password": new})
+    do("/distribution/remove", {"password": new})
+    # 既定に戻す
+    do("/admin-password", {"reset": True, "current": new})
+    do("/qa-mark", {"reset": True, "password": PW})
+    look()
+    out.append(get("明5", "/details/report/records", live=True))
+    # この PC の設定が壊れている・読めない
+    own = lambda w: w / "details" / "user_config.json"                              # noqa: E731
+    do("/line-name", {"value": "壊れのあと"}, before=lambda w: own(w).write_text("{壊れ", encoding="utf-8"))
+    do("/line-name", {"value": "書けない"}, before=lambda w: (own(w).unlink(), own(w).mkdir()))
+    out.append(get("明5", api, live=True))
+    do("/line-name", {"value": "戻った"}, before=lambda w: own(w).rmdir())
+    return out
+
+
 def dump_safe(path) -> str:
     try:
         conn = sqlite3.connect(f"file:{urllib.parse.quote(str(path))}?mode=ro", uri=True, timeout=5)
@@ -646,6 +842,15 @@ def dump(world) -> str:
             if sql.startswith("CREATE TABLE"):
                 out += sorted(re.sub(TODAY(), "<いま>", re.sub(IDS, "<送信ID>", repr(r))) for r in conn.execute(f'SELECT * FROM "{name}"'))
         conn.close()
+    # 明5 が書くもの: 共有のマスタの2つの表・控え・この PC の設定・記録
+    master = world / "details" / "share" / "梱包資材マスタ.sqlite3"
+    conn = sqlite3.connect(master)
+    for name, sql in conn.execute("SELECT name, sql FROM sqlite_master WHERE name IN ('梱包明細打ち出し', '資材マスタ編集履歴') ORDER BY name").fetchall():
+        out += [f"{name}: {sql}"] + [repr(r) for r in conn.execute(f'SELECT rowid, * FROM "{name}" ORDER BY rowid')]
+    conn.close()
+    for path in sorted(p for p in world.rglob("*") if p.is_file() and (p.name in ("user_config.json", "梱包明細打ち出し.json", "はじめに読む.txt")
+                                                                       or p.name.startswith("梱包明細記録_"))):
+        out.append(f"{path.relative_to(world)}: " + path.read_text(encoding="utf-8"))
     return "\n".join(out)
 
 
@@ -658,7 +863,8 @@ class Side:
         (self.world / "local" / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
         self.env = dict(isolated_env(self.world),
                         PACKING_DETAILS_EXPORT_DIR=str(self.world / "export"),
-                        PACKING_DETAILS_LOT_DB_DIR=str(self.world / "lot"), PACKING_DETAILS_KONPO_DB_DIR=str(self.world / "konpo"))
+                        PACKING_DETAILS_LOT_DB_DIR=str(self.world / "lot"), PACKING_DETAILS_KONPO_DB_DIR=str(self.world / "konpo"),
+                        PACKING_DETAILS_ADMIN_PASSWORD=PW)
         master_db(self.world / "details" / "share")
         self.run = None
         self.answers: dict = {}
@@ -680,6 +886,10 @@ class Side:
         text = re.sub(r'("idle_sec":)\d+', r"\g<1>0", text)
         text = re.sub(r"\?v=\d+\.\d+\.\d+-", "?v=<版>-", text)      # 版を上げるたびに見本が変わらないように
         text = re.sub(r'("elapsed":)[\d.]+', r"\1<秒>", text)
+        text = re.sub(r"pbkdf2\$\d+\$[\w+/=]+\$[\w+/=]+", "<撹拌>", text)
+        # JSON の読み取りの理由は、言語ごとの部品の英語の文(意味は同じ)
+        text = re.sub(r"Expecting [\w ]+: line \d+ column \d+ \(char \d+\)|key must be a string at line \d+ column \d+", "<JSON の理由>", text)
+        text = re.sub(r"時計確認_\w+", "<時計>", text)
         return re.sub(r"E\d{8}-\d{6}-\w+", "<番号>", text)
 
     def send(self, step: Step) -> dict:
@@ -709,7 +919,8 @@ class Side:
         return out
 
     def rows(self, text: str) -> str:
-        """`<行N>` を、いまの No.N の行の番号に"""
+        """`<行N>` を、いまの No.N の行の番号に。`<W>` を試験のフォルダに"""
+        text = text.replace("<W>", json.dumps(str(self.world))[1:-1])
         if json.dumps("<行")[1:-1] not in text:
             return text
         conn = sqlite3.connect(self.world / "details" / "packing_details.db")
@@ -738,7 +949,10 @@ class Side:
                     self.settle()
                 if step.before:
                     step.before(self.world)
+                started = time.monotonic()
                 self.answers[i] = (self.send(step), self.by_rust)
+                if time.monotonic() - started > 3:
+                    print(f"  … {self.label} {step.name[:90]} {time.monotonic() - started:.1f}秒", flush=True)
             self.dump = self.normal(dump(self.world))
         except Exception as exc:                    # noqa: BLE001 - 別のスレッドなので、理由を持ち帰る
             self.error = f"{type(exc).__name__}: {exc}"
@@ -747,6 +961,51 @@ class Side:
             self.run.proc.wait(timeout=60)
             self.log = self.normal("".join(p.read_text(encoding="utf-8", errors="replace") for p in (self.world / "logs").rglob("*.log")))
             shutil.rmtree(self.world, ignore_errors=True)
+
+
+def together() -> list:
+    """2台(Python の版と Rust の版)が、1つの共有へ同時に書く。どちらの変更も失われず、控えとマスタが同じ値で終わる"""
+    sides = [Side("Python", {"python_features": ["all"]}), Side("Rust", {})]
+    share = sides[0].world / "details" / "share"
+    sides[1].env["PACKING_DETAILS_SHARED_DIR"] = str(share)
+    said: list = []
+
+    def work(side, no):
+        try:
+            side.run = exe_shell.Running(side.env, side.world)
+            if side.run.wait_for("ready", "error").get("event") != "ready":
+                raise RuntimeError(f"起動できません: {side.run.events}")
+            side.token = exe_shell.page_token(side.run.url)
+            side.send(Step("準備", "POST", "/details/api/screen/claim", {"screen": SCREEN}))
+            gate.wait(timeout=90)
+            for i in range(10):
+                got = side.send(post("明5", "/details/api/settings/qa-mark", {"value": f"{side.label}-{i}", "password": PW}))
+                if got["status"] != 200:
+                    said.append(f"{side.label} {i}回目: {got['status']} {json.loads(got['body'])}")
+        except Exception as exc:                    # noqa: BLE001
+            said.append(f"{side.label}: {type(exc).__name__}: {exc}")
+        finally:
+            exe_shell.call(side.env, side.world, "--stop", "--force")
+            side.run.proc.wait(timeout=60)
+    gate = threading.Barrier(2)
+    threads = [threading.Thread(target=work, args=(side, i)) for i, side in enumerate(sides)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    conn = sqlite3.connect(share / "梱包資材マスタ.sqlite3")
+    value = conn.execute("SELECT 設定文字列 FROM 梱包明細打ち出し WHERE ID = 1").fetchall()
+    rows = conn.execute("SELECT 前, 後 FROM 資材マスタ編集履歴").fetchall()
+    fine = conn.execute("PRAGMA integrity_check").fetchone()[0]
+    conn.close()
+    control = json.loads((share / "梱包明細打ち出し.json").read_text(encoding="utf-8"))
+    if len(rows) != 20 or len({r[1] for r in rows}) != 20 or fine != "ok" or value != [(control["qa_mark"],)]:
+        said.append(f"編集履歴 {len(rows)}行・マスタ {value}・控え {control.get('qa_mark')}・{fine}")
+    left = [p.name for p in share.iterdir() if p.name.endswith((".lock", ".tmp"))]
+    said += [f"残り物: {left}"] if left else []
+    for side in sides:
+        shutil.rmtree(side.world, ignore_errors=True)
+    return said
 
 
 def first_difference(want: str, got: str) -> str:
@@ -769,7 +1028,8 @@ def pinned(answer: dict) -> dict:
     out = dict(answer)
     if out["headers"].get("content-type") == "application/json":
         out["body"] = same(json.loads(out["body"]))
-    return out
+    # 画面の部品の指紋は、改行の形(Windows の取り出し)でも変わる。見本には置かず、並べて比べるときだけ見る
+    return json.loads(re.sub(r"\?v=<版>-[0-9a-f]{8}", "?v=<版>", json.dumps(out, ensure_ascii=False)))
 
 
 def log_shape(log: str) -> list:
@@ -822,13 +1082,17 @@ def main() -> int:
             path.write_text(data, encoding="utf-8", newline="\n")
         elif not path.is_file() or path.read_text(encoding="utf-8") != data:
             old = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
-            bad = next((f"{n}: {first_difference(text(a), text(b))}" for (n, a), (_, b) in zip(old, rows) if a != b), "件数が違う")
+            bad = "\n     ".join([f"{n}: {first_difference(text(a), text(b))}" for (n, a), (_, b) in zip(old, rows) if a != b][:5]) or "件数が違う"
             print(f"  NG {part} 置いてある見本と Python の答えが違う(計算や画面を直したなら --write): {bad}")
             wrong += 1
-    if args.only in ("", "明2", "明3", "明4"):
+    if args.only in ("", "明2", "明3", "明4", "明5"):
         if python.dump != rust.dump:
             wrong += 1
             print("  NG 共有・手元の履歴の中身が違う: " + first_difference(python.dump, rust.dump))
+    if args.only in ("", "明5"):
+        for why in together():
+            wrong += 1
+            print(f"  NG 2台が同時に右上の文字を変える: {why}")
     a, b = log_shape(python.log), log_shape(rust.log)
     if a != b:
         wrong += 1

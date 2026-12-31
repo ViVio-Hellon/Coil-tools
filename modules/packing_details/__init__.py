@@ -114,11 +114,16 @@ def initialize(report) -> Optional[threading.Event]:
     # **配布設定を、取り込みより先に読む。** 置き場所が配布設定で決まる端末では、
     # 読む前に取り込むと既定の置き場所を見に行ってしまう。読むのはその端末に
     # まだ無い項目だけ(`meisai/distribution.py`)。失敗しても起動は止めない
+    from common import rust_link
     try:
         from .meisai import distribution
-        loaded = distribution.apply_on_start()
-        if loaded.applied:
-            log.info("配布設定を読み込みました: %s", ", ".join(loaded.applied))
+        if rust_link.owns("明5"):              # この PC の設定に書くのは Rust。終わってから先へ進む
+            if not rust_link.kick_and_wait("details.distribution", 30):
+                log.warning("配布設定を読み終わるのを待ちきれませんでした(起動は続けます)")
+        else:
+            loaded = distribution.apply_on_start()
+            if loaded.applied:
+                log.info("配布設定を読み込みました: %s", ", ".join(loaded.applied))
     except Exception as exc:                      # noqa: BLE001 - 起動を止めない
         log.warning("配布設定を読み込めませんでした: %s", exc)
 

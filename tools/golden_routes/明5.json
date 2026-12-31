@@ -1,0 +1,1252 @@
+[
+[
+"GET /details/api/settings {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 401,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面は無効になりました。アプリを開き直してください"
+}
+}
+}
+],
+[
+"POST /details/api/settings {'key': 'lot_db_dir', 'value': 'x'} {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 401,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面は無効になりました。アプリを開き直してください"
+}
+}
+}
+],
+[
+"GET /details/api/settings {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 401,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面は無効になりました。アプリを開き直してください"
+}
+}
+}
+],
+[
+"POST /details/api/settings {'key': 'lot_db_dir', 'value': 'x'} {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 401,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面は無効になりました。アプリを開き直してください"
+}
+}
+}
+],
+[
+"GET /details/api/settings {'X-Tool-Screen': 'other'}",
+{
+"status": 409,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "screen_taken",
+"message": "この画面はもう使われていません。同じアプリを2枚開いたときは、あとから引き継いだほうだけが使えます"
+}
+}
+}
+],
+[
+"POST /details/api/settings {'key': 'lot_db_dir', 'value': 'x'} {'X-Tool-Screen': 'other'}",
+{
+"status": 409,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "screen_taken",
+"message": "この画面はもう使われていません。同じアプリを2枚開いたときは、あとから引き継いだほうだけが使えます"
+}
+}
+}
+],
+[
+"GET /details/api/settings {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"POST /details/api/settings {'key': 'lot_db_dir', 'value': 'x'} {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"POST /details/api/settings",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "not_listed",
+"field": "key",
+"message": "その設定は変えられません。"
+}
+}
+}
+],
+[
+"POST /details/api/settings {'key': 'admin_password', 'value': 'x'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "not_listed",
+"field": "key",
+"message": "その設定は変えられません。"
+}
+}
+}
+],
+[
+"POST /details/api/settings {'key': 'shared_dir'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "not_listed",
+"field": "key",
+"message": "その設定は変えられません。"
+}
+}
+}
+],
+[
+"POST /details/api/settings {'key': None}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "not_listed",
+"field": "key",
+"message": "その設定は変えられません。"
+}
+}
+}
+],
+[
+"POST /details/api/settings {'key': 'lot_db_dir', 'value': '\"\"'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_path",
+"field": "value",
+"message": "道が空です"
+}
+}
+}
+],
+[
+"POST /details/api/settings {'key': 'konpo_db_dir', 'value': 'x', 'file': 'a/b:c.db'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_name",
+"field": "file",
+"message": "ファイル名に使えない文字があります: / :(フォルダはフォルダの欄に入れてください)"
+}
+}
+}
+],
+[
+"POST /details/api/settings/lot2 {'files': [1]}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_files",
+"field": "files",
+"message": "ファイル名の形が違います。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/lot2 {'dir': '\"', 'files': {}}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_path",
+"field": "dir",
+"message": "道が空です"
+}
+}
+}
+],
+[
+"POST /details/api/settings/lot2 {'dir': 'x', 'files': {'仕掛受注': 'a|b?'}}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_name",
+"field": "files",
+"message": "仕掛受注: ファイル名に使えない文字があります: ? |(フォルダはフォルダの欄に入れてください)"
+}
+}
+}
+],
+[
+"POST /details/api/settings/qa-mark",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "need_password",
+"field": "password",
+"message": "紙面の右上の文字を変えるには管理者パスワードが要ります。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/qa-mark {'value': '', 'password': '違う'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "need_password",
+"field": "password",
+"message": "紙面の右上の文字を変えるには管理者パスワードが要ります。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/qa-mark {'value': '', 'password': '試験の既定'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "empty",
+"field": "value",
+"message": "空にはできません。既定に戻すときは「既定に戻す」を押してください。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/qa-mark {'value': '\\t\\n\\u200b', 'password': '試験の既定'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "empty",
+"field": "value",
+"message": "空にはできません。既定に戻すときは「既定に戻す」を押してください。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/qa-mark {'value': None, 'password': '試験の既定'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "empty",
+"field": "value",
+"message": "空にはできません。既定に戻すときは「既定に戻す」を押してください。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/qa-mark {'value': 'あああああああああああああああああああああ', 'password': '試験の既定'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "too_long",
+"field": "value",
+"message": "20文字までです(いま21文字)。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/qa-mark {'reset': True}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "need_password",
+"field": "password",
+"message": "紙面の右上の文字を変えるには管理者パスワードが要ります。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/admin-password",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "wrong_password",
+"field": "current",
+"message": "いまのパスワードが違います。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/admin-password {'current': '違う', 'new': 'あたらしい言葉', 'confirm': 'あたらしい言葉'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "wrong_password",
+"field": "current",
+"message": "いまのパスワードが違います。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/admin-password {'current': '試験の既定', 'new': 'abc', 'confirm': 'abc'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "too_short",
+"field": "new",
+"message": "新しいパスワードは4文字以上にしてください。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/admin-password {'current': '試験の既定', 'new': 'あたらしい言葉', 'confirm': 'ちがう'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "mismatch",
+"field": "new",
+"message": "確認用と一致しません。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/admin-password {'current': '試験の既定', 'new': '試験の既定', 'confirm': '試験の既定'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "same",
+"field": "new",
+"message": "いまと同じパスワードです。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/admin-password {'reset': True, 'current': '違う'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "wrong_password",
+"field": "current",
+"message": "いまのパスワードが違います。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/admin-password {'current': '試験の既定', 'new': 'あたらしい言葉', 'confirm': 'あたらしい言葉'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "wrong_password",
+"field": "current",
+"message": "いまのパスワードが違います。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/admin-password {'current': 'あたらしい言葉', 'new': 'あたらしい言葉', 'confirm': 'あたらしい言葉'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "same",
+"field": "new",
+"message": "いまと同じパスワードです。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/qa-mark {'value': 'x', 'password': '試験の既定'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "need_password",
+"field": "password",
+"message": "紙面の右上の文字を変えるには管理者パスワードが要ります。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/qa-mark {'value': '待つ', 'password': 'あたらしい言葉'}",
+{
+"status": 503,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "shared_unreachable",
+"field": "value",
+"message": "共有に書けないので変えていません。ほかの端末が共有の設定を書き換えています。少し待ってからもう一度押してください。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/shared-dir {'value': 'x'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "need_password",
+"field": "password",
+"message": "梱包資材マスタのフォルダ（共有）を変えるには管理者パスワードが要ります。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/shared-dir {'which': 'history'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "need_password",
+"field": "password",
+"message": "明細の履歴のフォルダを変えるには管理者パスワードが要ります。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/shared-dir {'which': '無い', 'password': '試験の既定'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "not_listed",
+"field": "which",
+"message": "その置き場所は変えられません。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/shared-dir {'value': '\"', 'password': 'あたらしい言葉'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "need_password",
+"field": "password",
+"message": "梱包資材マスタのフォルダ（共有）を変えるには管理者パスワードが要ります。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/line-name {'value': '長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "too_long",
+"field": "value",
+"message": "ライン名は40文字までです(いま41文字)。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/record-format {'value': ''}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_format",
+"field": "value",
+"message": "形式は CSV・JSONL・両方 のどれかを選んでください。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/record-format {'value': 'xml'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_format",
+"field": "value",
+"message": "形式は CSV・JSONL・両方 のどれかを選んでください。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/record-format {'value': None}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_format",
+"field": "value",
+"message": "形式は CSV・JSONL・両方 のどれかを選んでください。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/record-dir {'value': 'x'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "need_password",
+"field": "password",
+"message": "記録の保存先フォルダーを変えるには管理者パスワードが要ります。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/record-dir {'value': '\"', 'password': 'あたらしい言葉'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_path",
+"field": "value",
+"message": "道が空です"
+}
+}
+}
+],
+[
+"POST /details/api/settings/test-mode {'enabled': True}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "need_password",
+"field": "password",
+"message": "テストモードを切り替えるには管理者パスワードが要ります。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/auto-import {'enabled': 0}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"auto_import": false,
+"ok": true
+}
+}
+],
+[
+"POST /details/api/settings/auto-import {'enabled': 'no'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"auto_import": true,
+"ok": true
+}
+}
+],
+[
+"POST /details/api/settings/auto-import {'enabled': None}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"auto_import": false,
+"ok": true
+}
+}
+],
+[
+"POST /details/api/settings/auto-import {'enabled': True}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"auto_import": true,
+"ok": true
+}
+}
+],
+[
+"POST /details/api/settings/distribution/export",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_input",
+"message": "入れる項目の形が違います。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/distribution/export {'items': 'x'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_input",
+"message": "入れる項目の形が違います。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/distribution/export {'items': [1]}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_input",
+"message": "入れる項目の形が違います。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/distribution/export {'items': ['lot_db_dir', 'shared_dir', 'record_dir', 'record_format', 'auto_import_on_start', 'export_dir']}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "need_password",
+"field": "password",
+"message": "配布設定を書き出すには管理者パスワードが要ります。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/distribution/export {'items': [], 'password': 'あたらしい言葉'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_input",
+"message": "入れる項目を1つ以上選んでください。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/distribution/export {'items': ['admin_password', 'x'], 'password': 'あたらしい言葉'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_input",
+"message": "知らない項目です: admin_password, x"
+}
+}
+}
+],
+[
+"POST /details/api/settings/distribution/reapply {'password': 'あたらしい言葉'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_input",
+"message": "配布設定が置かれていません。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/distribution/reapply",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "need_password",
+"field": "password",
+"message": "配布設定を読み込み直すには管理者パスワードが要ります。"
+}
+}
+}
+],
+[
+"POST /details/api/settings/distribution/remove",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "need_password",
+"field": "password",
+"message": "配布設定を消すには管理者パスワードが要ります。"
+}
+}
+}
+]
+]

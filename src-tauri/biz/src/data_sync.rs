@@ -62,8 +62,13 @@ impl Sources {
         if self.is_konpo(table) { &self.konpo_dir } else { &self.lot_dir }
     }
     /// 第2パスのファイル名。設定していない表は第1パスと同じ名前
-    fn second_files(&self) -> Vec<(&str, &str)> {
+    pub fn second_files(&self) -> Vec<(&str, &str)> {
         self.files().map(|(t, n)| (t, self.second.get(t).map_or(n, String::as_str))).collect()
+    }
+
+    /// 見つからなかったファイル(手元の表名 → 名前)
+    pub fn missing(&self, found: &Found) -> J {
+        self.files().filter(|(t, _)| of(found, t).is_none()).map(|(t, n)| (t.to_string(), json!(n))).collect::<serde_json::Map<_, _>>().into()
     }
 
     /// 第2パスのファイル。第1パスと同じファイルは数えない(2度読まない)

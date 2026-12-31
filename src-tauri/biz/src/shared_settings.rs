@@ -1,7 +1,7 @@
 //! 全ラインで共有する設定を**読む**(土5。元: `meisai/shared_settings.py` の読む側)。
 //!
 //! 正は梱包資材マスタの表「梱包明細打ち出し」、控えは「梱包明細打ち出し.json」。
-//! 書く側(鍵・控えの置き換え・控えをマスタに合わせる)と、2秒で待つのをやめる仕組みは、画面を切り替えるときに移す。
+//! 書く側と、待ちすぎない仕組みは `shared_store`。
 //! **ここは共有にもこの端末にも何も書かない。** 覚えておく写しは `Snapshot::cache` で返し、呼ぶ側が保存する
 
 use std::io;
@@ -55,14 +55,15 @@ pub struct Snapshot {
     pub cache: Option<J>,
 }
 
-struct Found {
-    json: Option<Map<String, J>>,
-    json_problem: String,
-    master: Master,
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Found {
+    pub json: Option<Map<String, J>>,
+    pub json_problem: String,
+    pub master: Master,
 }
 
 /// 控えの JSON。無ければ None
-fn read_json(path: &Path) -> Result<Option<Map<String, J>>, String> {
+pub(crate) fn read_json(path: &Path) -> Result<Option<Map<String, J>>, String> {
     let mut last = String::new();
     for _ in 0..3 {
         match read_text(path) {
@@ -81,7 +82,7 @@ fn read_json(path: &Path) -> Result<Option<Map<String, J>>, String> {
 }
 
 /// マスタの表を読む。読めなければ `problem`
-fn read_master(folder: &Path) -> Master {
+pub(crate) fn read_master(folder: &Path) -> Master {
     let broken = |path: Option<PathBuf>, table: bool, problem: String| Master { path, table, problem, ..Master::default() };
     let path = match source_db::find_strict(folder, &[MASTER_DB_NAME]) {
         Err(e) => return broken(None, false, format!("梱包資材マスタのフォルダに届きません: {}", reason(&e))),
@@ -114,7 +115,7 @@ fn read_master(folder: &Path) -> Master {
 }
 
 /// 2つを読む。共有に届かなければ理由。片方の不具合で、もう片方まで捨てない
-fn read_all(folder: &Path, jfolder: &Path) -> Result<Found, String> {
+pub(crate) fn read_all(folder: &Path, jfolder: &Path) -> Result<Found, String> {
     if !jfolder.is_dir() {
         if jfolder.parent().is_some_and(Path::is_dir) {          // まだ作っていないだけ
             let master = if folder == jfolder { Master::default() } else { read_master(folder) };
@@ -151,32 +152,46 @@ fn compose(found: &Found) -> Map<String, J> {
     values
 }
 
+/// 写しの「どこから読んだか」
+pub(crate) fn place_key(folder: &Path, jfolder: &Path) -> String {
+    if folder == jfolder { folder.display().to_string() } else { format!("{} | {}", folder.display(), jfolder.display()) }
+}
+
+/// 覚えておく写し。中身が前と同じなら None
+pub(crate) fn cache_of(found: &Found, folder: &Path, jfolder: &Path, cached: &J) -> Option<J> {
+    let (key, values) = (place_key(folder, jfolder), compose(found));
+    let same = cached["path"] == key && cached["values"] == J::Object(values.clone());
+    (!same).then(|| json!({"path": key, "values": values, "read_at": crate::sqlite_toolkit::now_db_string()}))
+}
+
 /// いまの共有の値。届かなければ、同じ場所から前に読んだ写し(`cached`)。それも無ければ空
 pub fn read(folder: &Path, jfolder: &Path, cached: Option<&J>) -> Snapshot {
-    let key = if folder == jfolder { folder.display().to_string() } else { format!("{} | {}", folder.display(), jfolder.display()) };
-    let cached = cached.filter(|c| c.get("path").and_then(J::as_str) == Some(&key));
-    let found = read_all(folder, jfolder).and_then(|f| {
+    settle(read_all(folder, jfolder), folder, jfolder, cached)
+}
+
+/// 読んだ結果と写しから、使う値を決める
+pub(crate) fn settle(read: Result<Found, String>, folder: &Path, jfolder: &Path, cached: Option<&J>) -> Snapshot {
+    let found = read.and_then(|f| {
         // マスタに値が無く、控えも読めない。既定で刷らず、最後に読んだ値を使う
         if f.master.value.is_none() && !f.json_problem.is_empty() { Err(f.json_problem) } else { Ok(f) }
     });
+    let nothing = J::Null;
+    let cached = cached.unwrap_or(&nothing);
     let found = match found {
         Ok(f) => f,
         Err(problem) => {
-            let old = cached.and_then(|c| Some((c.get("values")?.as_object()?.clone(), c)));
+            let old = (cached["path"] == place_key(folder, jfolder)).then(|| cached["values"].as_object()).flatten();
             return match old {
-                Some((values, c)) => {
-                    let read_at = c.get("read_at").filter(|v| !v.is_null()).map_or(String::new(), py_str);
-                    Snapshot { values, source: "cache", problem, read_at, ..Snapshot::default() }
+                Some(values) => {
+                    let read_at = if cached["read_at"].is_null() { String::new() } else { py_str(&cached["read_at"]) };
+                    Snapshot { values: values.clone(), source: "cache", problem, read_at, ..Snapshot::default() }
                 }
                 None => Snapshot { source: "none", problem, ..Snapshot::default() },
             };
         }
     };
-    let values = compose(&found);
-    let read_at = crate::sqlite_toolkit::now_db_string();
     // 控えを読めなかった回の値(パスワードが抜けている)で、写しを上書きしない
-    let changed = cached.and_then(|c| c.get("values")) != Some(&J::Object(values.clone()));
-    let cache = (found.json_problem.is_empty() && changed)
-        .then(|| json!({"path": key, "values": values, "read_at": read_at}));
-    Snapshot { values, source: "shared", problem: String::new(), read_at, master: found.master, json_problem: found.json_problem, cache }
+    let cache = if found.json_problem.is_empty() { cache_of(&found, folder, jfolder, cached) } else { None };
+    Snapshot { values: compose(&found), source: "shared", problem: String::new(), read_at: crate::sqlite_toolkit::now_db_string(),
+               master: found.master, json_problem: found.json_problem, cache }
 }

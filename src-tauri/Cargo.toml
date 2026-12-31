@@ -7,7 +7,7 @@ members = ["core", "biz"]
 
 [package]
 name = "coil-packing-tools-desktop"
-version = "1.4.1"
+version = "1.4.2"
 edition = "2021"
 publish = false
 
@@ -35,3 +35,15 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
+
+# 試し用の組み立てでも、管理者パスワードの撹拌(20万回)は速くする(遅いと試験が何十秒も延びる)
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.hmac]
+opt-level = 3
+[profile.dev.package.pbkdf2]
+opt-level = 3
+[profile.dev.package.digest]
+opt-level = 3
+[profile.dev.package.block-buffer]
+opt-level = 3

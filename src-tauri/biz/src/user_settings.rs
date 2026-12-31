@@ -12,7 +12,7 @@ use serde_json::{Map, Value as J};
 
 use crate::log;
 use crate::pyjson::{dumps_indent, py_str};
-use crate::pyos::{read_text, reason, replace_text, write_text};
+use crate::pyos::{is_held, read_text, reason, replace_text, write_text};
 use crate::source_copy::with_suffix;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,18 +21,20 @@ pub enum Kind {
     Material,
 }
 
+/// 書くのは1つずつ(同じファイルを何か所からも開く)
+static ONE: Mutex<()> = Mutex::new(());
+
 pub struct UserSettings {
     path: PathBuf,
     kind: Kind,
     /// ログに値を出さない鍵
     hidden: &'static [&'static str],
-    lock: Mutex<()>,
 }
 
 impl UserSettings {
     pub fn new(path: PathBuf, kind: Kind) -> Self {
         let hidden: &[&str] = if kind == Kind::Details { &["admin_password", "shared_cache"] } else { &[] };
-        Self { path, kind, hidden, lock: Mutex::new(()) }
+        Self { path, kind, hidden }
     }
 
     fn name(&self) -> &'static str {
@@ -41,7 +43,7 @@ impl UserSettings {
 
     /// 無いときだけ空。あるのに読めなければ理由。書く前はこちら
     pub fn load_strict(&self) -> Result<Map<String, J>, String> {
-        let text = match read_text(&self.path) {
+        let text = match patient(|| read_text(&self.path)) {
             Ok(t) => t,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Map::new()),
             Err(e) if e.kind() != io::ErrorKind::InvalidData => return Err(format!("設定ファイルを読めません: {}", reason(&e))),
@@ -62,7 +64,7 @@ impl UserSettings {
 
     /// 読めなければ空(既定で動く)。ファイルには触らない
     pub fn load(&self) -> Map<String, J> {
-        match read_text(&self.path) {
+        match patient(|| read_text(&self.path)) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Map::new(),
             Err(e) => self.unread(&reason(&e)),
             Ok(text) => match serde_json::from_str(&text) {
@@ -101,7 +103,7 @@ impl UserSettings {
 
     /// `edit` が false なら書かない
     fn change(&self, edit: impl FnOnce(&mut Map<String, J>) -> bool) -> bool {
-        let _one = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         let run = || -> Result<(), String> {
             let mut data = self.load_strict()?;
             if !edit(&mut data) {
@@ -109,7 +111,7 @@ impl UserSettings {
             }
             let text = dumps_indent(&J::Object(data), 2);
             let done = if self.kind == Kind::Details {
-                replace_text(&self.path, &text)
+                patient(|| replace_text(&self.path, &text))
             } else {
                 self.path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| write_text(&self.path, &text))
             };
@@ -117,4 +119,15 @@ impl UserSettings {
         };
         run().map_err(|why| log::warn(self.name(), &format!("設定を保存しませんでした: {why}"))).is_ok()
     }
+}
+
+/// 別のプログラム(Python の側)が読んでいる一瞬は、開けない・置き換えられないことがある。少し待って繰り返す
+fn patient<T>(mut work: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    for _ in 0..10 {
+        match work() {
+            Err(e) if is_held(&e) => std::thread::sleep(std::time::Duration::from_millis(30)),
+            other => return other,
+        }
+    }
+    work()
 }

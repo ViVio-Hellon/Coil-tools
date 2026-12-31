@@ -104,7 +104,7 @@ fn 共有の設定の読み方が全件同じ() {
         let before = std::fs::read_dir(&jfolder).map(|x| x.count()).unwrap_or(0);
         let snap = shared_settings::read(&folder, &jfolder, cached.as_ref());
         assert_eq!(std::fs::read_dir(&jfolder).map(|x| x.count()).unwrap_or(0), before, "読むだけで共有に何か置いた");
-        let ok: Vec<bool> = ["試験用の合言葉", "試験用の既定", ""].iter().map(|w| pw::verify(w, &snap, "試験用の既定")).collect();
+        let ok: Vec<bool> = ["試験用の合言葉", "試験用の既定", ""].iter().map(|w| pw::verify(w, &snap, &|p| p == "試験用の既定")).collect();
         let kept: Vec<J> = snap.cache.iter().map(|c| c["values"].clone()).collect();
         let got = json!([snap.values, snap.source, no_parser(&snap.problem), snap.master.state(), no_parser(&snap.master.problem), snap.master.note,
                          snap.master.rowids, no_parser(&snap.json_problem), kept, ok]);

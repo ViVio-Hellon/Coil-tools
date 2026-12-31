@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import logging
 import os
+import platform
+import threading
 from typing import Any, Callable, Dict, List, Optional
 
 LEVELS = {"DEBUG": logging.DEBUG, "INFO": logging.INFO, "WARNING": logging.WARNING, "ERROR": logging.ERROR}
@@ -38,6 +40,9 @@ def kept() -> List[str]:
     # 作業(明4)は履歴(明2)・取り込み(明3)を Rust の中で呼ぶ。そちらを戻すなら一緒に戻す
     if {"明2", "明3"} & set(out) and "明4" not in out:
         out.append("明4")
+    # 設定・作業の記録(明5)は作業の画面も書く。そちらを戻すなら、書く人を2人にしないよう一緒に戻す
+    if "明4" in out and "明5" not in out:
+        out.append("明5")
     return out
 
 
@@ -59,6 +64,17 @@ def kick(what: str) -> None:
         _tell("kick", what=what)
 
 
+#: Rust に頼んで終わりを待っているもの(頼み → 終わりの印)
+_waiting: Dict[str, threading.Event] = {}
+
+
+def kick_and_wait(what: str, seconds: float) -> bool:
+    """Rust に頼み、終わるまで待つ(起動の途中で、先に済んでいないと困るもの)。間に合えば True。"""
+    done = _waiting[what] = threading.Event()
+    kick(what)
+    return done.wait(seconds)
+
+
 def facts(app) -> dict:
     """Rust が答えを作るのに要る、変わらない値。"""
     from modules.packing_details.meisai import config as details
@@ -66,7 +82,9 @@ def facts(app) -> dict:
     from modules.packing_details.meisai import app_config as details_app
     from modules.packing_details.meisai import shared_settings
 
-    from . import app_config, local_settings
+    from modules.packing_details.meisai import distribution
+
+    from . import app_config, dist_settings, local_settings
     global _facts_kept
     _facts_kept = kept()
     real = app_config.real_location
@@ -93,6 +111,10 @@ def facts(app) -> dict:
             "konpo_dir": str(details.KONPO_DB_DIR),
             "lot_files": list(details.LOT_DB_FILES.items()),
             "konpo_files": list(details.KONPO_DB_FILES.items()),
+            "export_dir": real(details.EXPORT_DIR),
+            "distribution": str(distribution.DIR),
+            "distribution_shown": dist_settings.where(distribution.DIR),
+            "node": platform.node(),
         },
     }
 
@@ -133,15 +155,43 @@ def _details_history_sent(body: dict) -> dict:
     return {}
 
 
+def _details_places(_body: dict) -> dict:
+    """設定の画面に出す場所のうち、持ち主が Python のもの(CSV の書き出し先・ログ)。"""
+    from dataclasses import asdict
+
+    from modules.packing_details.meisai import config
+
+    from . import app_config, logging_utils, storage_places
+    return {"export_dir": str(config.export_dir()), "log_dir": app_config.real_location(logging_utils.log_dir()),
+            "log": asdict(storage_places.log_place()), "log_dist": asdict(storage_places.log_dist_place())}
+
+
+def _details_default_password(body: dict) -> dict:
+    """管理者パスワードの既定と同じか(既定の値は Python の設定だけが知っている。ログにも答えにも出さない)。"""
+    import hmac
+
+    from modules.packing_details.meisai import config
+    given = str(body.get("password", "")).encode("utf-8")
+    return {"ok": hmac.compare_digest(given, str(config.ADMIN_PASSWORD).encode("utf-8"))}
+
+
+def _done(body: dict) -> dict:
+    """`kick_and_wait` で頼んだものが終わった。"""
+    event = _waiting.get(str(body.get("what")))
+    if event is not None:
+        event.set()
+    return {}
+
+
 def _details_qa(_body: dict) -> dict:
-    """いま刷る右上の文字(共有に届かないときの写しは、Python が持っている。明5 で Rust へ)。"""
+    """いま刷る右上の文字(明5 を Python に戻したときだけ)。"""
     from modules.packing_details.meisai import qa_mark
     value, snapshot = qa_mark.resolve()
     return {"qa": value, "notice": qa_mark.notice(snapshot)}
 
 
 def _details_record(body: dict) -> dict:
-    """作業の記録を1件足す(書く人は Python。明4・明5 で Rust へ)。"""
+    """作業の記録を1件足す(明5 を Python に戻したときだけ)。"""
     from modules.packing_details.meisai import work_record
     work_record.append(str(body["kind"]), body.get("payload"))
     return {}
@@ -207,6 +257,9 @@ ASKS: Dict[str, Callable[[dict], Any]] = {
     "details.qa": _details_qa,
     "details.record": _details_record,
     "details.record_status": _details_record_status,
+    "details.places": _details_places,
+    "details.default_password": _details_default_password,
+    "done": _done,
     "save_setting": _save_setting,
 }
 

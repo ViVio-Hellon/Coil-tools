@@ -68,6 +68,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
+from common import rust_link
+
 from . import config, source_db, user_settings
 from .logging_utils import get_logger
 
@@ -490,7 +492,10 @@ def _store_cache(key: str, values: dict[str, Any], read_at: str) -> None:
     """写しを残す。**中身が変わったときだけ書く**(紙面を開くたびに書かない)。
 
     `key` は「どこから読んだか」(`_place_key`)。
+    この PC の設定の持ち主が Rust(明5)なら書かない(ほかの機能の照合は、Rust が残した写しを読む)。
     """
+    if rust_link.owns("明5"):
+        return
     cached = user_settings.get(CACHE_KEY)
     if (isinstance(cached, dict) and cached.get("path") == str(key)
             and cached.get("values") == values):
@@ -540,6 +545,8 @@ def _sync_mirror(folder: Path, value: str) -> None:
 
 def _mirror_later(folder: Path, found: dict[str, Any]) -> None:
     """`folder` は控えのJSONのフォルダ。"""
+    if rust_link.owns("明5"):               # 控えを合わせるのも Rust
+        return
     global _mirror_done, _mirror_thread
     master: Master = found["master"]
     if master.value is None or found["json_problem"]:

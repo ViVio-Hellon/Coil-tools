@@ -18,6 +18,7 @@ use serde_json::{json, Map, Value};
 
 use super::details_history::test_mode;
 use super::details_import::{self, truthy};
+use super::details_settings::{self, qa_mark};
 use super::{html_reply, json_reply, refuse, text_of, Reply, Req};
 
 const NAME: &str = "meisai.app.routes.meisai";
@@ -200,7 +201,7 @@ fn whole(req: &Req) -> Option<i64> {
     if raw.bytes().all(|b| b.is_ascii_digit()) { raw.parse().ok() } else { None }
 }
 fn record(req: &Req, kind: &str, payload: Value) {
-    let _ = req.bridge.ask_owner("details.record", &json!({"kind": kind, "payload": payload}));
+    details_settings::record(req, kind, &payload);
 }
 
 // ------------------------------------------------------------------ ロット
@@ -591,13 +592,6 @@ fn paper(req: &Req, conn: &Connection, found: &[work::Output], lot: &str) -> Rep
     }
     record(req, "紙面を開いた", json!({"lot": lot, "nos": found.iter().map(|o| o.slip.no).collect::<Vec<_>>(), "qa": qa}));
     html_reply(200, html)
-}
-
-/// いま刷る右上の文字と、画面に出す断り書き
-fn qa_mark(req: &Req) -> (String, String) {
-    let said = req.bridge.ask_owner("details.qa", &json!({})).unwrap_or_else(|e| panic!("右上の文字を読めません: {e}"));
-    let of = |k: &str| said[k].as_str().unwrap_or("").to_string();
-    (of("qa"), of("notice"))
 }
 
 /// Python の `urllib.parse.quote`
