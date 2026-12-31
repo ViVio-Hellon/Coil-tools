@@ -4,17 +4,17 @@
 > 完了した細かい話は消して、決定事項と未完了を優先して残す。
 
 ## 現在の作業目的
-- 利用者の依頼(2026-12-29): ①Windows の最終確認を合格まで直す・「試しに起動.bat」の日本語表示を確かめる ②before-rust-stage1 ブランチと戻し方
-  ③土1〜土5 と 資1 を Rust で作る(src-tauri/biz。**画面につながない**。Python の答えを見本に全件照合。資1 は VBA 実績とも)。
-  ③が終わったら、試験の結果と「実機待ち」を短く報告(全体像はアーティファクト)。画面への切り替え(明1〜)は頼まれてから。
-- 台帳の区切りと順番の案は承認ずみ。Python と VBA の答えが違う所は直さず報告。同じ表へ Python と Rust の両方から書かない。
+- 利用者の依頼(2026-12-31): **修正の依頼を待たず、全部の業務機能を順番に Rust へ切り替える。** 決まりは docs/Rust移行台帳.md の1章(書き直し済み)。
+  区切りごとに 見本→移植→Windows の Actions 合格→台帳・版上げ・push→確認を待たずに次へ。直しと切り替えは別のコミット。
+- 止まって聞くのは: 仕様・既存データの形を変えないと進めない / 残りが現場の結果待ちと撤1だけ。
+- 途切れるときの報告は4つだけ: 終わった区切り / 残っている区切り / 残っている Python の行数(試験を除く) / 決めてほしいこと。
 
 ## 完了した作業
-- ② before-rust-stage1(d307cd7)送信ずみ・docs/ランチャー連携.md に戻し方。
-- ③ 土1〜土5・資1 の部品(大きい照合まで違い 0)。状態と残りは docs/Rust移行台帳.md の表。見本は tools/rust_golden.py(--check / --many)、試験は src-tauri/biz/tests。
+- 土1〜土5・資1 の部品(src-tauri/biz)。before-switch(9cd642c)・before-rust-stage1(d307cd7)送信ずみ。
+- `ready` が早すぎる問題の直し(Linux の窓版・ブラウザ版で20回ずつ 0。Windows は Actions で確かめる)。
 
 ## 未完了の作業
-- 依頼の①②③は完了(a4f5efa で Windows・Linux とも合格)。次は、切り替え(明1〜)を頼まれるか、直す用事が来るのを待つ。
+- 順番: 明1・統1 → 明2 → 明3 → 明4 → 明5 → ペ2 → ペ1 → ペ3 → ペ4 → 資2 → 資3 → 資4 → 統3 → 統2 → 撤1(利用者の返事のあと)。進み具合は台帳の3章。
 - 実機待ち: 本物のランチャーから起動・確認・停止、ラインPCの共有と ACE、実プリンターの位置、日本語名の exe を Start.vbs から起動、
   日本語版 Windows での「試しに起動.bat」の見た目、共有が遅いときの起動。
 - 決定: 未保存・処理中なら --stop は 3。stop.bat だけが Y/N(既定 N)。現場の版の入れ替えはしない。
@@ -44,30 +44,24 @@
 
 <!-- AUTO:GIT START (圧縮のたびに hook が書き換える。手で書かない) -->
 ## 自動記録(最後の圧縮の直前)
-- 日時: 2026-12-29 12:50:10 / 圧縮: auto / ブランチ: claude/pensive-keller-gkodmu
+- 日時: 2026-12-31 04:42:55 / 圧縮: auto / ブランチ: claude/pensive-keller-gkodmu
 
 未コミットの変更:
 ```
-M src-tauri/biz/src/lib.rs
- M src-tauri/biz/src/record_file.rs
-?? src-tauri/biz/src/admin_password.rs
-?? src-tauri/biz/src/incidents.rs
-?? src-tauri/biz/src/local_settings.rs
-?? src-tauri/biz/src/log_distribution.rs
-?? src-tauri/biz/src/logs.rs
-?? src-tauri/biz/src/pyos.rs
-?? src-tauri/biz/src/shared_settings.rs
-?? src-tauri/biz/src/user_settings.rs
+M src-tauri/core/src/cli.rs
+ M src-tauri/core/src/control.rs
+ M src-tauri/core/src/router.rs
+ M tools/check_windows.py
 ```
 直近のコミット:
 ```
+9cd642c 台帳と引き継ぎの更新(土1〜土5・資1 の部品は完了。Windows・Linux の確認に合格)
+a4f5efa Windows の確かめの直し: 見本の比べ方(行の終わり・道具の行番号)、試しの確かめは開いたブラウザの画面から引き継いでからロットを引く
+deee3aa Rust の土台(土4 ログ・エラーの記録・配布設定、土5 設定・管理パスワードの照合)。Python の答えと全件同じことを試験で確かめる(画面にはつないでいない)
 76795ef 見本を Python の版によらず同じにする(単精度に入らない値)。試しの確かめは画面を名乗ってからロットを引く
 5f10e51 Rust の土台(土2 取り込み元の読み方・土3 手元DB と記録ファイル)。Python の答えと全件同じことを試験で確かめる(画面にはつないでいない)
 2adf658 試しに起動.bat --status/--stop の答えの行が Windows で出ないのを直す(窓用の exe に書き先を渡す)
 8b87c18 Rust の土台(土1 丸め・文字)と 資1 員数の計算。Python の答えと VBA の実績に全件同じことを試験で確かめる(画面にはつないでいない)
 9aac165 戻し方を文書に書く(before-rust-stage1)。「試しに起動.bat」が日本語版の Windows の文字コードで化けないかを窓の文字で確かめる
-b0190b9 統合 1.3.0 / 梱包明細 0.13.50 / ペナラベル 1.5.63 / 資材計算 0.2.43: 第1段(入口を exe 1つに・連携契約 v1)の版・変更履歴
-23f71d6 Windows の確かめの直し: Python の記録だけを読む・英語版 Windows の Start.vbs・起こす exe を渡す・履歴の試験の待ち
-3edd162 取り込み中のロット検索の確かめがエラーになるのと、取り込み後に帯の日時が出ないのを直す(1.3.0 の作業中に入れた不具合)
 ```
 <!-- AUTO:GIT END -->
