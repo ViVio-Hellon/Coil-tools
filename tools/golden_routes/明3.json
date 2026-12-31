@@ -1,0 +1,3186 @@
+[
+[
+"GET /details/api/import/check",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"checked": false,
+"has_data": false,
+"newer": [],
+"ok": true,
+"stamps": [
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+]
+}
+}
+],
+[
+"POST /details/api/import {'force': True}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"取り込み元が見つかりません。<W>/台帳 に SIKALOT.sqlite3, SIKAHIKI.sqlite3, SIKAODR.sqlite3 を、<W>/梱包課 に LS4LOT.sqlite3 を置いてください。"
+],
+"imported": {},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+],
+"summary": "取り込めませんでした"
+}
+}
+],
+[
+"POST /details/api/import {'force': True, 'only': 'lot'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"取り込み元が見つかりません。<W>/台帳 に SIKALOT.sqlite3, SIKAHIKI.sqlite3, SIKAODR.sqlite3 を置いてください。"
+],
+"imported": {},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+],
+"summary": "取り込めませんでした"
+}
+}
+],
+[
+"POST /details/api/import {'only': 'konpo'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"取り込み元が見つかりません。<W>/梱包課 に LS4LOT.sqlite3 を置いてください。"
+],
+"imported": {},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+],
+"summary": "取り込めませんでした"
+}
+}
+],
+[
+"POST /details/api/import {'only': 'x'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_part",
+"field": "only",
+"message": "どの取り込み元かが分かりません。"
+}
+}
+}
+],
+[
+"POST /details/api/import {'only': ['lot']}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_part",
+"field": "only",
+"message": "どの取り込み元かが分かりません。"
+}
+}
+}
+],
+[
+"POST /details/api/import {'force': 1, 'only': ''}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"取り込み元が見つかりません。<W>/台帳 に SIKALOT.sqlite3, SIKAHIKI.sqlite3, SIKAODR.sqlite3 を、<W>/梱包課 に 実績_LS4 を、(第2パスは <W>/第2 に 別名.db, SIKAHIKI.sqlite3, SIKAODR.sqlite3, 実績_LS4)置いてください。"
+],
+"imported": {},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "実績_LS4",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+],
+"summary": "取り込めませんでした"
+}
+}
+],
+[
+"POST /details/api/import {'force': True}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"SIKAHIKI.sqlite3 が見つからないため 仕掛引当 は更新していません",
+"SIKAODR.sqlite3 が見つからないため 仕掛受注 は更新していません",
+"LS4LOT.sqlite3 が見つからないため 仕掛当工程 は更新していません"
+],
+"imported": {
+"仕掛ロット": 11
+},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "2026-09-14T09:00:26",
+"as_of_short": "2026-09-14 09:00",
+"count": 11,
+"created_at": "2026-09-14T09:00:26",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛ロット 11件（3件の問題あり）"
+}
+}
+],
+[
+"GET /details/api/import/check",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"checked": true,
+"has_data": true,
+"message": "",
+"newer": [],
+"ok": true,
+"stamps": [
+{
+"as_of": "2026-09-14T09:00:26",
+"as_of_short": "2026-09-14 09:00",
+"count": 11,
+"created_at": "2026-09-14T09:00:26",
+"filename": "SIKALOT.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+]
+}
+}
+],
+[
+"GET /details/api/import/check",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"checked": true,
+"has_data": true,
+"message": "",
+"newer": [],
+"ok": true,
+"stamps": [
+{
+"as_of": "2026-09-14T09:00:26",
+"as_of_short": "2026-09-14 09:00",
+"count": 11,
+"created_at": "2026-09-14T09:00:26",
+"filename": "SIKALOT.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+]
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"SIKAHIKI.sqlite3 が見つからないため 仕掛引当 は更新していません",
+"SIKAODR.sqlite3 が見つからないため 仕掛受注 は更新していません",
+"LS4LOT.sqlite3 が見つからないため 仕掛当工程 は更新していません"
+],
+"imported": {},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "2026-09-14T09:00:26",
+"as_of_short": "2026-09-14 09:00",
+"count": 11,
+"created_at": "2026-09-14T09:00:26",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+],
+"summary": "取り込めませんでした"
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"SIKAHIKI.sqlite3 が見つからないため 仕掛引当 は更新していません",
+"SIKAODR.sqlite3 が見つからないため 仕掛受注 は更新していません",
+"LS4LOT.sqlite3 が見つからないため 仕掛当工程 は更新していません"
+],
+"imported": {},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "2026-09-14T09:00:26",
+"as_of_short": "2026-09-14 09:00",
+"count": 11,
+"created_at": "2026-09-14T09:00:26",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+],
+"summary": "取り込めませんでした"
+}
+}
+],
+[
+"GET /details/api/import/check",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"checked": true,
+"has_data": true,
+"message": "",
+"newer": [],
+"ok": true,
+"stamps": [
+{
+"as_of": "2026-09-14T09:00:26",
+"as_of_short": "2026-09-14 09:00",
+"count": 11,
+"created_at": "2026-09-14T09:00:26",
+"filename": "SIKALOT.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+]
+}
+}
+],
+[
+"GET /details/api/import/check {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 401,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面は無効になりました。アプリを開き直してください"
+}
+}
+}
+],
+[
+"GET /details/api/import/check {'X-Tool-Screen': 'other'}",
+{
+"status": 409,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "screen_taken",
+"message": "この画面はもう使われていません。同じアプリを2枚開いたときは、あとから引き継いだほうだけが使えます"
+}
+}
+}
+],
+[
+"GET /details/api/import/check {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"POST /details/api/import {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 401,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面は無効になりました。アプリを開き直してください"
+}
+}
+}
+],
+[
+"POST /details/api/import {'X-Tool-Screen': 'other'}",
+{
+"status": 409,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "screen_taken",
+"message": "この画面はもう使われていません。同じアプリを2枚開いたときは、あとから引き継いだほうだけが使えます"
+}
+}
+}
+],
+[
+"GET /details/api/import/check",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"checked": true,
+"has_data": true,
+"message": "新しい台帳があります（仕掛ロット）。",
+"newer": [
+"仕掛ロット"
+],
+"ok": true,
+"stamps": [
+{
+"as_of": "2026-09-14T09:00:26",
+"as_of_short": "2026-09-14 09:00",
+"count": 11,
+"created_at": "2026-09-14T09:00:26",
+"filename": "SIKALOT.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+]
+}
+}
+],
+[
+"POST /details/api/import {'only': 'konpo'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"取り込み元が見つかりません。<W>/梱包課 に LS4LOT.sqlite3 を置いてください。"
+],
+"imported": {},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "2026-09-14T09:00:26",
+"as_of_short": "2026-09-14 09:00",
+"count": 11,
+"created_at": "2026-09-14T09:00:26",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+],
+"summary": "取り込めませんでした"
+}
+}
+],
+[
+"POST /details/api/import {'only': 'lot'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"SIKAHIKI.sqlite3 が見つからないため 仕掛引当 は更新していません",
+"SIKAODR.sqlite3 が見つからないため 仕掛受注 は更新していません"
+],
+"imported": {
+"仕掛ロット": 2
+},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛ロット 2件（2件の問題あり）"
+}
+}
+],
+[
+"GET /details/api/import/check",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"checked": true,
+"has_data": true,
+"message": "",
+"newer": [],
+"ok": true,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+]
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"仕掛ロット: SIKALOT.sqlite3 を開けませんでした: 手元への写し: sqlite3 のファイルではありません",
+"SIKAHIKI.sqlite3 が見つからないため 仕掛引当 は更新していません",
+"SIKAODR.sqlite3 が見つからないため 仕掛受注 は更新していません",
+"LS4LOT.sqlite3 が見つからないため 仕掛当工程 は更新していません"
+],
+"imported": {},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+],
+"summary": "取り込めませんでした"
+}
+}
+],
+[
+"GET /details/api/import/check",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"checked": true,
+"has_data": true,
+"message": "新しい台帳があります（仕掛ロット）。",
+"newer": [
+"仕掛ロット"
+],
+"ok": true,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+]
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"SIKAHIKI.sqlite3 が見つからないため 仕掛引当 は更新していません",
+"SIKAODR.sqlite3 が見つからないため 仕掛受注 は更新していません",
+"LS4LOT.sqlite3 が見つからないため 仕掛当工程 は更新していません"
+],
+"imported": {
+"仕掛ロット": 0
+},
+"note": "",
+"notes": [
+"仕掛ロット: 元の表が空なので、手元は前の中身のまま(2件)です。入れ替えていません"
+],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛ロット 0件（3件の問題あり）"
+}
+}
+],
+[
+"GET /details/api/import/check",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"checked": true,
+"has_data": true,
+"message": "",
+"newer": [],
+"ok": true,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+]
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"仕掛ロット: 元のファイルに無い列があります: 製造調質 ── その列は空で取り込みます",
+"SIKAHIKI.sqlite3 が見つからないため 仕掛引当 は更新していません",
+"SIKAODR.sqlite3 が見つからないため 仕掛受注 は更新していません",
+"LS4LOT.sqlite3 が見つからないため 仕掛当工程 は更新していません"
+],
+"imported": {
+"仕掛ロット": 1
+},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 1,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛ロット 1件（4件の問題あり）"
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"仕掛ロット: 元のファイルに無い列があります: ﾛｯﾄ番号 ── ﾛｯﾄ番号 が無いので取り込みません",
+"SIKAHIKI.sqlite3 が見つからないため 仕掛引当 は更新していません",
+"SIKAODR.sqlite3 が見つからないため 仕掛受注 は更新していません",
+"LS4LOT.sqlite3 が見つからないため 仕掛当工程 は更新していません"
+],
+"imported": {},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 1,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+],
+"summary": "取り込めませんでした"
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"仕掛ロット: SIKALOT.sqlite3 の 仕掛 を読めませんでした: no such table: 仕掛",
+"SIKAHIKI.sqlite3 が見つからないため 仕掛引当 は更新していません",
+"SIKAODR.sqlite3 が見つからないため 仕掛受注 は更新していません",
+"LS4LOT.sqlite3 が見つからないため 仕掛当工程 は更新していません"
+],
+"imported": {},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 1,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+],
+"summary": "取り込めませんでした"
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"SIKAHIKI.sqlite3 が見つからないため 仕掛引当 は更新していません",
+"SIKAODR.sqlite3 が見つからないため 仕掛受注 は更新していません",
+"LS4LOT.sqlite3 が見つからないため 仕掛当工程 は更新していません"
+],
+"imported": {
+"仕掛ロット": 2
+},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛ロット 2件（3件の問題あり）"
+}
+}
+],
+[
+"GET /details/api/import/check",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"checked": true,
+"has_data": true,
+"message": "",
+"newer": [],
+"ok": true,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛受注"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛当工程"
+}
+]
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"SIKAHIKI.sqlite3 が見つからないため 仕掛引当 は更新していません"
+],
+"imported": {
+"仕掛ロット": 5,
+"仕掛受注": 2,
+"仕掛当工程": 4
+},
+"note": "",
+"notes": [
+"仕掛ロット: 第1パスに無いロット 2件(3行)を第2パス(別名.db)から足しました",
+"仕掛当工程: 実績_LS4.sqlite3 は実績の形式で読みました(月を問わず、ロットごとにいちばん新しい行 4ロット / 全 6行)",
+"仕掛ロットに無いロットのために、実績_LS4.sqlite3, 実績_LS4.sqlite3 から 4ロットの用途・材質・板厚を取り込みました"
+],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 4,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛ロット 5件 / 仕掛受注 2件 / 仕掛当工程 4件（1件の問題あり）"
+}
+}
+],
+[
+"GET /details/api/import/check",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"checked": true,
+"has_data": true,
+"message": "",
+"newer": [],
+"ok": true,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": null,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 4,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+]
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"SIKAHIKI.sqlite3 が見つからないため 仕掛引当 は更新していません"
+],
+"imported": {},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "未取込",
+"as_of_short": "未取込",
+"count": 0,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": false,
+"imported_at": "",
+"table": "仕掛引当"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 4,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+],
+"summary": "取り込めませんでした"
+}
+}
+],
+[
+"POST /details/api/import {'force': True}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [],
+"imported": {
+"仕掛ロット": 5,
+"仕掛受注": 3,
+"仕掛引当": 2,
+"仕掛当工程": 8
+},
+"note": "",
+"notes": [
+"仕掛ロット: 第1パスに無いロット 2件(3行)を第2パス(別名.db)から足しました",
+"仕掛受注: 第1パスに無い受注 1件(1行)を第2パス(SIKAODR.sqlite3)から足しました",
+"仕掛当工程: 第1パスに無いロット 3件(3行)を第2パス(実績_LS4.sqlite3)から足しました",
+"仕掛ロットに無いロットのために、実績_LS4.sqlite3 から 4ロットの用途・材質・板厚を取り込みました"
+],
+"ok": true,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛引当"
+},
+{
+"as_of": "2026-09-14 08:00",
+"as_of_short": "2026-09-14 08:00",
+"count": 2,
+"created_at": "2026-09-14 08:00",
+"filename": "SIKAODR.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 5,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛ロット 5件 / 仕掛引当 2件 / 仕掛受注 3件 / 仕掛当工程 8件"
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"仕掛ロット: 第2パスのファイル 別名.db に鍵の列がありません(ﾛｯﾄ番号)。第2パスからは足していません"
+],
+"imported": {
+"仕掛ロット": 2
+},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛引当"
+},
+{
+"as_of": "2026-09-14 08:00",
+"as_of_short": "2026-09-14 08:00",
+"count": 2,
+"created_at": "2026-09-14 08:00",
+"filename": "SIKAODR.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 5,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛ロット 2件（1件の問題あり）"
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"仕掛ロット: 第2パスのファイル 別名.db に鍵の列がありません(ﾛｯﾄ番号)。第2パスからは足していません",
+"仕掛当工程: 第2パスのファイルを読めませんでした(実績_LS4.sqlite3 に実績の形式の列がありません: ﾛｯﾄ番号, BOX設計_縦割数, BOX設計_横割数, BOX実績_作業開始_日付(名前が LS4LOT 以外のファイルは実績の形式で読みます))"
+],
+"imported": {
+"仕掛ロット": 2,
+"仕掛当工程": 5
+},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛引当"
+},
+{
+"as_of": "2026-09-14 08:00",
+"as_of_short": "2026-09-14 08:00",
+"count": 2,
+"created_at": "2026-09-14 08:00",
+"filename": "SIKAODR.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 5,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛ロット 2件 / 仕掛当工程 5件（2件の問題あり）"
+}
+}
+],
+[
+"POST /details/api/import {'force': True}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"仕掛ロット: 第2パスのファイル 別名.db に鍵の列がありません(ﾛｯﾄ番号)。第2パスからは足していません",
+"仕掛当工程: 第2パスのファイルを読めませんでした(実績_LS4.sqlite3 に実績の形式の列がありません: BOX設計_縦割数(名前が LS4LOT 以外のファイルは実績の形式で読みます))"
+],
+"imported": {
+"仕掛ロット": 2,
+"仕掛受注": 3,
+"仕掛引当": 2,
+"仕掛当工程": 5
+},
+"note": "",
+"notes": [
+"仕掛受注: 第1パスに無い受注 1件(1行)を第2パス(SIKAODR.sqlite3)から足しました"
+],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛引当"
+},
+{
+"as_of": "2026-09-14 08:00",
+"as_of_short": "2026-09-14 08:00",
+"count": 2,
+"created_at": "2026-09-14 08:00",
+"filename": "SIKAODR.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 5,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛ロット 2件 / 仕掛引当 2件 / 仕掛受注 3件 / 仕掛当工程 5件（2件の問題あり）"
+}
+}
+],
+[
+"POST /details/api/import {'force': True}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [],
+"imported": {
+"仕掛ロット": 2,
+"仕掛受注": 2,
+"仕掛引当": 2,
+"仕掛当工程": 5
+},
+"note": "",
+"notes": [],
+"ok": true,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛引当"
+},
+{
+"as_of": "2026-09-14 08:00",
+"as_of_short": "2026-09-14 08:00",
+"count": 2,
+"created_at": "2026-09-14 08:00",
+"filename": "SIKAODR.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 5,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛ロット 2件 / 仕掛引当 2件 / 仕掛受注 2件 / 仕掛当工程 5件"
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [],
+"imported": {
+"仕掛当工程": 2
+},
+"note": "",
+"notes": [
+"仕掛当工程: 実績_LS4.sqlite3 は実績の形式で読みました(月を問わず、ロットごとにいちばん新しい行 2ロット / 全 2行)",
+"仕掛ロットに無いロットのために、実績_LS4.sqlite3 から 2ロットの用途・材質・板厚を取り込みました"
+],
+"ok": true,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛引当"
+},
+{
+"as_of": "2026-09-14 08:00",
+"as_of_short": "2026-09-14 08:00",
+"count": 2,
+"created_at": "2026-09-14 08:00",
+"filename": "SIKAODR.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "実績_LS4.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛当工程 2件"
+}
+}
+],
+[
+"GET /details/api/import/check",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"checked": true,
+"has_data": true,
+"message": "",
+"newer": [],
+"ok": true,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛引当"
+},
+{
+"as_of": "2026-09-14 08:00",
+"as_of_short": "2026-09-14 08:00",
+"count": 2,
+"created_at": "2026-09-14 08:00",
+"filename": "SIKAODR.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "実績_LS4.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+]
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [],
+"imported": {},
+"note": "",
+"notes": [],
+"ok": true,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛引当"
+},
+{
+"as_of": "2026-09-14 08:00",
+"as_of_short": "2026-09-14 08:00",
+"count": 2,
+"created_at": "2026-09-14 08:00",
+"filename": "SIKAODR.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "実績_LS4.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+],
+"summary": "0件"
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [],
+"imported": {
+"仕掛当工程": 0
+},
+"note": "",
+"notes": [
+"仕掛当工程: 実績_LS4.sqlite3 の表が空です(書き直し中かもしれません)。手元は前の中身のまま(2件)です。入れ替えていません"
+],
+"ok": true,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛引当"
+},
+{
+"as_of": "2026-09-14 08:00",
+"as_of_short": "2026-09-14 08:00",
+"count": 2,
+"created_at": "2026-09-14 08:00",
+"filename": "SIKAODR.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "実績_LS4.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛当工程 0件"
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"仕掛当工程: 実績_LS4.sqlite3 に実績の形式の列がありません: BOX設計_縦割数, BOX設計_横割数, BOX実績_作業開始_日付(名前が LS4LOT 以外のファイルは実績の形式で読みます)"
+],
+"imported": {},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛引当"
+},
+{
+"as_of": "2026-09-14 08:00",
+"as_of_short": "2026-09-14 08:00",
+"count": 2,
+"created_at": "2026-09-14 08:00",
+"filename": "SIKAODR.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "実績_LS4.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+],
+"summary": "取り込めませんでした"
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"仕掛受注: 第1パス(<W>/台帳)に届かないので、手元は前の中身のままにしました(SIKAODR.sqlite3 で入れ替えていません。届くようになったら取り込み直します)",
+"SIKALOT.sqlite3 が見つからないため 仕掛ロット は更新していません",
+"SIKAHIKI.sqlite3 が見つからないため 仕掛引当 は更新していません"
+],
+"imported": {
+"仕掛当工程": 5
+},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": false,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": false,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛引当"
+},
+{
+"as_of": "2026-09-14 08:00",
+"as_of_short": "2026-09-14 08:00",
+"count": 2,
+"created_at": "2026-09-14 08:00",
+"filename": "SIKAODR.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 5,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛当工程 5件（3件の問題あり）"
+}
+}
+],
+[
+"GET /details/api/import/check",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"checked": true,
+"has_data": true,
+"message": "新しい台帳があります（仕掛受注）。",
+"newer": [
+"仕掛受注"
+],
+"ok": true,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛引当"
+},
+{
+"as_of": "2026-09-14 08:00",
+"as_of_short": "2026-09-14 08:00",
+"count": 2,
+"created_at": "2026-09-14 08:00",
+"filename": "SIKAODR.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 5,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": null,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+]
+}
+}
+],
+[
+"POST /details/api/import {'force': True}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [],
+"imported": {
+"仕掛ロット": 2,
+"仕掛受注": 1,
+"仕掛引当": 2,
+"仕掛当工程": 5
+},
+"note": "",
+"notes": [],
+"ok": true,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛引当"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 1,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 5,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛ロット 2件 / 仕掛引当 2件 / 仕掛受注 1件 / 仕掛当工程 5件"
+}
+}
+],
+[
+"POST /details/api/import",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"SIKAODR.sqlite3 が見つからないため 仕掛受注 は更新していません"
+],
+"imported": {
+"仕掛ロット": 1
+},
+"note": "",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 1,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛引当"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 1,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 5,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛ロット 1件（1件の問題あり）"
+}
+}
+],
+[
+"POST /details/api/import {'force': True}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"errors": [
+"SIKAODR.sqlite3 が見つからないため 仕掛受注 は更新していません"
+],
+"imported": {
+"仕掛ロット": 1,
+"仕掛引当": 2,
+"仕掛当工程": 5
+},
+"note": "ロット GGG0001 は取り込み前の内容のままです。新しい台帳で引き直すには、ロット番号を入れ直してください（手で直した前工程実績数は台帳の値に戻ります）。",
+"notes": [],
+"ok": false,
+"stamps": [
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 1,
+"created_at": "",
+"filename": "SIKALOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛ロット"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 2,
+"created_at": "",
+"filename": "SIKAHIKI.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛引当"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 1,
+"created_at": "",
+"filename": "SIKAODR.sqlite3",
+"found": false,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛受注"
+},
+{
+"as_of": "<いま>",
+"as_of_short": "<いま>",
+"count": 5,
+"created_at": "",
+"filename": "LS4LOT.sqlite3",
+"found": true,
+"imported": true,
+"imported_at": "<いま>",
+"table": "仕掛当工程"
+}
+],
+"summary": "仕掛ロット 1件 / 仕掛引当 2件 / 仕掛当工程 5件（1件の問題あり）"
+}
+}
+]
+]

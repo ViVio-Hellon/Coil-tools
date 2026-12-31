@@ -1,0 +1,105 @@
+
+/* `printing.render_html` が1ページを `.sheet` で包む。ページ送りと
+   画面での見た目はそちらが持っているので、ここでは飾りだけ外して
+   素通しの器にする(二重の枠と余白が出ないように) */
+.sheet{ padding:0 !important; background:none !important;
+        box-shadow:none !important; margin:0 auto 12px !important; }
+
+/* 1枚の紙 = A4横。**左半分に明細1枚、右半分は空ける**(現場で切り取る)。
+
+   **紙の端から 5mm 内に置く(上下左右)。** プリンタは紙の縁から
+   約4mmを刷れない。プレビューは端まで描くので収まって見えるが、刷ると
+   左と上が欠けていた(実機)。
+
+   **余白は `@page` ではなく中身で取る。** 現場は印刷ダイアログで
+   「余白なし」にして刷る。そうすると `@page` の余白は0に上書きされる
+   ので、そちらに頼ると元に戻ってしまう。
+
+   (以前は `max-height:100vh` で「削られた分だけ縮む」と書いていたが、
+   **縮まない。** ブラウザはプリンタの刷れない幅を知らない) */
+.page{
+  display:grid; grid-template-columns:1fr 1fr;
+  width:100%; height:210mm; max-height:100vh;
+}
+/* **線の太さ(1px)を足す。** 表の外枠の線は、表の箱から少しはみ出して
+   描かれる(実測で右に 0.1mm)。箱を 5mm に置くだけだと、刷った
+   線が 4.9mm になる。足しておけば**インク**が 5mm 内に収まる */
+.half{ padding:calc(5mm + 1px); height:100%; overflow:hidden; }
+/* 右半分は**何も置かない**。VBA の紙面も空いている(切り取る側) */
+
+.meisai{
+  width:100%; height:100%; border-collapse:collapse; table-layout:fixed;
+  font-family:"Meiryo UI",Meiryo,sans-serif; font-size:9pt;
+  border:1px solid #000;
+}
+.meisai td{ border:none; padding:0 1.5mm; vertical-align:middle; }
+/* 行1: タイトル。VBA の `"-No1" & "  梱包明細表"` の**空白2つ**を
+   HTML に畳ませない(畳むと詰まって読みにくい) */
+.meisai .r-title td{ height:3.904%; border-bottom:1px solid #000;
+  text-align:center; font-weight:bold; white-space:pre; }
+/* E1:F1。文字は設定で変えられる(`qa_mark`)。**欄からはみ出させない** ──
+   長い文字は刷る前に字を小さくして合わせる(`_QA_SCRIPT`)。`overflow` は
+   その手前で止める最後の囲い(5mm の内側を越えて刷らない) */
+.meisai .r-title .qa{ color:#ff0000; font-weight:bold; font-size:8pt;
+  overflow:hidden; }
+/* 行2-4: 小ラベル貼付エリア。**罫線を引かない**(現物を手で貼る) */
+.meisai .r-label td{ height:21.159%; border-bottom:1px solid #000; }
+.meisai .r-label .cap{ border-right:1px solid #000;
+  text-align:center; white-space:pre-line; line-height:1.7; }
+/* D3。VBA `Cells(3, 4)` の中央寄せ */
+.meisai .r-label .paste{ text-align:center; color:#ff6600;
+  font-size:8pt; white-space:nowrap; }
+/* B〜C列の書き足し。**A列の文字と同じ大きさ・同じ行の高さで3行**組む
+   ので、「寸法」「検番」の文字と横に揃う */
+.meisai .r-label .hand{ padding:0 1mm; }
+.meisai .r-label .hand .hl{ display:block; height:1.7em; line-height:1.7;
+  white-space:nowrap; overflow:hidden; font-weight:bold; text-align:center; }
+/* 紙面の上で直すときの的。欄の幅いっぱいを押せるようにする */
+.meisai .r-label .hand .edit{ display:block; min-width:0; width:100%; }
+/* 行5: 見出し */
+.meisai .r-head td{ height:3.149%; text-align:center; font-weight:bold;
+  border-bottom:1px solid #000; }
+.meisai .r-head .w{ border-left:1px solid #000; }
+/* 行6-20: データ15行。**副番も重量も中央。** VBA は A〜C・D〜F を
+   `MergePut` で結合して `xlCenter` にしてから値を入れている(以前は
+   副番を左・重量を右に寄せていて、VBA と違っていた) */
+.meisai .r-data td{ height:4.786%; font-size:11pt; text-align:center;
+  border-bottom:1px solid #000; }
+.meisai .r-data td:last-child{ border-left:1px solid #000; }
+.meisai .r-data:last-child td{ border-bottom:none; }
+
+@media screen{
+  .page{ background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.3);
+         max-height:none; }
+  /* 紙面の上の「印刷する」。アプリの主ボタンと同じ色にして、
+     **次に押すのはこれ**と分かるようにする(紙には出ない) */
+  .editbar .print{ margin-left:.6em; padding:3px 14px; font:inherit;
+    font-weight:bold; color:#fff; background:#0e6a72;
+    border:1px solid #0e6a72; border-radius:4px; cursor:pointer; }
+  .editbar .print:hover{ filter:brightness(1.08); }
+  .editbar .close{ margin-left:.4em; padding:3px 12px; font:inherit; color:#1f2937;
+    background:#fff; border:1px solid #9ca3af; border-radius:4px; cursor:pointer; }
+  .editbar .close:hover{ background:#f3f4f6; }
+  .editbar .close-note{ margin-left:.6em; color:#b45309; }
+}
+
+/* 開いたままの紙面が古くなった(作り直し・取り消し・全クリア。統合 1.2.49)。紙面を隠して
+   大きく断る。**印刷のときも**紙面の代わりにこの断りが出る(Ctrl+P で刷られても、古い
+   積み順・重量は紙に出ない)。履歴から作り直した紙面は過去の記録なので、ここに来ない */
+.stale-slip{ display:none; }
+body.slip-stale .stale-slip{ display:block; margin:24px auto; max-width:180mm;
+  padding:24px 28px; border:4px solid #c62828; border-radius:6px; background:#fff3f3;
+  color:#b71c1c; font-family:"Meiryo UI",Meiryo,sans-serif; text-align:center; }
+body.slip-stale .stale-slip .stale-title{ font-size:22pt; font-weight:bold; }
+body.slip-stale .stale-slip .stale-detail{ margin-top:12px; font-size:12pt; color:#333; }
+body.slip-stale .sheet, body.slip-stale .editbar{ display:none !important; }
+@media print{
+  body.slip-stale .stale-slip{ display:block !important; }
+  body.slip-stale .sheet{ display:none !important; }
+}
+.meisai col:nth-child(1){ width:14.664%; }
+.meisai col:nth-child(2){ width:17.491%; }
+.meisai col:nth-child(3){ width:16.961%; }
+.meisai col:nth-child(4){ width:16.961%; }
+.meisai col:nth-child(5){ width:16.961%; }
+.meisai col:nth-child(6){ width:16.961%; }

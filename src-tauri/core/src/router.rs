@@ -288,8 +288,10 @@ fn relay_blocking(shared: &Shared, parts: &axum::http::request::Parts, body: &[u
         headers.push(("Host".into(), parts.uri.host().unwrap_or("app.localhost").to_string()));
         headers = bridge.with_token(headers);
     }
-    let ours = features::answer(bridge, shared.via, parts.method.as_str(), path, query, &headers, body);
-    let reply = match ours.map_or_else(|| bridge.call(parts.method.as_str(), path, query, headers, body), Ok) {
+    let method = parts.method.as_str();
+    let ours = features::answer(bridge, shared.via, method, path, query, &headers, body)
+        .or_else(|| features::before_python(bridge, shared.via, method, path, query, &mut headers, body));
+    let reply = match ours.map_or_else(|| bridge.call(method, path, query, headers, body), Ok) {
         Ok(reply) => reply,
         Err(reason) => return down(&reason),
     };

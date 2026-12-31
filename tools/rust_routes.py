@@ -13,12 +13,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import sqlite3
 import sys
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -31,6 +33,12 @@ from desktop_smoke import isolated_env  # noqa: E402
 
 GOLDEN = ROOT / "tools" / "golden_routes"
 SCREEN = "くらべる画面".encode().hex()
+def TODAY() -> str:
+    return time.strftime("%Y-%m-%d") + r" \d\d:\d\d(:\d\d)?"
+
+
+#: 1枚ごとの番号(uuid4)
+IDS = r"(?<![0-9a-f])[0-9a-f]{12}4[0-9a-f]{3}[89ab][0-9a-f]{15}(?![0-9a-f])"
 #: 比べる見出し(日付やサーバの名前は比べない)
 HEADERS = ("content-type", "cache-control", "pragma", "expires", "x-content-type-options", "x-frame-options",
            "referrer-policy", "location", "content-disposition")
@@ -98,7 +106,7 @@ CROSS = {"Sec-Fetch-Site": "cross-site"}
 
 def steps() -> list:
     browse, export = "/details/api/master/browse", "/details/api/master/export"
-    out = [Step("準備", "POST", "/details/api/screen/claim", {"screen": SCREEN}, ours=False)]
+    out = [Step("準備", "POST", "/details/api/screen/claim", {"screen": SCREEN})]
     # ---- 統1 画面の色・説明書
     out += [get("統1", "/api/theme"), post("統1", "/api/theme", {"theme": "purple"}), post("統1", "/api/theme", {}),
             post("統1", "/api/theme", {"theme": None}), post("統1", "/api/theme", {"theme": 1.0}),
@@ -142,7 +150,7 @@ def steps() -> list:
         return lambda world: setting(world, value.replace("<W>", str(world)))
 
     out += [get("明1", browse, before=to("<W>/無い所")), post("明1", export, {"table": "品"}),
-            get("明1", browse, before=to(' "<W>/details/share/" ')), get("明1", browse, before=to("<W>/details/./x/../share")),
+            get("明1", browse, before=to(' "<W>/details/share/" ')), get("明1", browse, before=to("<W>/details/./x/../share"), live=True),
             get("明1", browse, before=to("相対の/無い所")), get("明1", browse, before=to("  ")),
             get("明1", browse, before=lambda w: (w / "空のフォルダ").mkdir() or setting(w, str(w / "空のフォルダ"))),
             post("明1", export, {"table": "品"})]
@@ -154,9 +162,491 @@ def steps() -> list:
 
     out += [get("明1", browse, before=broken), post("明1", export, {"table": "品"}),
             get("明1", browse, before=lambda w: (w / "details" / "user_config.json").write_text("{壊れ", encoding="utf-8"))]
-    # 履歴は、明2 で一緒に切り替えるまで Python が答える
-    out += [get("明1", browse, query={"source": "history"}, ours=False)]
+    return out + history_steps(setting) + import_steps() + work_steps()
+
+
+# ------------------------------------------------------------------ 明2 履歴・記録
+HEAD = ("送信ID", "ロット番号", "No", "出力日時", "本数", "重量合計", "用途名", "製造材質", "製造板厚", "製造板幅", "受注番号",
+        "手入力サイズ", "手入力ロット番号", "右上の文字", "状態", "作り直し日時", "紙面を開いた回数", "最後に紙面を開いた日時",
+        "出力PC", "ログインID", "版", "更新日時", "モード")
+
+
+def slip(sid, lot, no, at, coils, **more):
+    """手元の履歴1枚。coils は (副番, 丈, 条, 重量)"""
+    return dict({"送信ID": sid, "ロット番号": lot, "No": no, "出力日時": at, "本数": len(coils), "重量合計": sum(c[3] for c in coils),
+                 "用途名": "缶", "製造材質": "A5052", "製造板厚": 0.25, "製造板幅": 1234.5, "受注番号": "0123,4-5", "出力PC": "PC-1",
+                 "ログインID": "u", "版": "0.0.1", "更新日時": at, "状態": "有効", "作り直し日時": "", "手入力サイズ": "",
+                 "手入力ロット番号": "", "右上の文字": "", "紙面を開いた回数": 0, "最後に紙面を開いた日時": "", "モード": ""}, **more), coils
+
+
+def add_slips(world, *slips) -> None:
+    """手元DB(持ち主は Python)へ、出力したのと同じ形で入れる"""
+    conn = sqlite3.connect(world / "details" / "packing_details.db", timeout=30)
+    with conn:
+        for head, coils in slips:
+            conn.execute(f"INSERT INTO 明細履歴 ({','.join(HEAD)}) VALUES ({','.join('?' * len(HEAD))})", [head[c] for c in HEAD])
+            conn.executemany("INSERT INTO 明細履歴_副番 (送信ID,順,ロット番号,副番,丈,条,重量) VALUES (?,?,?,?,?,?,?)",
+                             [(head["送信ID"], i, head["ロット番号"], *c) for i, c in enumerate(coils, 1)])
+    conn.close()
+
+
+def touch(world, sql, *params) -> None:
+    conn = sqlite3.connect(world / "details" / "packing_details.db", timeout=30)
+    with conn:
+        conn.execute(sql, params)
+    conn.close()
+
+
+def sixteen():
+    return [(f"{j}-{i}", j, i, 100.0 * j) for j in (1, 2) for i in range(1, 9)]
+
+
+def history_steps(setting) -> list:
+    top = "/details/api/history/"
+    find, page = top + "search", "/details/report/history"
+    days = {"from": "2026-01-01", "to": "2026-12-31"}
+    away = lambda w: setting(w, str(w / "無い所"))                       # noqa: E731
+    home = lambda w: setting(w, "")                                      # noqa: E731
+
+    def first(world):
+        home(world)
+        add_slips(world,
+                  slip("a1", "L5160Z0", 1, "2026-03-04 10:00:00", [("1-10", 1, 10, 250.0), ("2-8", 2, 8, 248.0)], 右上の文字="記録<の>文字"),
+                  slip("a2", "L5160Z0", 2, "2026-03-04 11:00:00", [("1-1", 1, 1, 2502.5), ("読めない", 0, 0, 0.0)], 状態="作り直し",
+                       作り直し日時="2026-03-05 08:00:00", 手入力サイズ="0.25 x <100>", 手入力ロット番号="=1+1"),
+                  slip("a3", "L51_0Z0", 1, "2026-03-05 09:00:00", sixteen(), 状態="取り消し", 出力PC="0123", モード="テストモード"),
+                  slip("a4", "K100%", 3, "2026-04-01 23:59:59", [("3-1", 3, 1, 33.35)], 出力PC="1-2"),
+                  slip("old", "OLD", 1, "2020-01-01 00:00:00", [("1-1", 1, 1, 1.0)]))
+
+    out = [post("明2", top + "send", {}, before=first, live=True), get("明2", top + "status", live=True)]
+    for more in ({}, {"lot": "l51"}, {"lot": "L51_"}, {"lot": "K100%"}, {"fuban": " 1-1 "}, {"fuban": "1-10", "lot": "L5160Z0"},
+                 {"lot": "無い"}, {"from": "2026-03-04", "to": "2026-03-04"}, {"from": "2027-01-01"}, {"to": "x"}, {"from": ""},
+                 {"from": "2026-3-4"}, {"from": "2026-02-30"}, {"from": None}, {"from": " 2020-01-01 "}):
+        out.append(post("明2", find, {**days, **more}))
+    for ids in ("a1", "a2", "a3", "a4", "a1,a2,a3,a4", "a4, a1 ,a4", "", " , ", "無い", "a1,無い", ",".join(f"x{i}" for i in range(21))):
+        out.append(get("明2", page, query={"ids": ids}))
+    for more in ({}, {"lot": "L5160Z0"}, {"fuban": "1-1"}, {"lot": "無い"}, {"from": "2027-01-01"}, {"to": "x"}):
+        out.append(post("明2", top + "export", {**days, **more}))
+    for path, kw in ((top + "status", {}), (page, {"query": {"ids": "a1"}}), ("/details/report/records", {})):
+        out += [get("明2", path, headers=h, live=h is OTHER, **kw) for h in (NO, BAD, OTHER, CROSS)]
+    out += [post("明2", top + n, days, headers=h) for n in ("send", "search", "export") for h in (NO, OTHER, CROSS)]
+    out += [get("明2", "/details/report/records", live=True)]
+    # 同じ物を2回送る・送ったあとに変わる
+    again = lambda w: touch(w, "UPDATE 明細履歴 SET 要送信=1, 変更回数=変更回数+1, 手入力サイズ='直し', 状態='作り直し' WHERE 送信ID IN ('a1','a4')")  # noqa: E731
+    out += [post("明2", top + "send", {}, before=again, live=True), post("明2", find, days), get("明2", page, query={"ids": "a1,a4"})]
+    # 共有が切れる → この PC の分から → 戻ったら送る
+    late = lambda w: (away(w), add_slips(w, slip("b1", "M1", 1, "2026-05-01 08:00:00", [("1-1", 1, 1, 10.0)])))                  # noqa: E731
+    out += [post("明2", top + "send", {}, before=late, live=True), get("明2", top + "status", live=True), post("明2", find, days),
+            get("明2", page, query={"ids": "b1"}), get("明2", page, query={"ids": "無い"}), post("明2", top + "export", days),
+            get("明2", "/details/api/master/browse", query={"source": "history"}),
+            post("明2", "/details/api/master/export", {"source": "history", "table": "明細履歴"})]
+    out += [get("明2", page, query={"ids": "a1,b1"}, before=home), post("明2", top + "send", {}, live=True), post("明2", find, days)]
+    for table in ("", "明細履歴_副番", "整理記録", "無い"):
+        out.append(get("明2", "/details/api/master/browse", query={"source": "history", "table": table, "q": "" if table else "L51"}, live=True))
+    out += [post("明2", "/details/api/master/export", {"source": "history", "table": t}, live=True) for t in ("明細履歴", "明細履歴_副番", "無い")]
+
+    # 共有の表の形が足りない・別物(手で作った表)
+    def table_of(name, sql):
+        def make(world):
+            (world / name).mkdir()
+            conn = sqlite3.connect(world / name / "梱包明細履歴.sqlite3")
+            conn.executescript(sql)
+            conn.close()
+            setting(world, str(world / name))
+        return make
+    out += [post("明2", find, days, before=table_of("足りない", "CREATE TABLE 明細履歴 (送信ID TEXT, ロット番号 TEXT NOT NULL, No INTEGER NOT NULL, "
+                                                "出力日時 TEXT NOT NULL); INSERT INTO 明細履歴 VALUES ('z','Z',1,'2026-06-01 00:00:00')")),
+            post("明2", find, days, before=table_of("足せない", "CREATE TABLE 明細履歴 (送信ID TEXT, x)")),
+            get("明2", "/details/api/master/browse", query={"source": "history"}),
+            post("明2", find, days, before=table_of("重なる", "CREATE TABLE 明細履歴_副番 (送信ID TEXT, 順 INTEGER, ロット番号 TEXT, 副番 TEXT);"
+                                                "INSERT INTO 明細履歴_副番 VALUES ('a',1,'L','1-1'),('a',1,'L','1-1')")),
+            post("明2", find, days, before=lambda w: ((w / "別物").mkdir(), (w / "別物" / "梱包明細履歴.sqlite3").write_bytes(b"x" * 99),
+                                                     setting(w, str(w / "別物")))),
+            post("明2", find, days, before=home)]
+
+    # 記録の画面: 編集履歴・形の違う記録・テストモード
+    def records(world):
+        folder = next((world / "xdg-data").rglob("records"), None) or next((world / "localappdata").rglob("records"))
+        for name in list(folder.glob("*.csv")):
+            name.unlink()
+        import datetime
+        month = datetime.date.today().strftime("%Y-%m")
+        rows = [{"at": "2026-01-02 03:04:05", "kind": "出力", "lot": "L<1>", "no": 1, "coils": ["1-1", "1-2"], "weights": [250, 2.5], "historyId": "h",
+                 "version": {"app": "1", "details": "2"}, "who": {"pc": "P&C", "line": "ﾗｲﾝ", "user": "u", "mode": "テストモード"}},
+                {"at": "2026-01-02 03:04:06", "kind": "全クリア", "lot": "L1", "nos": [1, 2], "cancelled": 0, "slips": [], "who": {}},
+                {"at": "2026-01-02 03:04:07", "kind": "設定", "what": "項目", "value": "", "no": "", "nos": []},
+                {"at": "2026-01-02 03:04:08", "kind": "設定", "what": "項目", "value": True, "qa": "'\"", "slips": ["a-No1", "b-No2"]}]
+        (folder / f"梱包明細記録_{month}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows) + "{壊れ\n",
+                                                        encoding="utf-8")
+        conn = sqlite3.connect(world / "details" / "share" / "梱包資材マスタ.sqlite3")
+        with conn:
+            conn.execute("CREATE TABLE 資材マスタ編集履歴 (日時 TEXT, PC TEXT, ライン TEXT, 利用者 TEXT, 表 TEXT, 行 TEXT, 行の名前 TEXT, "
+                         "操作 TEXT, 列 TEXT, 前 TEXT, 後 TEXT, モード TEXT)")
+            conn.executemany("INSERT INTO 資材マスタ編集履歴 VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", [
+                ("2026-01-01 00:00:00", "P1", "", "u", "表", "1", "", "変更", "列", "<前>", None, ""),
+                ("2026-01-02 00:00:00", "P2", "L", "", "表", "2", "名", "変更", "列", "", "後", "テストモード")])
+        conn.close()
+        (world / "details" / "user_config.json").write_text(json.dumps({"test_mode": True}), encoding="utf-8")
+    out += [get("明2", "/details/report/records", before=records, live=True), get("明2", page, query={"ids": "a1"})]
     return out
+
+
+# ------------------------------------------------------------------ 明3 取り込み
+LOT = ("ﾛｯﾄ番号", "用途ｺｰﾄﾞ", "用途名", "製造材質", "製造調質", "製造板厚", "製造板幅", "ｵｰﾀﾞｰ板厚", "ｵｰﾀﾞｰ板幅", "ｵｰﾀﾞｰ板丈",
+       "設計_設備ｺｰｽ", "実績_設備ｺｰｽ")
+HIKI = ("ﾛｯﾄ番号", "引当番号", "受注番号")
+ODR = ("受注番号", "包装仕様NO", "取引先名称", "納入先名称")
+LS4 = ("ﾛｯﾄ番号", "当工程設計_設備名", "当工程設計_横割数", "当工程設計_縦割数", "当工程設計_枚本数", "製造板厚", "製造板幅", "製造板丈")
+BOX = ("ﾛｯﾄ番号", "BOX設計_横割数", "BOX設計_縦割数", "BOX実績_作業開始_日付") + LOT[1:]
+#: 取り込み元の更新時刻(目印に入るので、2つの世界で同じにする)
+MTIME = 1_780_000_000
+
+
+def source(path, columns, rows, *, typed=True, created=None, table="仕掛", mtime=MTIME, cp932=False) -> None:
+    """取り込み元を本物と同じ形(全列 TEXT。LS4LOT は型の宣言なし)で作り直す。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.unlink(missing_ok=True)
+    conn = sqlite3.connect(path)
+    conn.execute(f'CREATE TABLE "{table}" ({", ".join(chr(34) + c + chr(34) + (" TEXT" if typed else "") for c in columns)})')
+    mark = "CAST(? AS TEXT)" if cp932 else "?"
+    conn.executemany(f'INSERT INTO "{table}" VALUES ({", ".join([mark] * len(columns))})',
+                     [[v.encode("cp932") if cp932 and v is not None else v for v in row] for row in rows])
+    if created is not None:
+        conn.execute('CREATE TABLE "_更新情報" ("項目" TEXT, "値" TEXT)')
+        conn.executemany('INSERT INTO "_更新情報" VALUES (?, ?)', [("RNE", "x"), (" 作成日時 ", created)])
+    conn.commit()
+    conn.close()
+    os.utime(path, (mtime, mtime))
+
+
+def lot(no, name="缶", thick="1.985", **more) -> list:
+    row = dict(zip(LOT, (no, "R192", name, "52S", "H34", thick, "104.0", "2.0", "104.0", "0.0", "HOT LS4", "HOT")))
+    row.update(more)
+    return [row[c] for c in LOT]
+
+
+def box(no, yoko, tate, start, name="実績") -> list:
+    return [no, yoko, tate, start, *lot(no, name)[1:]]
+
+
+def import_steps() -> list:
+    top = "/details/api/import"
+    out = []
+
+    def places(world, **keys):
+        path = world / "details" / "user_config.json"
+        now = {"lot_db_dir": str(world / "台帳"), "konpo_db_dir": str(world / "梱包課"), **keys}
+        path.write_text(json.dumps({k: v for k, v in now.items() if v is not None}, ensure_ascii=False), encoding="utf-8")
+
+    def take(before, body=None, **kw):
+        out.append(post("明3", top, body or {}, before=before, **kw))
+
+    def look(before=None, **kw):
+        out.append(get("明3", top + "/check", before=before, **kw))
+
+    # 何も無い・一部だけ・全部
+    out.append(get("明3", top + "/progress", live=True))
+    look(lambda w: places(w))
+    take(None, {"force": True})
+    take(None, {"force": True, "only": "lot"})
+    take(None, {"only": "konpo"})
+    take(None, {"only": "x"})
+    take(None, {"only": ["lot"]})
+    take(lambda w: places(w, lot_db_dir_2=str(w / "第2"), lot_db2_file_lot="別名.db", konpo_db_file="実績_LS4"), {"force": 1, "only": ""})
+
+    def first(world):
+        places(world)
+        source(world / "台帳" / "SIKALOT.sqlite3", LOT, [
+            lot("AAA0001"), lot(" AAA0002 ", "ﾌﾞﾘｷ　", "0.8mm"), lot("", "鍵なし"), lot(None, "鍵なし"), lot("  "), lot("AAA0001", "同じロット"),
+            lot("AAA0003", None, "1,234"), lot("AAA0004", "x", "１２"), lot("AAA0005", "x", "1E-05"), lot("AAA0006", "x", " 1 2 . 5 "),
+            lot("AAA0007", "x", "1D2"), lot("AAA0008", "x", "abc"), lot("AAA0009", "x", ""), lot("AAA0010", "x", "-.5")], created="2026-09-14T09:00:26")
+    take(first, {"force": True})
+    look()
+
+    def rest(world):
+        source(world / "台帳" / "SIKAHIKI.sqlite3", HIKI, [("AAA0001", "0012345678901234567", "J-1"), ("AAA0001", "2", "J-2"), ("", "3", "J")], created="")
+        source(world / "台帳" / "SIKAODR.db", ODR, [("J-1", "仕様1", "松板", "①②"), (" J-2", None, "ﾊﾝｶｸ", "")], created="2026-09-14 08:00", cp932=False)
+        source(world / "梱包課" / "LS4LOT.sqlite3", LS4, [
+            ("AAA0001", "LS4", 12, "2", "24", "1.985", "104", "0"), ("AAA0002", "LS4", "2.7", "3.0", "2.9", "", None, "x"),
+            ("AAA0003", "LS4", "", None, "abc", 1.5, 2, 3), ("AAA0004", "LS4", "1.5本", "4枚", " 7 ", "0", "0", "0"),
+            ("AAA0005", "LS4", "it's", '"', "-3", "0", "0", "0")], typed=False)
+    look(rest)
+    take(None)
+    take(None)                                                     # 変わっていない
+    look()
+    look(headers=NO)
+    look(headers=OTHER)
+    look(headers=CROSS)
+    take(None, headers=NO)
+    take(None, headers=OTHER)
+    out.append(get("明3", top + "/progress", live=True))
+    # 元が変わった・同じ大きさで古い時刻・WAL
+    changed = lambda w: source(w / "台帳" / "SIKALOT.sqlite3", LOT, [lot("AAA0001", "新しい"), lot("BBB0001")], mtime=MTIME - 5)   # noqa: E731
+    look(changed)
+    take(None, {"only": "konpo"})
+    take(None, {"only": "lot"})
+    look()
+    # 読めない・空・列が足りない・鍵が無い
+    lotdb, ls4db = "台帳/SIKALOT.sqlite3", "梱包課/LS4LOT.sqlite3"
+
+    def broken(world):
+        (world / lotdb).write_bytes(b"x" * 5000)
+        os.utime(world / lotdb, (MTIME, MTIME))
+    take(broken)
+    look()
+    take(lambda w: source(w / lotdb, LOT, [], mtime=MTIME + 1))
+    look()
+    take(lambda w: source(w / lotdb, LOT[:4] + LOT[5:], [lot("CCC0001")[:4] + lot("CCC0001")[5:]], mtime=MTIME + 2))
+    take(lambda w: source(w / lotdb, LOT[1:], [lot("CCC0002")[1:]], mtime=MTIME + 3))
+    take(lambda w: source(w / lotdb, LOT, [lot("CCC0003")], table="別の表", mtime=MTIME + 4))
+    take(lambda w: source(w / lotdb, LOT, [lot("CCC0004", "日本語の用途"), lot("CCC0005", "①～―")], mtime=MTIME + 5, cp932=True))
+
+    # 第2パス: 無いロットだけ足す・名前を変える・同じファイルは2度読まない
+    def second(world):
+        places(world, lot_db_dir_2=str(world / "第2"), lot_db2_file_lot="別名.db", lot_db2_file_ls4="実績_LS4")
+        source(world / "第2" / "別名.db", LOT, [lot("CCC0004", "第2のほう"), lot("DDD0001"), lot("DDD0001"), lot("DDD0002")], created="2026-01-01")
+        source(world / "第2" / "SIKAODR.sqlite3", ODR, [("J-1", "上書きしない", "", ""), ("J-9", "仕様9", "", "")])
+        source(world / "第2" / "実績_LS4.sqlite3", BOX, [
+            box("AAA0001", "9", "9", "2026-10-21 00:01:56"), box("eee0001", "6", "2", "2026/09/01 08:00:00", "古い"),
+            box("eee0001", "7", "3", "2026-09-02 08:00:00", "新しい"), box("eee0002", "2.5", "3", "読めない"), box("", "1", "1", "2026-10-01"),
+            box("eee0003", "4", "1", None)], table="実績")
+    look(second)
+    take(None)
+    look()
+    take(None)
+    take(None, {"force": True})
+    take(lambda w: source(w / "第2" / "別名.db", LOT[1:], [lot("x")[1:]]))
+    take(lambda w: (w / "第2" / "実績_LS4.sqlite3").write_bytes(b"SQLite format 3\0" + b"x" * 200))
+    take(lambda w: source(w / "第2" / "実績_LS4.sqlite3", BOX[:2] + BOX[3:], [], table="実績"), {"force": True})
+    take(lambda w: places(w, lot_db_dir_2=str(w / "台帳")), {"force": True})
+    # 第1パスを実績の形式の名前にする・空・列なし
+    named = lambda w: (places(w, konpo_db_file="実績_LS4.sqlite3"),                                            # noqa: E731
+                       source(w / "梱包課" / "実績_LS4.sqlite3", BOX, [box("FFF0001", "5", "4", "2026-08-01"), box("fff0002", "5", "4", "2026-08-01")]))
+    take(named)
+    look()
+    take(None)
+    take(lambda w: source(w / "梱包課" / "実績_LS4.sqlite3", BOX, [], mtime=MTIME + 9))
+    take(lambda w: source(w / "梱包課" / "実績_LS4.sqlite3", BOX[:1], [("a",)], mtime=MTIME + 10))
+    # 第1パスに届かなくなった → 第2パスで入れ替えない。届くが無い → 第2パスへ移る
+    out.append(post("明3", top, {}, before=lambda w: (
+        places(w, lot_db_dir_2=str(w / "第2")), (w / "台帳").rename(w / "切れた"),
+        source(w / "第2" / "SIKAODR.sqlite3", ODR, [("J-1", "入れ替えない", "", "")], mtime=MTIME + 11))))
+    look()
+    out.append(post("明3", top, {"force": True}, before=lambda w: ((w / "切れた").rename(w / "台帳"), (w / "台帳" / "SIKAODR.db").unlink())))
+    # 開いているロットがあるとき
+    opened = lambda w: (places(w), source(w / lotdb, LOT, [lot("GGG0001")], mtime=MTIME + 20))                 # noqa: E731
+    take(opened)
+    out.append(Step("準備", "POST", "/details/api/lot", {"lot_no": "GGG0001", "lot": "GGG0001"}))
+    take(None, {"force": True})
+    return out
+
+
+# ------------------------------------------------------------------ 明4 作業と明細表
+def lots(world) -> None:
+    """手元の台帳(取り込んだあとの形)。WORK001 は丈2・前工程8、WORK002 は LS4 に無い、WORK003 は縦割21、WORK004 は実績だけにある"""
+    conn = sqlite3.connect(world / "details" / "packing_details.db", timeout=30)
+    row = "(ロット番号, 用途コード, 用途名, 製造材質, 製造調質, 製造板厚, 製造板幅, オーダー板厚, オーダー板幅, オーダー板丈, 設計_設備コース, 実績_設備コース)"
+    with conn:
+        for table, no, name, width in (("仕掛ロット", "WORK001", "<缶>&'\"", 104.25), ("仕掛ロット", "WORK002", "箔", 1250.0),
+                                       ("仕掛ロット", "WORK003", "板", 33.35), ("仕掛ロット_実績", "WORK004", "実績", 0.05)):
+            conn.execute(f"INSERT INTO {table} {row} VALUES (?, 'R1', ?, '5052', 'H34', 1.9855, ?, 2.0005, 104.05, 0, 'HOT', 'LS4')", (no, name, width))
+        conn.execute(f"INSERT INTO 仕掛ロット {row} VALUES ('WORK005', '', '丈あり', '', '', 1, 1, 1, 1, 5, '', '')")
+        conn.executemany("INSERT INTO 仕掛当工程 (ロット番号, 当工程設計_縦割数, 当工程設計_横割数) VALUES (?, ?, ?)",
+                         [("WORK001", 2, 4), ("WORK003", 21, 1), ("WORK004", 3, 1)])
+        conn.executemany("INSERT INTO 仕掛引当 (ロット番号, 受注番号) VALUES (?, ?)",
+                         [("WORK001", "Z-9"), ("WORK001", "A-1"), ("WORK001", "Z-9"), ("WORK001", "")])
+        conn.execute("INSERT INTO 仕掛受注 (受注番号, 包装仕様NO, 取引先名称, 納入先名称) VALUES ('A-1', '仕様1', '松', '①</script>')")
+    conn.close()
+
+
+def work_steps() -> list:
+    api, rep = "/details/api/", "/details/report/"
+    out = []
+
+    def do(path, body=None, **kw):
+        out.append(post("明4", api + path, {} if body is None else body, **kw))
+
+    def view(path, **kw):
+        out.append(get("明4", path, **kw))
+
+    def ship(*keys, **more):
+        """積んで出す"""
+        do("stack-max", {"value": len(keys)})
+        for k in keys:
+            do("stack", {"key": k})
+        do("output", more)
+        do("output", {"confirm": True, **more})
+
+    def slips():
+        """いまある紙の身元を聞く(番号は起こすたびに違うので、あとから道を作る)"""
+        view(rep + "slip-check", query={"slips": "1:x,2,999, 3:,x:y,"}, live=True)
+        view(rep + "qa-mark", query={"slips": "1:x"}, live=True)
+    # 画面の持ち主
+    view(api + "screen/state")
+    do("screen/claim", {"screen": "2枚目"})
+    do("screen/claim", {})
+    do("screen/claim", {"screen": "2枚目"}, headers=NO)
+    do("screen/release", {"screen": "2枚目"})
+    do("screen/take-over")
+    view(api + "screen/state")
+    do("lot", {"lot_no": "WORK001"})                                # 誰も持っていない
+    view("/details/api/settings", headers=OTHER)                    # Python に残る道も、持ち主でなければ断る
+    do("screen/claim", {"screen": SCREEN})
+    do("screen/claim", {"screen": SCREEN})
+    out.append(get("明4", "/details/api/settings", live=True, ours=False))
+    for body in ({"screen": SCREEN, "state": "hidden", "reason": "hidden"}, {"screen": "2枚目"}, {"screen": SCREEN, "state": "visible"}, {}):
+        do("alive", body, live=True, ours=False)
+    view("/details/meisai", before=lots, live=True)
+    do("clear-lot")
+    # ロットを開く前
+    for name in ("zen-kotei", "jou-su", "weights", "strands", "reverse", "stack-max", "stack", "unstack", "discard", "output", "edit-output",
+                 "edit-cancel", "clear-all"):
+        do(name)
+    for headers in (NO, OTHER, CROSS):
+        do("lot", {"lot_no": "WORK001"}, headers=headers)
+    # 開く
+    for no in ("", "WORK00", "WORK0011", None, 1234567, "WORK005", " work002 ", "WORK003", "WORK004", "work001"):
+        do("lot", {"lot_no": no})
+    view("/details/meisai", live=True)
+    do("stack", {"key": "1-1"}, headers={"X-Screen-Lot": "WORK009"})
+    do("reverse", headers={"X-Screen-Lot": ""})
+    do("reverse", headers={"X-Screen-Lot": " work001 "})
+    # 数と条番号
+    do("strands")
+    do("strands", {"weights": [100, ""]})
+    for w in (["100"], ["１００", "２５０．０"], [100.5, 1], ["2.5e3", 1], ["1_0", 1], [0, 1], [" 7 ", "8."], "12", None, [None, 1], [True, 1]):
+        do("weights", {"weights": w})
+    for v in ("", "abc", "-1", "1.5", "０", None, 0, 7):
+        do("zen-kotei", {"value": v})
+    for v in ("", "0", "21", "x", 3, "2"):
+        do("jou-su", {"value": v})
+    do("strands")
+    do("strands", {"weights": ["250", "２６０"]})
+    do("zen-kotei", {"value": 8})
+    do("strands")
+    do("reverse")
+    do("reverse")
+    # 積む
+    do("stack", {"key": "1-1"})
+    for v in ("", "0", "9", "x", 16, "3"):
+        do("stack-max", {"value": v})
+    for k in ("1-1", "1-1", "1-9", "x", "", " 2-4 ", "1-", None):
+        do("stack", {"key": k})
+    do("stack-max", {"value": 1})
+    do("output")
+    for n in (3, 9, 0, "x", None, "1", 2.9, True):
+        do("unstack", {"slot_no": n})
+    for k in ("2-1", "2-1", "2-1", "9-9"):
+        do("discard", {"key": k})
+    do("stack", {"key": "2-1"})
+    for name, body in (("zen-kotei", {"value": 9}), ("jou-su", {"value": 1}), ("strands", {}), ("weights", {"weights": [1, 2]}),
+                       ("weights", {"weights": [250, 260]})):
+        do("stack", {"key": "1-1"})
+        do(name, body)
+    do("stack-max", {"value": 2})
+    # 出す
+    do("output", {"weights": ["250", ""]})
+    do("output", {"weights": ["251", "260"]})
+    ship("1-1", "2-4", weights=["250", "260"])
+    do("strands")
+    ship("1-2")
+    ship("1-3", "1-4")
+    # 紙面
+    paper = {"t": "合い/言葉&"}
+    for path, query in (("WORK001/1", None), ("work001/2", paper), ("WORK001/9", None), ("WORK001", None), ("WORK001", {"nos": "3,1,1, 2 ,"}),
+                        ("WORK001", {"nos": "1,9"}), ("WORK001", {"nos": "1,x"}), ("無い<b>/1", None), ("WORK001/x", None)):
+        view(rep + path, query=query, live=True, ours=path != "WORK001/x")
+    for headers in (NO, OTHER, CROSS):
+        view(rep + "WORK001/1", headers=headers, live=True)
+    view(rep + "qa-mark")
+    slips()
+    for edits in ({"<行1>.size": "0.25 x <100>", "<行1>.lotno": "A\tB\nC"}, {"<行1>.size": "あ" * 21}, {"<行1>.lotno": "い" * 20, "<行3>.size": None},
+                  {"<行1>.x": "1"}, {"x.size": "1"}, {"99999.size": "1", "<行1>.size": "書かない"}, {}, None, [1], {"<行2>.size": 12.5}):
+        out.append(post("明4", rep + "WORK001/edits", {"edits": edits}))
+    out.append(post("明4", rep + "WORK002/edits", {"edits": {"<行1>.size": "別のロット"}}))
+    out.append(post("明4", rep + "WORK001/edits", {"edits": {}}, headers=NO))
+    do("printed", {"lot": "", "nos": [1, "2", True, 3.0]})
+    # 出力済みの修正
+    for n in ("", None, 9, "x"):
+        do("edit-output", {"no": n})
+    do("stack", {"key": "2-2"})
+    do("edit-output", {"no": 1})
+    do("unstack", {"slot_no": 1})
+    do("edit-output", {"no": "1"})
+    for name, body in (("lot", {"lot_no": "WORK002"}), ("clear-lot", {}), ("zen-kotei", {"value": 1}), ("jou-su", {"value": 1}), ("strands", {}),
+                       ("edit-output", {"no": 2}), ("unstack", {"slot_no": 1}), ("discard", {"key": "1-1"}), ("stack", {"key": "1-2"}),
+                       ("output", {}), ("stack", {"key": "2-3"}), ("output", {}), ("edit-cancel", {}), ("edit-cancel", {}),
+                       ("edit-output", {"no": 1}), ("unstack", {"slot_no": 2}), ("stack", {"key": "2-3"}), ("output", {"weights": [250, 260]}),
+                       ("output", {"confirm": True}), ("stack-max", {"value": 1}), ("stack", {"key": "2-4"})):
+        do(name, body)
+    slips()
+    view(rep + "WORK001/1", live=True)
+    # 副番の重なり(前のロットの控えが残っていた)
+    out.append(post("明4", api + "unstack", {"slot_no": 1},
+                    before=lambda w: touch(w, "INSERT OR IGNORE INTO 副番履歴 (副番キー, 登録日時) VALUES ('WORK001-2-4', 'x')")))
+    ship("2-4")
+    # 途中経過から戻す・台帳と違う・切り替え
+    do("lot", {"lot_no": "WORK001"}, before=lambda w: touch(w, "UPDATE 仕掛当工程 SET 当工程設計_横割数 = 5 WHERE ロット番号 = 'WORK001'"))
+    do("strands")
+    do("printed", {})
+    do("lot", {"lot_no": "WORK001"}, before=lambda w: touch(w, "UPDATE 明細スナップショット SET 使用済 = '1-1,x', 廃棄 = '1-1,2-2,9-9', 重量 = '250,a'"))
+    do("output")
+    do("lot", {"lot_no": "WORK001"}, before=lambda w: touch(w, "UPDATE 明細スナップショット SET 条数 = '1'"))
+    do("lot", {"lot_no": "WORK002"}, before=lambda w: touch(w, "UPDATE 明細出力状態 SET 印刷済 = 0"))
+    do("lot", {"lot_no": "WORK002", "confirm": True})
+    for name, body in (("zen-kotei", {"value": 4}), ("jou-su", {"value": 1}), ("strands", {"weights": [33]})):
+        do(name, body)
+    ship("1-1")
+    do("lot", {"lot_no": "無い無い無い無", "confirm": 1})
+    do("lot", {"lot_no": "WORK001"})
+    do("strands", {"weights": [10, 20]})
+    ship("1-1", "2-1")
+    do("clear-all")
+    do("clear-all", {"confirm": True})
+    slips()
+    # 書けない(ほかのプログラムが掴んでいる)
+    held = {}
+
+    def hold(world):
+        held[world] = sqlite3.connect(world / "details" / "packing_details.db", timeout=30)
+        held[world].execute("BEGIN IMMEDIATE")
+
+    do("printed", {}, before=hold)
+    do("lot", {"lot_no": "WORK004"}, before=lambda w: held.pop(w).close())
+    do("clear-lot")
+    return out
+
+
+def dump_safe(path) -> str:
+    try:
+        conn = sqlite3.connect(f"file:{urllib.parse.quote(str(path))}?mode=ro", uri=True, timeout=5)
+        try:
+            return str(conn.execute("SELECT * FROM 整理記録").fetchall())
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return ""
+
+
+def dump(world) -> str:
+    """最後に、共有と手元の履歴の中身(時刻と「送った日」を除く)"""
+    out = []
+    for path, tables in ((world / "details" / "share" / "梱包明細履歴.sqlite3", None),
+                         (world / "details" / "packing_details.db", ("明細履歴", "明細履歴_副番", "仕掛ロット", "仕掛ロット_実績", "仕掛引当",
+                                                                     "仕掛受注", "仕掛当工程", "取り込み記録", "明細出力", "副番履歴", "明細スナップショット",
+                                                                     "明細出力状態")),
+                         (world / "足りない" / "梱包明細履歴.sqlite3", None)):
+        if not path.exists():
+            continue                                # --only で、その場面を通らなかった
+        conn = sqlite3.connect(path)
+        for name, sql in conn.execute("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name").fetchall():
+            if tables and name not in tables:
+                continue
+            out.append(f"{path.name} {name}: {' '.join(sql.split())}")
+            if sql.startswith("CREATE TABLE"):
+                out += sorted(re.sub(TODAY(), "<いま>", re.sub(IDS, "<送信ID>", repr(r))) for r in conn.execute(f'SELECT * FROM "{name}"'))
+        conn.close()
+    return "\n".join(out)
 
 
 # ------------------------------------------------------------------ 送って集める
@@ -183,11 +673,18 @@ class Side:
             text = text.replace(form, "<アプリ>")
         text = text.replace(self.token, "<合言葉>").replace(str(self.run.url).rstrip("/"), "<入口>")
         text = re.sub(r"\d{8}-\d{6}(?=\.csv)", "<時刻>", text)
+        # 今日の時刻(作り物の行は過去の日付なので残る)
+        text = re.sub(TODAY(), "<いま>", text)
+        text = re.sub(IDS, "<送信ID>", text)
+        text = re.sub(r"(serverPid: |\"pid\":)\d+", r"\1<番号>", text)
+        text = re.sub(r'("idle_sec":)\d+', r"\g<1>0", text)
+        text = re.sub(r"\?v=\d+\.\d+\.\d+-", "?v=<版>-", text)      # 版を上げるたびに見本が変わらないように
+        text = re.sub(r'("elapsed":)[\d.]+', r"\1<秒>", text)
         return re.sub(r"E\d{8}-\d{6}-\w+", "<番号>", text)
 
     def send(self, step: Step) -> dict:
         headers = {"X-Tool-Token": self.token, "X-Tool-Screen": SCREEN, "Content-Type": "application/json", **step.headers}
-        data = json.dumps(step.body).encode() if step.method == "POST" else None
+        data = self.rows(json.dumps(step.body)).encode() if step.method == "POST" else None
         req = urllib.request.Request(self.run.url.rstrip("/") + step.path, data=data, method=step.method,
                                      headers={k: v for k, v in headers.items() if v})
 
@@ -211,6 +708,25 @@ class Side:
         self.by_rust = res.headers.get("X-Answered-By") == "rust"
         return out
 
+    def rows(self, text: str) -> str:
+        """`<行N>` を、いまの No.N の行の番号に"""
+        if json.dumps("<行")[1:-1] not in text:
+            return text
+        conn = sqlite3.connect(self.world / "details" / "packing_details.db")
+        for no, row in conn.execute("SELECT No, 管理番号 FROM 明細出力").fetchall():
+            text = text.replace(json.dumps(f"<行{no}>")[1:-1], str(row))
+        conn.close()
+        return text
+
+    def settle(self) -> None:
+        """起動のときの裏の送りが終わるまで待つ(共有の履歴ができて、鍵が外れる)"""
+        shared = self.world / "details" / "share"
+        end = time.monotonic() + 60
+        while "最後に整理した日" not in (dump_safe(shared / "梱包明細履歴.sqlite3")) or (shared / "梱包明細履歴.sqlite3.lock").exists():
+            if time.monotonic() > end:
+                raise RuntimeError("起動のときの履歴の送りが終わりません")
+            time.sleep(0.1)
+
     def go(self, plan: list) -> None:
         try:
             self.run = exe_shell.Running(self.env, self.world)
@@ -218,9 +734,12 @@ class Side:
                 raise RuntimeError(f"起動できません: {self.run.events}")
             self.token = exe_shell.page_token(self.run.url)
             for i, step in enumerate(plan):
+                if i == 1:
+                    self.settle()
                 if step.before:
                     step.before(self.world)
                 self.answers[i] = (self.send(step), self.by_rust)
+            self.dump = self.normal(dump(self.world))
         except Exception as exc:                    # noqa: BLE001 - 別のスレッドなので、理由を持ち帰る
             self.error = f"{type(exc).__name__}: {exc}"
         finally:
@@ -256,7 +775,7 @@ def pinned(answer: dict) -> dict:
 def log_shape(log: str) -> list:
     """道の行(要求1件ごとの行・断り)の形。時刻・印・掛かった時間を除く。"""
     rows = re.findall(r"\| (coil_packing_tools\.app|meisai\.\S+) \| (\w+) \| (.*?)(?: \[要求 R-\w+\])?$", log, re.M)
-    keep = [r for r in rows if re.search(r"^\"|^断り・失敗|^マスタ管理|^画面の色|拒否", r[2]) and "/api/health" not in r[2]]
+    keep = [r for r in rows if r[0] in ("meisai.data_sync", "meisai.import_specs") or re.search(r"^\"|^断り・失敗|^明細の履歴|^共有の履歴|^履歴から|^\[記録\]|^マスタ管理|^画面の色|拒否", r[2]) and "/api/health" not in r[2]]
     return sorted(re.sub(r"[\d.]+(ms|秒\))$|\d{8}-\d{6}", "#", f"{a} {b} {c}") for a, b, c in keep)
 
 
@@ -306,6 +825,10 @@ def main() -> int:
             bad = next((f"{n}: {first_difference(text(a), text(b))}" for (n, a), (_, b) in zip(old, rows) if a != b), "件数が違う")
             print(f"  NG {part} 置いてある見本と Python の答えが違う(計算や画面を直したなら --write): {bad}")
             wrong += 1
+    if args.only in ("", "明2", "明3", "明4"):
+        if python.dump != rust.dump:
+            wrong += 1
+            print("  NG 共有・手元の履歴の中身が違う: " + first_difference(python.dump, rust.dump))
     a, b = log_shape(python.log), log_shape(rust.log)
     if a != b:
         wrong += 1

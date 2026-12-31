@@ -1,0 +1,61 @@
+
+<script>
+(function () {
+  var url = __URL__, note = document.getElementById("editSaved"), timer = 0;
+  if (!url) return;
+  function collect() {
+    var out = {};
+    document.querySelectorAll("[data-edit]").forEach(function (n) {
+      out[n.dataset.edit] = n.textContent.trim();
+    });
+    return out;
+  }
+  function show(text, bad) {
+    if (!note) return;
+    note.textContent = text;
+    note.className = bad ? "saved bad" : "saved";
+  }
+  function save() {
+    fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+                 body: JSON.stringify({ edits: collect() }) })
+      .then(function (r) {
+        if (r.ok) {
+          show("保存しました", false);
+          window.setTimeout(function () { show("", false); }, 2000);
+          return;
+        }
+        // **断られた理由を出す。** 「保存できませんでした」だけでは、
+        // 長すぎたのか・紙面が古いのかが分からない。消さずに残す
+        return r.json().then(function (b) {
+          show((b && b.error && b.error.message) || "保存できませんでした", true);
+        }, function () { show("保存できませんでした", true); });
+      })
+      .catch(function () { show("保存できませんでした", true); });
+  }
+  document.addEventListener("input", function (e) {
+    if (!e.target.closest("[data-edit]")) return;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(save, 600);
+  });
+  // 打ち終わってすぐ印刷しても取りこぼさない
+  document.addEventListener("blur", function (e) {
+    if (e.target.closest("[data-edit]")) { window.clearTimeout(timer); save(); }
+  }, true);
+  // **貼り付けは文字だけにする。** 別の画面から写すと太字や色まで
+  // 付いてきて、そのまま紙に出る(送るのは文字だけなので、保存した
+  // 中身と刷った紙が食い違う)
+  document.addEventListener("paste", function (e) {
+    if (!e.target.closest || !e.target.closest("[data-edit]")) return;
+    e.preventDefault();
+    var text = ((e.clipboardData || window.clipboardData).getData("text") || "")
+      .replace(/[\r\n\t]+/g, " ");
+    document.execCommand("insertText", false, text);
+  });
+  // 改行は入れさせない(1行の欄なので、入ると印刷でずれる)
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && e.target.closest("[data-edit]")) {
+      e.preventDefault(); e.target.blur();
+    }
+  });
+}());
+</script>

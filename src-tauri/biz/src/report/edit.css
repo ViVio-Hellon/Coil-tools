@@ -1,0 +1,14 @@
+
+@media screen {
+  .edit { outline: none; border-bottom: 1px dashed #9aa3ad;
+          min-width: 2em; display: inline-block; cursor: text; }
+  .edit:hover { background: #eef4ff; }
+  .edit:focus { background: #fff7d6; border-bottom-color: #1d4ed8; }
+  .edit:empty::before { content: attr(data-placeholder); color: #9aa3ad; }
+  .editbar { margin: 0 auto 12px; max-width: 900px; font-size: 12px;
+             color: #374151; }
+  .editbar b { color: #1d4ed8; }
+  .editbar .saved { color: #15803d; margin-left: .5em; }
+  .editbar .saved.bad { color: #b91c1c; font-weight: bold; }
+}
+@media print { .edit { border: 0; } .editbar { display: none; } }

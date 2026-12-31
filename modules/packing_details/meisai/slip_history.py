@@ -59,6 +59,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional, Sequence
 
+from common import rust_link
+
 from . import app_config, config, db, shared_settings, source_db, strand_service, work_record
 from .logging_utils import get_logger
 
@@ -668,16 +670,9 @@ def _send(conn: sqlite3.Connection, limit: int) -> SendResult:
         _status["last_error"] = result.error
         return result
 
-    # **送ったあとに変わった行は、送れたことにしない。** 読んでから送るまでの
-    # あいだに書き足しがあると、共有には古い値が入っている(次に送り直す)
-    with db.transaction(conn, name="履歴を送った印"):
-        for row in rows:
-            db.write(conn, "UPDATE 明細履歴 SET 要送信 = 0, 送信日時 = ?"
-                           " WHERE 送信ID = ? AND 変更回数 = ?",
-                     (_now(), row["送信ID"], row["変更回数"]), name="履歴を送った印")
+    result.purged_local = mark_sent(conn, [(row["送信ID"], row["変更回数"]) for row in rows])
     result.sent = len(rows)
     _shared_purged_on = today
-    result.purged_local = _purge_local(conn, today)
     result.pending = pending_count(conn)
     if result.sent:
         log.info("明細の履歴を共有へ送りました: %s枚(残り%s枚)", result.sent, result.pending)
@@ -685,6 +680,21 @@ def _send(conn: sqlite3.Connection, limit: int) -> SendResult:
         log.info("明細の履歴を共有へ送れるようになりました")
     _status.update(last_error="", last_sent_at=_now())
     return result
+
+
+def mark_sent(conn: sqlite3.Connection, rows: Sequence[Sequence[Any]]) -> int:
+    """送れた紙(送信ID, 読んだときの変更回数)に印を付け、手元の古い分を整理する。戻り値は整理した枚数。
+
+    **送ったあとに変わった行は、送れたことにしない。** 読んでから送るまでの
+    あいだに書き足しがあると、共有には古い値が入っている(次に送り直す)。
+    共有へ送るのが Rust(明2)のときも、手元のDBに書くのはここだけ(`common/rust_link.py`)。
+    """
+    with db.transaction(conn, name="履歴を送った印"):
+        for history_id, changed in rows:
+            db.write(conn, "UPDATE 明細履歴 SET 要送信 = 0, 送信日時 = ?"
+                           " WHERE 送信ID = ? AND 変更回数 = ?",
+                     (_now(), history_id, changed), name="履歴を送った印")
+    return _purge_local(conn, date.today().isoformat())
 
 
 def _write_rows(hconn: sqlite3.Connection, rows: Sequence[sqlite3.Row],
@@ -719,6 +729,9 @@ _stop = threading.Event()
 def start_background(interval: float = config.HISTORY_SEND_INTERVAL_SEC) -> None:
     """裏で送り続ける。**出力したら `kick` ですぐ送る**、届かなければ `interval` ごとに。"""
     global _worker
+    if rust_link.owns("明2"):               # 共有の履歴の持ち主は Rust。始めるよう知らせるだけ
+        rust_link.kick("details.history")
+        return
     if _worker is not None and _worker.is_alive():
         return
     _stop.clear()
@@ -738,6 +751,9 @@ def start_background(interval: float = config.HISTORY_SEND_INTERVAL_SEC) -> None
 
 def kick() -> None:
     """いま送る(裏で)。裏の送り手が居なければ何もしない(試験・検証用の起動)。"""
+    if rust_link.owns("明2"):
+        rust_link.kick("details.history")
+        return
     _wake.set()
 
 

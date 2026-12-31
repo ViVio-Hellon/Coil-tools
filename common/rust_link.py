@@ -1,7 +1,8 @@
 """Rust に切り替えた機能と、まだ Python が持つものとのつなぎ(docs/Rust移行台帳.md)
 
     外枠(Rust) ◀── 知らせ facts ──  この PC の実際の置き場所・版(起動のとき1回)
-               ──▶ 頼み ask ──────  まだ Python が持ち主のもの(画面の持ち主・ログ・設定の書き込み)
+               ◀── 知らせ kick ───  Rust が持ち主の裏の仕事を、いま動かす(明細の履歴を送る)
+               ──▶ 頼み ask ──────  まだ Python が持ち主のもの(画面の持ち主・ログ・設定の書き込みなど。`ASKS`)
 
 **同じデータの持ち主を、Python と Rust の2つにしない。** Rust の道が、持ち主が Python のままのものに
 触るときは、ここへ頼む。画面からは届かない(標準入出力の外枠の頼みだけ。URL ではない)。
@@ -13,25 +14,85 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Callable, Dict
+import os
+from typing import Any, Callable, Dict, List, Optional
 
 LEVELS = {"DEBUG": logging.DEBUG, "INFO": logging.INFO, "WARNING": logging.WARNING, "ERROR": logging.ERROR}
+
+
+#: 外枠へ知らせる口(`bridge.py` が入れる。試験・単体起動では無い)
+_tell: Optional[Callable[..., None]] = None
+
+
+def connect(tell: Callable[..., None]) -> None:
+    global _tell
+    _tell = tell
+
+
+def kept() -> List[str]:
+    """設定で Python の処理に戻している区切り(台帳の8章)。この PC の設定と config/app.json の両方。"""
+    from . import app_config, local_settings
+    out: List[str] = []
+    for found in (local_settings.get("python_features"), app_config.load().get("python_features")):
+        out += [str(x).strip() for x in found] if isinstance(found, list) else []
+    # 作業(明4)は履歴(明2)・取り込み(明3)を Rust の中で呼ぶ。そちらを戻すなら一緒に戻す
+    if {"明2", "明3"} & set(out) and "明4" not in out:
+        out.append("明4")
+    return out
+
+
+def owns(part: str) -> bool:
+    """その区切りの持ち主が Rust か。**外枠が「答えられる」と言い、設定で Python に戻していないとき**だけ。"""
+    if _tell is None or part not in os.environ.get("COIL_PACKING_TOOLS_RUST_PARTS", "").split(","):
+        return False
+    back = _facts_kept if _facts_kept is not None else kept()
+    return part not in back and "all" not in back
+
+
+#: 外枠に教えた「戻している区切り」。起動のあとに設定が変わっても、持ち主は途中で入れ替えない
+_facts_kept: Optional[List[str]] = None
+
+
+def kick(what: str) -> None:
+    """Rust が持ち主の裏の仕事を、いま動かす。"""
+    if _tell is not None:
+        _tell("kick", what=what)
 
 
 def facts(app) -> dict:
     """Rust が答えを作るのに要る、変わらない値。"""
     from modules.packing_details.meisai import config as details
 
+    from modules.packing_details.meisai import app_config as details_app
+    from modules.packing_details.meisai import shared_settings
+
     from . import app_config, local_settings
+    global _facts_kept
+    _facts_kept = kept()
     real = app_config.real_location
     return {
+        "python_features": _facts_kept,
+        "who": " / ".join(x for x in (shared_settings.pc_name(), shared_settings.login_id()) if x),
         "display_name": app.config["DISPLAY_NAME"],
         "versions": app.config["VERSIONS"],
         "settings": real(local_settings.path()),
         "details": {
+            "display_name": details_app.display_name(),
+            "version": details_app.version(),
+            "pc": shared_settings.pc_name(),
+            "login": shared_settings.login_id(),
+            "hoso_url": details.URL_HOSO_SHIYOSHO,
             "user_config": real(details.USER_CONFIG_PATH),
             "shared_dir": str(details.SHARED_DIR),
             "master_db": details.MASTER_DB_NAME,
+            "db": real(details.DB_PATH),
+            "history_db": details.HISTORY_DB_NAME,
+            "records": real(details.RECORDS_DIR),
+            "lot_dir": str(details.LOT_DB_DIR),
+            "lot_dir2": str(details.LOT_DB_DIR2 or ""),
+            "konpo_dir": str(details.KONPO_DB_DIR),
+            "lot_files": list(details.LOT_DB_FILES.items()),
+            "konpo_files": list(details.KONPO_DB_FILES.items()),
         },
     }
 
@@ -44,22 +105,73 @@ def _log(body: dict) -> dict:
 
 
 def _details_screen(body: dict) -> dict:
-    """梱包明細の画面の持ち主か(持ち主なら心拍も進む。明4 で Rust へ)。"""
+    """梱包明細の画面の持ち主か(持ち主なら心拍も進む。明4 を Python に戻したときだけ)。"""
     from modules.packing_details.meisai import screen
     return {"ok": screen.beat(str(body.get("screen", "")))}
 
 
-def _details_export_dir(_body: dict) -> dict:
-    """CSV の書き出し先(作っておく)。"""
+def _details_export_dir(body: dict) -> dict:
+    """CSV の書き出し先(作っておく。`look` なら場所を言うだけ)。"""
     from modules.packing_details.meisai import config
 
     from . import app_config
     folder = config.export_dir()
+    if body.get("look"):
+        return {"folder": str(folder)}
     try:
         folder.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
         return {"error": f"書き出し先のフォルダを作れません: {folder} ({exc})"}
     return {"folder": app_config.real_location(folder)}
+
+
+def _details_history_sent(body: dict) -> dict:
+    """共有へ送れた明細の履歴に、手元のDBで印を付ける(明4 を Python に戻したときだけ)。"""
+    from modules.packing_details.meisai import db, slip_history
+    with db.connect() as conn:
+        slip_history.mark_sent(conn, body["rows"])
+    return {}
+
+
+def _details_qa(_body: dict) -> dict:
+    """いま刷る右上の文字(共有に届かないときの写しは、Python が持っている。明5 で Rust へ)。"""
+    from modules.packing_details.meisai import qa_mark
+    value, snapshot = qa_mark.resolve()
+    return {"qa": value, "notice": qa_mark.notice(snapshot)}
+
+
+def _details_record(body: dict) -> dict:
+    """作業の記録を1件足す(書く人は Python。明4・明5 で Rust へ)。"""
+    from modules.packing_details.meisai import work_record
+    work_record.append(str(body["kind"]), body.get("payload"))
+    return {}
+
+
+def _details_record_status(_body: dict) -> dict:
+    from modules.packing_details.meisai import work_record
+    return work_record.status()
+
+
+def _details_import_note(_body: dict) -> dict:
+    """台帳を入れ替えたあと、開いているロットが古いままだと言う文(明4 を Python に戻したときだけ)。"""
+    from modules.packing_details.app.routes import meisai
+    from modules.packing_details.meisai import db
+    with db.connect() as conn:
+        return {"note": meisai.stale_lot_note(conn)}
+
+
+def _details_forget_located(_body: dict) -> dict:
+    """「無い・届かない」の覚えを捨てる(ペナラベルのロット引き・設定の画面が、まだ Python で探すため)。"""
+    from . import source_db
+    source_db.forget_located()
+    return {}
+
+
+def _details_boot_import_done(_body: dict) -> dict:
+    """起動のときの取り込みが終わった(画面を出してよい)。"""
+    from modules.packing_details.meisai import data_sync
+    data_sync.boot_import_done()
+    return {}
 
 
 def _save_setting(body: dict) -> dict:
@@ -88,6 +200,13 @@ ASKS: Dict[str, Callable[[dict], Any]] = {
     "incident": _incident,
     "details.screen": _details_screen,
     "details.export_dir": _details_export_dir,
+    "details.boot_import_done": _details_boot_import_done,
+    "details.forget_located": _details_forget_located,
+    "details.history_sent": _details_history_sent,
+    "details.import_note": _details_import_note,
+    "details.qa": _details_qa,
+    "details.record": _details_record,
+    "details.record_status": _details_record_status,
     "save_setting": _save_setting,
 }
 

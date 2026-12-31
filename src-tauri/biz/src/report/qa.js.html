@@ -1,0 +1,111 @@
+
+<script>
+(function () {
+  var MM = 96 / 25.4, BASE = 8, MIN = 5, FIT = 42.80 * MM;
+  // 履歴から作り直した紙面は、**記録した文字のまま**刷る(いまの文字へ差し替えない)
+  var SYNC = __SYNC__;
+  // この紙面を作ったときの身元(`<管理番号>:<履歴ID>`)。履歴の紙面は空
+  var SLIPS = __SLIPS__;
+  var CHANNEL = "meisai.print.v1";
+  function token() { return new URLSearchParams(location.search).get("t") || ""; }
+  // 紙面は `<入口>/report/<lot>/<no>` で開く。問い合わせ先も同じ入口の下
+  function root() { return location.pathname.split("/report/")[0]; }
+  var SLIP_QS = SLIPS.length ? "&slips=" + encodeURIComponent(SLIPS.join(",")) : "";
+  var slipCheckedAt = 0;
+  function stale(b) {
+    if (!b || b.valid !== false) return;
+    var box = document.getElementById("staleSlip");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "staleSlip";
+      box.className = "stale-slip";
+      box.setAttribute("role", "alert");
+      document.body.insertBefore(box, document.body.firstChild);
+    }
+    box.textContent = "";
+    var title = document.createElement("div");
+    title.className = "stale-title";
+    title.textContent = b.title || "この紙は作り直されました。開き直してください";
+    box.appendChild(title);
+    if (b.detail) {
+      var detail = document.createElement("div");
+      detail.className = "stale-detail";
+      detail.textContent = b.detail;
+      box.appendChild(detail);
+    }
+    document.body.classList.add("slip-stale");
+  }
+  // 刷る直前に聞く。**同期**(印刷の前の知らせは待ってくれない)。使えなければ false
+  function slipOk() {
+    if (!SLIPS.length) return true;
+    if (document.body.classList.contains("slip-stale")) return false;
+    if (Date.now() - slipCheckedAt < 1500) return true;   // 「印刷する」→ beforeprint の2度聞きを省く
+    try {
+      var x = new XMLHttpRequest();
+      x.open("GET", root() + "/report/slip-check?t=" + encodeURIComponent(token()) + SLIP_QS, false);
+      x.send();
+      if (x.status === 200) {
+        slipCheckedAt = Date.now();
+        var b = JSON.parse(x.responseText);
+        stale(b);
+        return b.valid !== false;
+      }
+    } catch (e) { /* 聞けなければ止めない */ }
+    return true;
+  }
+  window.cptPrint = function () { if (slipOk()) window.print(); };
+  window.addEventListener("beforeprint", function () { slipOk(); });
+  function fit(cell) {
+    var text = cell.querySelector(".qa-text");
+    if (!text) return;
+    cell.style.fontSize = "";
+    // 折り返さない1行なので、欄より長くても文字そのものの幅が返る
+    var width = text.getBoundingClientRect().width;
+    if (width > FIT) {
+      cell.style.fontSize = Math.max(MIN, BASE * FIT / width).toFixed(2) + "pt";
+    }
+  }
+  function fitAll() { document.querySelectorAll(".meisai .qa").forEach(fit); }
+  function note(text) {
+    var el = document.getElementById("reportNotice");
+    if (!el) return;
+    el.textContent = text || "";
+    el.hidden = !text;
+  }
+  function apply(value) {
+    if (typeof value !== "string" || !value) return;
+    document.querySelectorAll(".meisai .qa").forEach(function (cell) {
+      var text = cell.querySelector(".qa-text");
+      if (text && text.textContent !== value) text.textContent = value;
+    });
+    fitAll();
+  }
+  function sync() {
+    // (統合版では機能ごとに入口が付く。紙面のURLから組めば入口を知らなくてよい)
+    // その紙がまだ使えるかも一緒に聞く(`slips`。統合 1.2.49)
+    fetch(root() + "/report/qa-mark?t=" + encodeURIComponent(token()) + SLIP_QS,
+          { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (b) {
+        if (!b) return;
+        apply(b.qa_mark);
+        note(b.notice);
+        if (b.slips) { slipCheckedAt = Date.now(); stale(b.slips); }
+      })
+      .catch(function () {});
+  }
+  fitAll();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
+  window.addEventListener("beforeprint", fitAll);
+  if (!SYNC) return;
+  if ("BroadcastChannel" in window) {
+    new BroadcastChannel(CHANNEL).addEventListener("message", function (e) {
+      if (e.data && e.data.type === "qa_mark") apply(e.data.value);
+    });
+  }
+  window.addEventListener("focus", sync);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") sync();
+  });
+}());
+</script>

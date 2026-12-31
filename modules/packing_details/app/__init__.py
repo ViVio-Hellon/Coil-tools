@@ -35,7 +35,7 @@ from typing import Optional
 
 from flask import Blueprint, Flask, current_app, g, jsonify, request
 
-from common import security
+from common import rust_link, security
 from modules.packing_details.meisai import app_config, db, modes, screen
 from modules.packing_details.meisai.logging_utils import get_logger
 
@@ -216,6 +216,8 @@ def _register_security(bp: Blueprint, prefix: str) -> None:
         # もう別のロットのものになっている
         if (path in SCREEN_EXEMPT_PATHS
                 or any(path.startswith(p) for p in SCREEN_EXEMPT_PREFIXES)):
+            return None
+        if rust_link.owns("明4"):              # 持ち主の確かめは、外枠(Rust)が渡す前に済ませている
             return None
         screen_id = request.headers.get("X-Tool-Screen", "")
         if not screen.beat(screen_id):

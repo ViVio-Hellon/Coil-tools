@@ -72,6 +72,10 @@ def has_copy() -> bool:
 
 def on_wake(gap_sec: float) -> None:
     """スリープから戻ったら、画面の空きの猶予も数え直す。"""
+    from common import rust_link
+    if rust_link.owns("明4"):
+        rust_link.kick(f"details.wake:{gap_sec:.0f}")
+        return
     from .meisai import screen
     screen.note_wake(gap_sec)
 
@@ -169,6 +173,8 @@ def _start_auto_import(report, log) -> Optional[threading.Event]:
     設定でOFFなら何もしない。ここで例外を出してもサーバは落とさない
     ── 取り込めないことと、アプリが使えないことは別。
     """
+    from common import rust_link
+
     from .meisai import data_sync, db, user_settings
 
     if not user_settings.auto_import_enabled():
@@ -176,6 +182,10 @@ def _start_auto_import(report, log) -> Optional[threading.Event]:
         return None
 
     done = threading.Event()
+    if rust_link.owns("明3"):                  # 台帳の表の持ち主は Rust。頼んで、終わりの知らせを待つ
+        report.stage(f"{LABEL}: 取り込み中", "import")
+        data_sync.ask_boot_import(done)
+        return done
 
     def work() -> None:
         try:

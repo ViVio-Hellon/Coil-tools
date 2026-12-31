@@ -17,7 +17,7 @@ from flask import Blueprint, current_app, jsonify, redirect, request
 # `config` は関数の中で `current_app.config` に使っているので、
 # 別名で入れる
 from common import app_config as _integrated_app_config
-from common import shell
+from common import rust_link, shell
 from modules.packing_details.meisai import app_config, screen
 from modules.packing_details.meisai import config as app_paths
 from modules.packing_details.meisai.logging_utils import get_logger
@@ -153,7 +153,9 @@ def alive():
     if reason and reason not in ("timer", "focus"):
         log.info("心拍: %s (%s)", reason, state or "-")
 
-    if screen_id:
+    if rust_link.owns("明4"):          # 画面の持ち主は外枠(Rust)。済ませた答えが添えてある
+        holds = request.headers.get("X-Screen-Holds") != "0"
+    elif screen_id:
         if leaving:
             screen.release(screen_id)
             holds = False

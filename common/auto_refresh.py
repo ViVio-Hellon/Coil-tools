@@ -27,6 +27,8 @@ import logging
 import threading
 from typing import Callable, Optional
 
+from common import rust_link
+
 log = logging.getLogger("coil_packing_tools.auto_refresh")
 
 #: 比べる間隔(秒)。現場の指示で 15 分
@@ -39,6 +41,9 @@ _lock = threading.Lock()
 
 def refresh_details() -> list[str]:
     """梱包明細: 変わった表だけ取り込み直す。取り込み直した表の名前を返す。"""
+    if rust_link.owns("明3"):                  # 台帳の表の持ち主は Rust。見比べも取り込みも Rust がする
+        rust_link.kick("details.refresh")
+        return []
     from modules.packing_details.meisai import data_sync, db
 
     if data_sync.is_importing():

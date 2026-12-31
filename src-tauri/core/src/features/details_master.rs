@@ -1,7 +1,6 @@
 //! マスタを見る(明1。元: `app/routes/master.py`)。**見るだけ。** 梱包資材マスタを直すのは総合ツール。
 //!
-//! 梱包明細履歴のほうは、見る前に「無ければ作る・送り残しを送る」があるので、履歴の持ち主(明2)と一緒に切り替える。
-//! それまで `source=history` は Python が答える。
+//! 梱包明細履歴(`source=history`)は、見る前に「無ければ作る・送り残しを送る」があるので、履歴の持ち主(明2)に入れてある。
 
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -11,7 +10,7 @@ use coil_biz::pyos::{resolve_dir, tidy};
 use coil_biz::user_settings::{Kind, UserSettings};
 use serde_json::Value;
 
-use super::{json_reply, refuse, text_of, Reply, Req};
+use super::{details_history, json_reply, refuse, text_of, Reply, Req};
 use crate::config;
 
 static BROWSER: LazyLock<Browser> = LazyLock::new(Browser::default);
@@ -20,20 +19,30 @@ fn source_name(req: &Req) -> String {
     if req.post { text_of(&req.json(), "source", "") } else { req.arg("source").into() }
 }
 
-pub fn is_ours(req: &Req) -> bool {
+pub fn is_master(req: &Req) -> bool {
     source_name(req) != "history"
 }
 
-/// 梱包資材マスタのフォルダ。設定画面の値(この PC)を優先する
-fn shared_dir(req: &Req) -> PathBuf {
-    let facts = &req.facts["details"];
-    let settings = UserSettings::new(facts["user_config"].as_str().unwrap_or("").into(), Kind::Details).load();
-    let chosen = settings.get("shared_dir").and_then(Value::as_str).and_then(|t| resolve_dir(t, config::app_root()));
-    chosen.unwrap_or_else(|| tidy(Path::new(facts["shared_dir"].as_str().unwrap_or(""))))
+/// 設定画面の置き場所(この PC)。無ければ None
+fn chosen(req: &Req, key: &str) -> Option<PathBuf> {
+    let file = req.facts["details"]["user_config"].as_str().unwrap_or("");
+    let settings = UserSettings::new(file.into(), Kind::Details).load();
+    settings.get(key).and_then(Value::as_str).and_then(|t| resolve_dir(t, config::app_root()))
 }
 
-fn master_name(req: &Req) -> String {
-    req.facts["details"]["master_db"].as_str().unwrap_or("").to_string()
+/// 梱包資材マスタのフォルダ
+pub fn shared_dir(req: &Req) -> PathBuf {
+    chosen(req, "shared_dir").unwrap_or_else(|| tidy(Path::new(req.facts["details"]["shared_dir"].as_str().unwrap_or(""))))
+}
+
+/// 見るファイルを探す(共有を見るので、待つ側で呼ぶ)
+fn finder(req: &Req) -> impl FnOnce() -> Result<PathBuf, Refusal> + Send + 'static {
+    let master = is_master(req).then(|| (shared_dir(req), req.facts["details"]["master_db"].as_str().unwrap_or("").to_string()));
+    let history = details_history::place(&req.facts);
+    move || match master {
+        Some((folder, name)) => find_master(&folder, &name),
+        None => details_history::find(&history),
+    }
 }
 
 pub fn browse(req: &Req) -> Reply {
@@ -43,9 +52,14 @@ pub fn browse(req: &Req) -> Reply {
         sort: req.arg("sort").into(),
         descending: req.arg("sort_dir") == "desc",
     };
-    let (folder, name) = (shared_dir(req), master_name(req));
-    let place = folder.clone();
-    json_reply(200, &BROWSER.browse(source_of(&source_name(req)), &folder, ask, READ_WAIT, move || find_master(&place, &name)))
+    let master = is_master(req);
+    let folder = if master { shared_dir(req) } else { details_history::place(&req.facts).folder };
+    let mut body = BROWSER.browse(source_of(&source_name(req)), &folder, ask, READ_WAIT, finder(req));
+    if !master {
+        // 共有に見えるのは送った分だけ。送り残しがあれば数を言って、裏で送る
+        body["pending"] = details_history::pending(req).into();
+    }
+    json_reply(200, &body)
 }
 
 pub fn export(req: &Req) -> Reply {
@@ -56,8 +70,11 @@ pub fn export(req: &Req) -> Reply {
         sort: text_of(&body, "sort", ""),
         descending: text_of(&body, "sort_dir", "asc") == "desc",
     };
+    if !is_master(req) {
+        details_history::send_now(req);        // 書き出す前に送る(いま出した分も入るように)
+    }
     let run = || -> Result<Value, Refusal> {
-        let path = find_master(&shared_dir(req), &master_name(req))?;
+        let path = finder(req)()?;
         let out = req.bridge.ask_owner("details.export_dir", &serde_json::json!({})).map_err(Refusal::plain)?;
         if let Some(why) = out["error"].as_str() {
             return Err(Refusal::plain(why));

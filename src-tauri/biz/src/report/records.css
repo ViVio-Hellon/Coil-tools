@@ -1,0 +1,28 @@
+
+body{margin:0 auto; max-width:90rem; padding:1.25rem 16px 3rem;
+  font-family:"Meiryo UI",Meiryo,system-ui,sans-serif; font-size:13px; line-height:1.7;
+  color:#13232b; background:#fff}
+h1{font-size:1.35rem; border-bottom:2px solid #0e6a72; padding-bottom:.3rem}
+h2{font-size:1.05rem; margin-top:2rem; border-left:4px solid #0e6a72; padding-left:.5rem}
+.hint{color:#3b4a52}
+.bad{color:#b3261e; font-weight:bold}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse; width:100%; font-size:12px}
+th,td{border:1px solid #cfdadf; padding:.3rem .45rem; text-align:left; vertical-align:top}
+th{background:#eef2f4; position:sticky; top:0}
+code{background:#eef2f4; padding:.05rem .3rem; border-radius:3px; font-family:Consolas,monospace}
+.nowrap{white-space:nowrap}
+.sub{font-size:11px; opacity:.75}
+.old{opacity:.6}
+.test{color:#fff; background:#b3261e; padding:0 6px; border-radius:8px; font-size:11px;
+  font-weight:bold}
+.kind-out{font-weight:bold}
+.kind-clear{font-weight:bold; color:#b3261e}
+.empty{padding:1rem; color:#5b6b73}
+@media (prefers-color-scheme:dark){
+  body{background:#0f1a1e; color:#e3ecef}
+  .hint{color:#b8c7cd}
+  th{background:#1d2b30}
+  th,td{border-color:#2f4249}
+  code{background:#1d2b30}
+}

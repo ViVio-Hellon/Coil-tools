@@ -236,7 +236,7 @@ def make_sources(home: Path) -> None:
 # 統合アプリ(本物の起動)
 # ======================================================================
 class App:
-    def __init__(self, home: Path):
+    def __init__(self, home: Path, python_features=()):
         self.home = home
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
@@ -246,7 +246,7 @@ class App:
             "app_id": "nlm.coil-packing-tools", "display_name": "コイル梱包ツール",
             # 版は本物のまま(画面の帯・撮った画面に出る版を、配る版と合わせる)
             "version": json.loads((ROOT / "config" / "app.json").read_text(encoding="utf-8"))["version"],
-            "local_dir_name": "CoilPackingTools",
+            "local_dir_name": "CoilPackingTools", "python_features": list(python_features),
             "server": {"host": "127.0.0.1", "port_retry": 3, "roles": {"main": {"port": self.port}}},
         }, ensure_ascii=False), encoding="utf-8")
         self.local = home / "local"
@@ -2351,6 +2351,7 @@ def main(argv=None) -> int:
     ap.add_argument("--shots", default="", help="保存先の画面の写しを置くフォルダ")
     ap.add_argument("--quick", action="store_true", help="放置を短くする")
     ap.add_argument("--keep", action="store_true", help="試験用の置き場所を残す")
+    ap.add_argument("--python", default="", help="Python の処理に戻す区切り(明2,明4 / all。docs/Rust移行台帳.md の8章)")
     args = ap.parse_args(argv)
     try:
         from playwright.sync_api import sync_playwright
@@ -2360,7 +2361,7 @@ def main(argv=None) -> int:
 
     home = Path(tempfile.mkdtemp(prefix="cpt-e2e-"))
     make_sources(home)
-    app = App(home)
+    app = App(home, [x for x in args.python.split(",") if x])
     print("=" * 80)
     print("置き場所:", home)
     h = app.start()

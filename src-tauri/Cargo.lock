@@ -533,7 +533,7 @@ dependencies = [
 
 [[package]]
 name = "coil-biz"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -545,18 +545,21 @@ dependencies = [
  "serde_json",
  "sha2",
  "unicode-normalization",
+ "uuid",
 ]
 
 [[package]]
 name = "coil-core"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "axum",
+ "chrono",
  "coil-biz",
  "minijinja",
  "minijinja-contrib",
  "open",
  "regex",
+ "rusqlite",
  "serde_json",
  "sha1",
  "tokio",
@@ -565,7 +568,7 @@ dependencies = [
 
 [[package]]
 name = "coil-packing-tools-desktop"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "coil-core",
  "tauri",

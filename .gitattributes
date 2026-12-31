@@ -24,3 +24,5 @@
 # VBA の元ソース(受け取ったまま。Shift_JIS・CRLF を変えない)
 modules/packing_pena_label/docs/VBA元ソース/元のまま/** -text -diff
 src-tauri/core/src/features/docs.css text eol=lf
+src-tauri/biz/src/report/* text eol=lf
+src-tauri/biz/src/*.sql text eol=lf

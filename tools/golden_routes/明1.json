@@ -14319,54 +14319,6 @@
 },
 "body": {
 "columns": [],
-"error": "共有フォルダに届きません: <W>/details/x/../share。置き場所は「設定」→「置き場所・取り込み」の「梱包資材マスタのフォルダ（共有）」で変えられます（変えるとすぐ、ここもその場所を見ます）。",
-"fix": "share",
-"folder": "<W>/details/x/../share",
-"label": "梱包資材マスタ",
-"limit": 200,
-"note": "",
-"order_label": "",
-"path": "",
-"query": "",
-"row_key": "__行",
-"rows": [],
-"shown": 0,
-"sort": "",
-"sort_dir": "asc",
-"source": "master",
-"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
-"sources": [
-{
-"key": "master",
-"label": "梱包資材マスタ"
-},
-{
-"key": "history",
-"label": "梱包明細履歴"
-}
-],
-"table": "",
-"table_note": "",
-"tables": [],
-"total": 0
-}
-}
-],
-[
-"GET /details/api/master/browse",
-{
-"status": 200,
-"headers": {
-"content-type": "application/json",
-"cache-control": "no-store",
-"pragma": "no-cache",
-"expires": "0",
-"x-content-type-options": "nosniff",
-"x-frame-options": "SAMEORIGIN",
-"referrer-policy": "no-referrer"
-},
-"body": {
-"columns": [],
 "error": "共有フォルダに届きません: <アプリ>/相対の/無い所。置き場所は「設定」→「置き場所・取り込み」の「梱包資材マスタのフォルダ（共有）」で変えられます（変えるとすぐ、ここもその場所を見ます）。",
 "fix": "share",
 "folder": "<アプリ>/相対の/無い所",

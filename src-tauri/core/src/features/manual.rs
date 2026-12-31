@@ -24,7 +24,7 @@ pub fn is_path(path: &str) -> bool {
 }
 
 /// Jinja2(MarkupSafe)と同じ文字に置き換える
-fn write_escaped(out: &mut Output, state: &State, value: &V) -> Result<(), minijinja::Error> {
+pub fn write_escaped(out: &mut Output, state: &State, value: &V) -> Result<(), minijinja::Error> {
     if value.is_safe() || state.auto_escape() == AutoEscape::None {
         return write!(out, "{value}").map_err(minijinja::Error::from);
     }

@@ -66,11 +66,6 @@ pub fn display_name() -> String {
     conf_text("display_name", "コイル梱包ツール")
 }
 
-/// Python の処理に戻す区切り(配る全部の PC。docs/Rust移行台帳.md の8章)
-pub fn python_features() -> &'static Value {
-    &conf()["python_features"]
-}
-
 /// 統合ツールの版(config/app.json)。読めなければ外枠を組んだときの版
 pub fn version() -> String {
     conf_text("version", env!("CARGO_PKG_VERSION"))

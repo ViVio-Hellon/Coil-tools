@@ -10,7 +10,7 @@ use super::{static_url, theme, Req};
 use crate::router::Via;
 
 /// 心拍の間隔(`common/idle_exit.HEARTBEAT_MS`)
-const HEARTBEAT_MS: u32 = 20_000;
+pub const HEARTBEAT_MS: u32 = 20_000;
 
 /// 小文字にした文字の中の位置(HTML の印は ASCII なので、位置は元と同じ)
 fn find(html: &str, mark: &str, last: bool) -> Option<usize> {

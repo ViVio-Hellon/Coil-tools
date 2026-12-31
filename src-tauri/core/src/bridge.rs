@@ -116,6 +116,8 @@ pub struct Bridge {
     statics: Mutex<StaticMap>,
     /// Rust に切り替えた機能が使う、変わらない値(`common/rust_link.facts`)
     facts: Mutex<Option<Arc<Value>>>,
+    /// 裏の仕事を「いま動かして」と言われたとき(すぐ返ること)
+    on_kick: Mutex<Option<Box<dyn Fn(&str) + Send>>>,
 }
 
 impl Bridge {
@@ -139,6 +141,7 @@ impl Bridge {
             closing: AtomicBool::new(false),
             statics: Mutex::new(Vec::new()),
             facts: Mutex::new(None),
+            on_kick: Mutex::new(None),
         })
     }
 
@@ -189,6 +192,17 @@ impl Bridge {
     #[cfg(test)]
     pub fn set_facts(&self, facts: Value) {
         *self.facts.lock().unwrap() = Some(Arc::new(facts));
+    }
+
+    pub fn set_on_kick(&self, f: impl Fn(&str) + Send + 'static) {
+        *self.on_kick.lock().unwrap() = Some(Box::new(f));
+    }
+
+    /// 裏の仕事を、いま動かす
+    pub fn kick(&self, what: &str) {
+        if let Some(f) = self.on_kick.lock().unwrap().as_ref() {
+            f(what);
+        }
     }
 
     pub fn token(&self) -> &str {
@@ -296,6 +310,8 @@ impl Bridge {
             .env("COIL_PACKING_TOOLS_SHELL_PID", std::process::id().to_string())
             .env("COIL_PACKING_TOOLS_SHELL_PORT", self.shell.port.to_string())
             .env("COIL_PACKING_TOOLS_DIAGNOSTIC", if self.shell.diagnostic { "1" } else { "" })
+            // Rust が答えられる区切り(持ち主を Python と取り違えないため)
+            .env("COIL_PACKING_TOOLS_RUST_PARTS", crate::features::PARTS.join(","))
             .env("PYTHONIOENCODING", "utf-8")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -460,6 +476,7 @@ impl Bridge {
                     head["pid"].as_u64().unwrap_or(0) as u32,
                 ));
             }
+            "kick" => self.kick(head["what"].as_str().unwrap_or("")),
             "quit" => self.tell(Event::Quit),
             _ => {}
         }

@@ -28,7 +28,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
-from common import ls4_source
+from common import ls4_source, rust_link
 
 from . import config, import_specs, source_db
 from .logging_utils import get_logger
@@ -435,6 +435,24 @@ _boot_import = threading.Event()
 def boot_importing() -> bool:
     """起動時の自動取り込みが、まだ終わっていないか。"""
     return _boot_import.is_set()
+
+
+#: 起動時の取り込みを Rust(明3)に頼んだとき、終わったら立てる(`_start_auto_import`)
+_boot_done: Optional[threading.Event] = None
+
+
+def ask_boot_import(done: threading.Event) -> None:
+    """起動時の取り込みを Rust に頼む。終わったら `boot_import_done` が呼ばれる。"""
+    global _boot_done
+    _boot_done = done
+    _boot_import.set()
+    rust_link.kick("details.boot_import")
+
+
+def boot_import_done() -> None:
+    _boot_import.clear()
+    if _boot_done is not None:
+        _boot_done.set()
 
 
 def import_all(conn: sqlite3.Connection, *,

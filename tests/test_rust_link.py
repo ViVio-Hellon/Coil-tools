@@ -1,0 +1,88 @@
+"""Rust に切り替えた区切りの、持ち主の決め方(common/rust_link.py)。送り手が2つ・0 にならないこと。"""
+from __future__ import annotations
+
+import os
+import unittest
+from unittest import mock
+
+from common import app_config, local_settings, rust_link
+
+
+class Owner(unittest.TestCase):
+    def setUp(self):
+        self.told = []
+        for p in (mock.patch.object(rust_link, "_tell", lambda ev, **kw: self.told.append((ev, kw))),
+                  mock.patch.object(rust_link, "_facts_kept", None),
+                  mock.patch.dict(os.environ, {"COIL_PACKING_TOOLS_RUST_PARTS": "統1,明1,明2,明3,明4"}),
+                  mock.patch.object(local_settings, "get", return_value=None),
+                  mock.patch.object(app_config, "load", return_value={})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_exeが答えられて_戻していないときだけRust(self):
+        self.assertTrue(rust_link.owns("明2"))
+        self.assertFalse(rust_link.owns("明9"))
+        for back in (["明2"], ["all"], [" 明2 "]):
+            with self.subTest(back), mock.patch.object(local_settings, "get", return_value=back):
+                self.assertFalse(rust_link.owns("明2"))
+            with self.subTest(back), mock.patch.object(app_config, "load", return_value={"python_features": back}):
+                self.assertFalse(rust_link.owns("明2"))
+
+    def test_古いexeや_Pythonだけで動くときはPython(self):
+        with mock.patch.dict(os.environ):
+            del os.environ["COIL_PACKING_TOOLS_RUST_PARTS"]
+            self.assertFalse(rust_link.owns("明2"))
+        with mock.patch.object(rust_link, "_tell", None):
+            self.assertFalse(rust_link.owns("明2"))
+
+    def test_起動のあとに設定が変わっても_持ち主は入れ替わらない(self):
+        with mock.patch.object(rust_link, "_facts_kept", []), mock.patch.object(local_settings, "get", return_value=["明2"]):
+            self.assertTrue(rust_link.owns("明2"))
+
+    def test_履歴か取り込みを戻すと_作業も一緒に戻る(self):
+        for back, mine in ((["明2"], False), (["明3"], False), (["明1"], True), (["明4"], False)):
+            with self.subTest(back), mock.patch.object(local_settings, "get", return_value=back):
+                self.assertEqual(rust_link.owns("明4"), mine)
+        with mock.patch.object(local_settings, "get", return_value=["明4"]):
+            self.assertTrue(rust_link.owns("明2") and rust_link.owns("明3"))
+
+    def test_画面の持ち主は1つだけ(self):
+        from modules import packing_details
+        from modules.packing_details.meisai import screen
+        with mock.patch.object(screen, "note_wake") as python:
+            packing_details.on_wake(61.4)
+            python.assert_not_called()
+            self.assertEqual(self.told, [("kick", {"what": "details.wake:61"})])
+            with mock.patch.object(local_settings, "get", return_value=["明4"]):
+                packing_details.on_wake(5)
+            python.assert_called_once_with(5)
+
+    def test_履歴の送り手は1つだけ(self):
+        from modules.packing_details.meisai import slip_history
+        with mock.patch.object(slip_history, "_worker", None), mock.patch.object(slip_history.threading, "Thread") as thread:
+            slip_history.start_background()
+            slip_history.kick()
+            thread.assert_not_called()
+        self.assertEqual(self.told, [("kick", {"what": "details.history"})] * 2)
+
+    def test_台帳を取り込むのはRustだけ(self):
+        import threading
+
+        from common import auto_refresh
+        from modules import packing_details
+        from modules.packing_details.meisai import data_sync, user_settings
+        self.addCleanup(data_sync._boot_import.clear)
+        with mock.patch.object(data_sync, "import_all") as python, mock.patch.object(user_settings, "auto_import_enabled", return_value=True):
+            self.assertEqual(auto_refresh.refresh_details(), [])
+            done = packing_details._start_auto_import(mock.Mock(), mock.Mock())
+            python.assert_not_called()
+        self.assertEqual([kw["what"] for _ev, kw in self.told], ["details.refresh", "details.boot_import"])
+        # 終わりの知らせが来るまで、起動の画面は待つ
+        self.assertIsInstance(done, threading.Event)
+        self.assertTrue(data_sync.boot_importing() and not done.is_set())
+        rust_link.ASKS["details.boot_import_done"]({})
+        self.assertTrue(done.is_set() and not data_sync.boot_importing())
+
+
+if __name__ == "__main__":
+    unittest.main()

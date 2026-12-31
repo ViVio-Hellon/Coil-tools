@@ -25,6 +25,7 @@ Flask は「URL を関数に振り分ける部品」として使い続ける(3�
 【知らせ】
     started  … 受け付けを始めた(待機画面を出せる)。`static` に静的ファイルの置き場所
     facts    … Rust に切り替えた機能が使う、実際の置き場所と版(`facts`。`static` と一緒に1回)
+    kick     … Rust が持ち主の裏の仕事を、いま動かす(`what`。明細の履歴を送る)
     stage    … 準備の何をしているか(`text`)
     ready    … 業務画面を開ける(1回だけ)
     state    … 残っているもの(`left`: 処理中・保存していない入力)と、管理者以外停止中か(`admin_stop`)。
@@ -220,6 +221,7 @@ def make_server_class():
                         else f"http://{DEFAULT_HOST}/")
             self._told_ready = False
             self.static_map: list = []
+            rust_link.connect(self.tell)
 
         def tell(self, event: str, **fields: Any) -> None:
             """外枠へ知らせる。外枠が先に終わっていれば何もしない。"""
