@@ -2,11 +2,11 @@
 //!
 //! ```text
 //! 窓(app://)──┐
-//!              ├─▶ 入口の確かめ ─▶ Rust にある機能(いまは静的ファイル・準備中の答え)
+//!              ├─▶ 入口の確かめ ─▶ Rust にある機能(静的ファイル・準備中の答え・features)
 //! ブラウザ版 ──┘                 └▶ 無ければ Python(bridge.py)へ中継
 //! ```
 //!
-//! 機能を Rust へ移すときは、`router()` に `.route(...)` を足すだけでよい(残りは中継のまま)。
+//! 機能を Rust へ移すときは `features` に足す(残りは中継のまま。設定で Python に戻せる)。
 
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -23,7 +23,7 @@ use serde_json::json;
 use tower::ServiceExt;
 
 use crate::bridge::{Bridge, Phase};
-use crate::{config, control, pages};
+use crate::{config, control, features, pages};
 
 /// 画面が、Python の受け付け開始を待つ上限。過ぎたら「起動しています」を出して読み直してもらう
 const PAGE_WAIT: Duration = Duration::from_millis(400);
@@ -53,6 +53,7 @@ pub struct Shared {
 
 impl Shared {
     pub fn new(bridge: Arc<Bridge>, via: Via) -> Self {
+        features::install(&bridge);
         Self { bridge, via, born: Instant::now(), touched: Arc::new(AtomicU64::new(0)) }
     }
 
@@ -64,7 +65,6 @@ impl Shared {
 
 pub fn router(shared: Shared) -> Router {
     Router::new()
-        // ここに Rust へ移した機能の経路を足していく(docs/Rust移行台帳.md)
         .fallback(relay)
         .layer(middleware::from_fn_with_state(shared.clone(), gate))
         .with_state(shared)
@@ -152,7 +152,7 @@ fn health_before_start() -> Response {
 }
 
 /// `%E3%81%82` のような書き方を元の文字に戻す。崩れていれば `None`。
-fn percent_decode(text: &str) -> Option<String> {
+pub(crate) fn percent_decode(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -288,7 +288,8 @@ fn relay_blocking(shared: &Shared, parts: &axum::http::request::Parts, body: &[u
         headers.push(("Host".into(), parts.uri.host().unwrap_or("app.localhost").to_string()));
         headers = bridge.with_token(headers);
     }
-    let reply = match bridge.call(parts.method.as_str(), path, query, headers, body) {
+    let ours = features::answer(bridge, shared.via, parts.method.as_str(), path, query, &headers, body);
+    let reply = match ours.map_or_else(|| bridge.call(parts.method.as_str(), path, query, headers, body), Ok) {
         Ok(reply) => reply,
         Err(reason) => return down(&reason),
     };

@@ -1,0 +1,14727 @@
+[
+[
+"GET /details/docs/<無い>&'\"",
+{
+"status": 404,
+"headers": {
+"content-type": "text/html; charset=utf-8",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": "<h1>そのような文書はありません</h1><p>&lt;無い&gt;&amp;&#x27;&quot;</p>"
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"ID",
+"設定文字列"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"ID": 1,
+"__行": 1,
+"設定文字列": "NLM.NAGOYA.QA"
+}
+],
+"shown": 1,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "梱包明細打ち出し",
+"table_note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=PalletMaster",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"ID",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"ID": 1,
+"__行": 1,
+"名前": "P-1"
+},
+{
+"ID": 2,
+"__行": 2,
+"名前": "P-2"
+}
+],
+"shown": 2,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "PalletMaster",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 2
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=品",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=幅",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"巾上限"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A",
+"巾上限": "1350"
+},
+{
+"__行": 2,
+"コード": "B",
+"巾上限": "800"
+},
+{
+"__行": 3,
+"コード": "C",
+"巾上限": ""
+},
+{
+"__行": 4,
+"コード": "D",
+"巾上限": "1000"
+},
+{
+"__行": 5,
+"コード": "E",
+"巾上限": "900"
+},
+{
+"__行": 6,
+"コード": "F",
+"巾上限": null
+},
+{
+"__行": 7,
+"コード": "G",
+"巾上限": "+7"
+},
+{
+"__行": 8,
+"コード": "H",
+"巾上限": "1,000"
+},
+{
+"__行": 9,
+"コード": "I",
+"巾上限": "1.2.3"
+},
+{
+"__行": 10,
+"コード": "J",
+"巾上限": "-12"
+},
+{
+"__行": 11,
+"コード": "K",
+"巾上限": "1C0118"
+},
+{
+"__行": 12,
+"コード": "L",
+"巾上限": "800"
+}
+],
+"shown": 12,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "幅",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 12
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=鍵",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"k",
+"v",
+"a, b"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "並びは決まっていません（rowid の無い表）",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"a, b": 2,
+"k": "a",
+"v": "1"
+},
+{
+"__行": 2,
+"a, b": 1,
+"k": "b",
+"v": "2"
+}
+],
+"shown": 2,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "鍵",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 2
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=多い",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"n",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "1,250行のうち 200行を出しています（ほか 1,050行）。絞り込むと目当ての行が出ます。",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"n": 1,
+"名前": "名前1"
+},
+{
+"__行": 2,
+"n": 2,
+"名前": "名前2"
+},
+{
+"__行": 3,
+"n": 3,
+"名前": "名前3"
+},
+{
+"__行": 4,
+"n": 4,
+"名前": "名前4"
+},
+{
+"__行": 5,
+"n": 5,
+"名前": "名前5"
+},
+{
+"__行": 6,
+"n": 6,
+"名前": "名前6"
+},
+{
+"__行": 7,
+"n": 7,
+"名前": "名前7"
+},
+{
+"__行": 8,
+"n": 8,
+"名前": "名前8"
+},
+{
+"__行": 9,
+"n": 9,
+"名前": "名前9"
+},
+{
+"__行": 10,
+"n": 10,
+"名前": "名前10"
+},
+{
+"__行": 11,
+"n": 11,
+"名前": "名前11"
+},
+{
+"__行": 12,
+"n": 12,
+"名前": "名前12"
+},
+{
+"__行": 13,
+"n": 13,
+"名前": "名前13"
+},
+{
+"__行": 14,
+"n": 14,
+"名前": "名前14"
+},
+{
+"__行": 15,
+"n": 15,
+"名前": "名前15"
+},
+{
+"__行": 16,
+"n": 16,
+"名前": "名前16"
+},
+{
+"__行": 17,
+"n": 17,
+"名前": "名前17"
+},
+{
+"__行": 18,
+"n": 18,
+"名前": "名前18"
+},
+{
+"__行": 19,
+"n": 19,
+"名前": "名前19"
+},
+{
+"__行": 20,
+"n": 20,
+"名前": "名前20"
+},
+{
+"__行": 21,
+"n": 21,
+"名前": "名前21"
+},
+{
+"__行": 22,
+"n": 22,
+"名前": "名前22"
+},
+{
+"__行": 23,
+"n": 23,
+"名前": "名前23"
+},
+{
+"__行": 24,
+"n": 24,
+"名前": "名前24"
+},
+{
+"__行": 25,
+"n": 25,
+"名前": "名前25"
+},
+{
+"__行": 26,
+"n": 26,
+"名前": "名前26"
+},
+{
+"__行": 27,
+"n": 27,
+"名前": "名前27"
+},
+{
+"__行": 28,
+"n": 28,
+"名前": "名前28"
+},
+{
+"__行": 29,
+"n": 29,
+"名前": "名前29"
+},
+{
+"__行": 30,
+"n": 30,
+"名前": "名前30"
+},
+{
+"__行": 31,
+"n": 31,
+"名前": "名前31"
+},
+{
+"__行": 32,
+"n": 32,
+"名前": "名前32"
+},
+{
+"__行": 33,
+"n": 33,
+"名前": "名前33"
+},
+{
+"__行": 34,
+"n": 34,
+"名前": "名前34"
+},
+{
+"__行": 35,
+"n": 35,
+"名前": "名前35"
+},
+{
+"__行": 36,
+"n": 36,
+"名前": "名前36"
+},
+{
+"__行": 37,
+"n": 37,
+"名前": "名前37"
+},
+{
+"__行": 38,
+"n": 38,
+"名前": "名前38"
+},
+{
+"__行": 39,
+"n": 39,
+"名前": "名前39"
+},
+{
+"__行": 40,
+"n": 40,
+"名前": "名前40"
+},
+{
+"__行": 41,
+"n": 41,
+"名前": "名前41"
+},
+{
+"__行": 42,
+"n": 42,
+"名前": "名前42"
+},
+{
+"__行": 43,
+"n": 43,
+"名前": "名前43"
+},
+{
+"__行": 44,
+"n": 44,
+"名前": "名前44"
+},
+{
+"__行": 45,
+"n": 45,
+"名前": "名前45"
+},
+{
+"__行": 46,
+"n": 46,
+"名前": "名前46"
+},
+{
+"__行": 47,
+"n": 47,
+"名前": "名前47"
+},
+{
+"__行": 48,
+"n": 48,
+"名前": "名前48"
+},
+{
+"__行": 49,
+"n": 49,
+"名前": "名前49"
+},
+{
+"__行": 50,
+"n": 50,
+"名前": "名前50"
+},
+{
+"__行": 51,
+"n": 51,
+"名前": "名前51"
+},
+{
+"__行": 52,
+"n": 52,
+"名前": "名前52"
+},
+{
+"__行": 53,
+"n": 53,
+"名前": "名前53"
+},
+{
+"__行": 54,
+"n": 54,
+"名前": "名前54"
+},
+{
+"__行": 55,
+"n": 55,
+"名前": "名前55"
+},
+{
+"__行": 56,
+"n": 56,
+"名前": "名前56"
+},
+{
+"__行": 57,
+"n": 57,
+"名前": "名前57"
+},
+{
+"__行": 58,
+"n": 58,
+"名前": "名前58"
+},
+{
+"__行": 59,
+"n": 59,
+"名前": "名前59"
+},
+{
+"__行": 60,
+"n": 60,
+"名前": "名前60"
+},
+{
+"__行": 61,
+"n": 61,
+"名前": "名前61"
+},
+{
+"__行": 62,
+"n": 62,
+"名前": "名前62"
+},
+{
+"__行": 63,
+"n": 63,
+"名前": "名前63"
+},
+{
+"__行": 64,
+"n": 64,
+"名前": "名前64"
+},
+{
+"__行": 65,
+"n": 65,
+"名前": "名前65"
+},
+{
+"__行": 66,
+"n": 66,
+"名前": "名前66"
+},
+{
+"__行": 67,
+"n": 67,
+"名前": "名前67"
+},
+{
+"__行": 68,
+"n": 68,
+"名前": "名前68"
+},
+{
+"__行": 69,
+"n": 69,
+"名前": "名前69"
+},
+{
+"__行": 70,
+"n": 70,
+"名前": "名前70"
+},
+{
+"__行": 71,
+"n": 71,
+"名前": "名前71"
+},
+{
+"__行": 72,
+"n": 72,
+"名前": "名前72"
+},
+{
+"__行": 73,
+"n": 73,
+"名前": "名前73"
+},
+{
+"__行": 74,
+"n": 74,
+"名前": "名前74"
+},
+{
+"__行": 75,
+"n": 75,
+"名前": "名前75"
+},
+{
+"__行": 76,
+"n": 76,
+"名前": "名前76"
+},
+{
+"__行": 77,
+"n": 77,
+"名前": "名前77"
+},
+{
+"__行": 78,
+"n": 78,
+"名前": "名前78"
+},
+{
+"__行": 79,
+"n": 79,
+"名前": "名前79"
+},
+{
+"__行": 80,
+"n": 80,
+"名前": "名前80"
+},
+{
+"__行": 81,
+"n": 81,
+"名前": "名前81"
+},
+{
+"__行": 82,
+"n": 82,
+"名前": "名前82"
+},
+{
+"__行": 83,
+"n": 83,
+"名前": "名前83"
+},
+{
+"__行": 84,
+"n": 84,
+"名前": "名前84"
+},
+{
+"__行": 85,
+"n": 85,
+"名前": "名前85"
+},
+{
+"__行": 86,
+"n": 86,
+"名前": "名前86"
+},
+{
+"__行": 87,
+"n": 87,
+"名前": "名前87"
+},
+{
+"__行": 88,
+"n": 88,
+"名前": "名前88"
+},
+{
+"__行": 89,
+"n": 89,
+"名前": "名前89"
+},
+{
+"__行": 90,
+"n": 90,
+"名前": "名前90"
+},
+{
+"__行": 91,
+"n": 91,
+"名前": "名前91"
+},
+{
+"__行": 92,
+"n": 92,
+"名前": "名前92"
+},
+{
+"__行": 93,
+"n": 93,
+"名前": "名前93"
+},
+{
+"__行": 94,
+"n": 94,
+"名前": "名前94"
+},
+{
+"__行": 95,
+"n": 95,
+"名前": "名前95"
+},
+{
+"__行": 96,
+"n": 96,
+"名前": "名前96"
+},
+{
+"__行": 97,
+"n": 97,
+"名前": "名前97"
+},
+{
+"__行": 98,
+"n": 98,
+"名前": "名前98"
+},
+{
+"__行": 99,
+"n": 99,
+"名前": "名前99"
+},
+{
+"__行": 100,
+"n": 100,
+"名前": "名前100"
+},
+{
+"__行": 101,
+"n": 101,
+"名前": "名前101"
+},
+{
+"__行": 102,
+"n": 102,
+"名前": "名前102"
+},
+{
+"__行": 103,
+"n": 103,
+"名前": "名前103"
+},
+{
+"__行": 104,
+"n": 104,
+"名前": "名前104"
+},
+{
+"__行": 105,
+"n": 105,
+"名前": "名前105"
+},
+{
+"__行": 106,
+"n": 106,
+"名前": "名前106"
+},
+{
+"__行": 107,
+"n": 107,
+"名前": "名前107"
+},
+{
+"__行": 108,
+"n": 108,
+"名前": "名前108"
+},
+{
+"__行": 109,
+"n": 109,
+"名前": "名前109"
+},
+{
+"__行": 110,
+"n": 110,
+"名前": "名前110"
+},
+{
+"__行": 111,
+"n": 111,
+"名前": "名前111"
+},
+{
+"__行": 112,
+"n": 112,
+"名前": "名前112"
+},
+{
+"__行": 113,
+"n": 113,
+"名前": "名前113"
+},
+{
+"__行": 114,
+"n": 114,
+"名前": "名前114"
+},
+{
+"__行": 115,
+"n": 115,
+"名前": "名前115"
+},
+{
+"__行": 116,
+"n": 116,
+"名前": "名前116"
+},
+{
+"__行": 117,
+"n": 117,
+"名前": "名前117"
+},
+{
+"__行": 118,
+"n": 118,
+"名前": "名前118"
+},
+{
+"__行": 119,
+"n": 119,
+"名前": "名前119"
+},
+{
+"__行": 120,
+"n": 120,
+"名前": "名前120"
+},
+{
+"__行": 121,
+"n": 121,
+"名前": "名前121"
+},
+{
+"__行": 122,
+"n": 122,
+"名前": "名前122"
+},
+{
+"__行": 123,
+"n": 123,
+"名前": "名前123"
+},
+{
+"__行": 124,
+"n": 124,
+"名前": "名前124"
+},
+{
+"__行": 125,
+"n": 125,
+"名前": "名前125"
+},
+{
+"__行": 126,
+"n": 126,
+"名前": "名前126"
+},
+{
+"__行": 127,
+"n": 127,
+"名前": "名前127"
+},
+{
+"__行": 128,
+"n": 128,
+"名前": "名前128"
+},
+{
+"__行": 129,
+"n": 129,
+"名前": "名前129"
+},
+{
+"__行": 130,
+"n": 130,
+"名前": "名前130"
+},
+{
+"__行": 131,
+"n": 131,
+"名前": "名前131"
+},
+{
+"__行": 132,
+"n": 132,
+"名前": "名前132"
+},
+{
+"__行": 133,
+"n": 133,
+"名前": "名前133"
+},
+{
+"__行": 134,
+"n": 134,
+"名前": "名前134"
+},
+{
+"__行": 135,
+"n": 135,
+"名前": "名前135"
+},
+{
+"__行": 136,
+"n": 136,
+"名前": "名前136"
+},
+{
+"__行": 137,
+"n": 137,
+"名前": "名前137"
+},
+{
+"__行": 138,
+"n": 138,
+"名前": "名前138"
+},
+{
+"__行": 139,
+"n": 139,
+"名前": "名前139"
+},
+{
+"__行": 140,
+"n": 140,
+"名前": "名前140"
+},
+{
+"__行": 141,
+"n": 141,
+"名前": "名前141"
+},
+{
+"__行": 142,
+"n": 142,
+"名前": "名前142"
+},
+{
+"__行": 143,
+"n": 143,
+"名前": "名前143"
+},
+{
+"__行": 144,
+"n": 144,
+"名前": "名前144"
+},
+{
+"__行": 145,
+"n": 145,
+"名前": "名前145"
+},
+{
+"__行": 146,
+"n": 146,
+"名前": "名前146"
+},
+{
+"__行": 147,
+"n": 147,
+"名前": "名前147"
+},
+{
+"__行": 148,
+"n": 148,
+"名前": "名前148"
+},
+{
+"__行": 149,
+"n": 149,
+"名前": "名前149"
+},
+{
+"__行": 150,
+"n": 150,
+"名前": "名前150"
+},
+{
+"__行": 151,
+"n": 151,
+"名前": "名前151"
+},
+{
+"__行": 152,
+"n": 152,
+"名前": "名前152"
+},
+{
+"__行": 153,
+"n": 153,
+"名前": "名前153"
+},
+{
+"__行": 154,
+"n": 154,
+"名前": "名前154"
+},
+{
+"__行": 155,
+"n": 155,
+"名前": "名前155"
+},
+{
+"__行": 156,
+"n": 156,
+"名前": "名前156"
+},
+{
+"__行": 157,
+"n": 157,
+"名前": "名前157"
+},
+{
+"__行": 158,
+"n": 158,
+"名前": "名前158"
+},
+{
+"__行": 159,
+"n": 159,
+"名前": "名前159"
+},
+{
+"__行": 160,
+"n": 160,
+"名前": "名前160"
+},
+{
+"__行": 161,
+"n": 161,
+"名前": "名前161"
+},
+{
+"__行": 162,
+"n": 162,
+"名前": "名前162"
+},
+{
+"__行": 163,
+"n": 163,
+"名前": "名前163"
+},
+{
+"__行": 164,
+"n": 164,
+"名前": "名前164"
+},
+{
+"__行": 165,
+"n": 165,
+"名前": "名前165"
+},
+{
+"__行": 166,
+"n": 166,
+"名前": "名前166"
+},
+{
+"__行": 167,
+"n": 167,
+"名前": "名前167"
+},
+{
+"__行": 168,
+"n": 168,
+"名前": "名前168"
+},
+{
+"__行": 169,
+"n": 169,
+"名前": "名前169"
+},
+{
+"__行": 170,
+"n": 170,
+"名前": "名前170"
+},
+{
+"__行": 171,
+"n": 171,
+"名前": "名前171"
+},
+{
+"__行": 172,
+"n": 172,
+"名前": "名前172"
+},
+{
+"__行": 173,
+"n": 173,
+"名前": "名前173"
+},
+{
+"__行": 174,
+"n": 174,
+"名前": "名前174"
+},
+{
+"__行": 175,
+"n": 175,
+"名前": "名前175"
+},
+{
+"__行": 176,
+"n": 176,
+"名前": "名前176"
+},
+{
+"__行": 177,
+"n": 177,
+"名前": "名前177"
+},
+{
+"__行": 178,
+"n": 178,
+"名前": "名前178"
+},
+{
+"__行": 179,
+"n": 179,
+"名前": "名前179"
+},
+{
+"__行": 180,
+"n": 180,
+"名前": "名前180"
+},
+{
+"__行": 181,
+"n": 181,
+"名前": "名前181"
+},
+{
+"__行": 182,
+"n": 182,
+"名前": "名前182"
+},
+{
+"__行": 183,
+"n": 183,
+"名前": "名前183"
+},
+{
+"__行": 184,
+"n": 184,
+"名前": "名前184"
+},
+{
+"__行": 185,
+"n": 185,
+"名前": "名前185"
+},
+{
+"__行": 186,
+"n": 186,
+"名前": "名前186"
+},
+{
+"__行": 187,
+"n": 187,
+"名前": "名前187"
+},
+{
+"__行": 188,
+"n": 188,
+"名前": "名前188"
+},
+{
+"__行": 189,
+"n": 189,
+"名前": "名前189"
+},
+{
+"__行": 190,
+"n": 190,
+"名前": "名前190"
+},
+{
+"__行": 191,
+"n": 191,
+"名前": "名前191"
+},
+{
+"__行": 192,
+"n": 192,
+"名前": "名前192"
+},
+{
+"__行": 193,
+"n": 193,
+"名前": "名前193"
+},
+{
+"__行": 194,
+"n": 194,
+"名前": "名前194"
+},
+{
+"__行": 195,
+"n": 195,
+"名前": "名前195"
+},
+{
+"__行": 196,
+"n": 196,
+"名前": "名前196"
+},
+{
+"__行": 197,
+"n": 197,
+"名前": "名前197"
+},
+{
+"__行": 198,
+"n": 198,
+"名前": "名前198"
+},
+{
+"__行": 199,
+"n": 199,
+"名前": "名前199"
+},
+{
+"__行": 200,
+"n": 200,
+"名前": "名前200"
+}
+],
+"shown": 200,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "多い",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1250
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=空+の/表",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"a"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "空 の/表",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 0
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=消えた表",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"ID",
+"設定文字列"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"ID": 1,
+"__行": 1,
+"設定文字列": "NLM.NAGOYA.QA"
+}
+],
+"shown": 1,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "梱包明細打ち出し",
+"table_note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=品&q=松",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "松",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 0
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=多い&q=松",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"n",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "松",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "多い",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 0
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=品&q=25",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "25",
+"row_key": "__行",
+"rows": [
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+}
+],
+"shown": 1,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=多い&q=25",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"n",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "25",
+"row_key": "__行",
+"rows": [
+{
+"__行": 25,
+"n": 25,
+"名前": "名前25"
+},
+{
+"__行": 125,
+"n": 125,
+"名前": "名前125"
+},
+{
+"__行": 225,
+"n": 225,
+"名前": "名前225"
+},
+{
+"__行": 250,
+"n": 250,
+"名前": "名前250"
+},
+{
+"__行": 251,
+"n": 251,
+"名前": "名前251"
+},
+{
+"__行": 252,
+"n": 252,
+"名前": "名前252"
+},
+{
+"__行": 253,
+"n": 253,
+"名前": "名前253"
+},
+{
+"__行": 254,
+"n": 254,
+"名前": "名前254"
+},
+{
+"__行": 255,
+"n": 255,
+"名前": "名前255"
+},
+{
+"__行": 256,
+"n": 256,
+"名前": "名前256"
+},
+{
+"__行": 257,
+"n": 257,
+"名前": "名前257"
+},
+{
+"__行": 258,
+"n": 258,
+"名前": "名前258"
+},
+{
+"__行": 259,
+"n": 259,
+"名前": "名前259"
+},
+{
+"__行": 325,
+"n": 325,
+"名前": "名前325"
+},
+{
+"__行": 425,
+"n": 425,
+"名前": "名前425"
+},
+{
+"__行": 525,
+"n": 525,
+"名前": "名前525"
+},
+{
+"__行": 625,
+"n": 625,
+"名前": "名前625"
+},
+{
+"__行": 725,
+"n": 725,
+"名前": "名前725"
+},
+{
+"__行": 825,
+"n": 825,
+"名前": "名前825"
+},
+{
+"__行": 925,
+"n": 925,
+"名前": "名前925"
+},
+{
+"__行": 1025,
+"n": 1025,
+"名前": "名前1025"
+},
+{
+"__行": 1125,
+"n": 1125,
+"名前": "名前1125"
+},
+{
+"__行": 1225,
+"n": 1225,
+"名前": "名前1225"
+},
+{
+"__行": 1250,
+"n": 1250,
+"名前": "名前1250"
+}
+],
+"shown": 24,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "多い",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 24
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=品&q=_",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "_",
+"row_key": "__行",
+"rows": [
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+}
+],
+"shown": 1,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=多い&q=_",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"n",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "_",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "多い",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 0
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=品&q=%",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "%",
+"row_key": "__行",
+"rows": [
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+}
+],
+"shown": 1,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=多い&q=%",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"n",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "%",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "多い",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 0
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=品&q=b_",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "b_",
+"row_key": "__行",
+"rows": [
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+}
+],
+"shown": 1,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=多い&q=b_",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"n",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "b_",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "多い",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 0
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=品&q=\\",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "\\",
+"row_key": "__行",
+"rows": [
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+}
+],
+"shown": 1,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=多い&q=\\",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"n",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "\\",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "多い",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 0
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=品&q='",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "'",
+"row_key": "__行",
+"rows": [
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+}
+],
+"shown": 1,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=多い&q='",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"n",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "'",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "多い",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 0
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=品&q=無い",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "無い",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 0
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=多い&q=無い",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"n",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "無い",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "多い",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 0
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=品&q=+1+",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "1",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+}
+],
+"shown": 4,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 4
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=多い&q=+1+",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"n",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "522行のうち 200行を出しています（ほか 322行）。絞り込むと目当ての行が出ます。",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "1",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"n": 1,
+"名前": "名前1"
+},
+{
+"__行": 10,
+"n": 10,
+"名前": "名前10"
+},
+{
+"__行": 11,
+"n": 11,
+"名前": "名前11"
+},
+{
+"__行": 12,
+"n": 12,
+"名前": "名前12"
+},
+{
+"__行": 13,
+"n": 13,
+"名前": "名前13"
+},
+{
+"__行": 14,
+"n": 14,
+"名前": "名前14"
+},
+{
+"__行": 15,
+"n": 15,
+"名前": "名前15"
+},
+{
+"__行": 16,
+"n": 16,
+"名前": "名前16"
+},
+{
+"__行": 17,
+"n": 17,
+"名前": "名前17"
+},
+{
+"__行": 18,
+"n": 18,
+"名前": "名前18"
+},
+{
+"__行": 19,
+"n": 19,
+"名前": "名前19"
+},
+{
+"__行": 21,
+"n": 21,
+"名前": "名前21"
+},
+{
+"__行": 31,
+"n": 31,
+"名前": "名前31"
+},
+{
+"__行": 41,
+"n": 41,
+"名前": "名前41"
+},
+{
+"__行": 51,
+"n": 51,
+"名前": "名前51"
+},
+{
+"__行": 61,
+"n": 61,
+"名前": "名前61"
+},
+{
+"__行": 71,
+"n": 71,
+"名前": "名前71"
+},
+{
+"__行": 81,
+"n": 81,
+"名前": "名前81"
+},
+{
+"__行": 91,
+"n": 91,
+"名前": "名前91"
+},
+{
+"__行": 100,
+"n": 100,
+"名前": "名前100"
+},
+{
+"__行": 101,
+"n": 101,
+"名前": "名前101"
+},
+{
+"__行": 102,
+"n": 102,
+"名前": "名前102"
+},
+{
+"__行": 103,
+"n": 103,
+"名前": "名前103"
+},
+{
+"__行": 104,
+"n": 104,
+"名前": "名前104"
+},
+{
+"__行": 105,
+"n": 105,
+"名前": "名前105"
+},
+{
+"__行": 106,
+"n": 106,
+"名前": "名前106"
+},
+{
+"__行": 107,
+"n": 107,
+"名前": "名前107"
+},
+{
+"__行": 108,
+"n": 108,
+"名前": "名前108"
+},
+{
+"__行": 109,
+"n": 109,
+"名前": "名前109"
+},
+{
+"__行": 110,
+"n": 110,
+"名前": "名前110"
+},
+{
+"__行": 111,
+"n": 111,
+"名前": "名前111"
+},
+{
+"__行": 112,
+"n": 112,
+"名前": "名前112"
+},
+{
+"__行": 113,
+"n": 113,
+"名前": "名前113"
+},
+{
+"__行": 114,
+"n": 114,
+"名前": "名前114"
+},
+{
+"__行": 115,
+"n": 115,
+"名前": "名前115"
+},
+{
+"__行": 116,
+"n": 116,
+"名前": "名前116"
+},
+{
+"__行": 117,
+"n": 117,
+"名前": "名前117"
+},
+{
+"__行": 118,
+"n": 118,
+"名前": "名前118"
+},
+{
+"__行": 119,
+"n": 119,
+"名前": "名前119"
+},
+{
+"__行": 120,
+"n": 120,
+"名前": "名前120"
+},
+{
+"__行": 121,
+"n": 121,
+"名前": "名前121"
+},
+{
+"__行": 122,
+"n": 122,
+"名前": "名前122"
+},
+{
+"__行": 123,
+"n": 123,
+"名前": "名前123"
+},
+{
+"__行": 124,
+"n": 124,
+"名前": "名前124"
+},
+{
+"__行": 125,
+"n": 125,
+"名前": "名前125"
+},
+{
+"__行": 126,
+"n": 126,
+"名前": "名前126"
+},
+{
+"__行": 127,
+"n": 127,
+"名前": "名前127"
+},
+{
+"__行": 128,
+"n": 128,
+"名前": "名前128"
+},
+{
+"__行": 129,
+"n": 129,
+"名前": "名前129"
+},
+{
+"__行": 130,
+"n": 130,
+"名前": "名前130"
+},
+{
+"__行": 131,
+"n": 131,
+"名前": "名前131"
+},
+{
+"__行": 132,
+"n": 132,
+"名前": "名前132"
+},
+{
+"__行": 133,
+"n": 133,
+"名前": "名前133"
+},
+{
+"__行": 134,
+"n": 134,
+"名前": "名前134"
+},
+{
+"__行": 135,
+"n": 135,
+"名前": "名前135"
+},
+{
+"__行": 136,
+"n": 136,
+"名前": "名前136"
+},
+{
+"__行": 137,
+"n": 137,
+"名前": "名前137"
+},
+{
+"__行": 138,
+"n": 138,
+"名前": "名前138"
+},
+{
+"__行": 139,
+"n": 139,
+"名前": "名前139"
+},
+{
+"__行": 140,
+"n": 140,
+"名前": "名前140"
+},
+{
+"__行": 141,
+"n": 141,
+"名前": "名前141"
+},
+{
+"__行": 142,
+"n": 142,
+"名前": "名前142"
+},
+{
+"__行": 143,
+"n": 143,
+"名前": "名前143"
+},
+{
+"__行": 144,
+"n": 144,
+"名前": "名前144"
+},
+{
+"__行": 145,
+"n": 145,
+"名前": "名前145"
+},
+{
+"__行": 146,
+"n": 146,
+"名前": "名前146"
+},
+{
+"__行": 147,
+"n": 147,
+"名前": "名前147"
+},
+{
+"__行": 148,
+"n": 148,
+"名前": "名前148"
+},
+{
+"__行": 149,
+"n": 149,
+"名前": "名前149"
+},
+{
+"__行": 150,
+"n": 150,
+"名前": "名前150"
+},
+{
+"__行": 151,
+"n": 151,
+"名前": "名前151"
+},
+{
+"__行": 152,
+"n": 152,
+"名前": "名前152"
+},
+{
+"__行": 153,
+"n": 153,
+"名前": "名前153"
+},
+{
+"__行": 154,
+"n": 154,
+"名前": "名前154"
+},
+{
+"__行": 155,
+"n": 155,
+"名前": "名前155"
+},
+{
+"__行": 156,
+"n": 156,
+"名前": "名前156"
+},
+{
+"__行": 157,
+"n": 157,
+"名前": "名前157"
+},
+{
+"__行": 158,
+"n": 158,
+"名前": "名前158"
+},
+{
+"__行": 159,
+"n": 159,
+"名前": "名前159"
+},
+{
+"__行": 160,
+"n": 160,
+"名前": "名前160"
+},
+{
+"__行": 161,
+"n": 161,
+"名前": "名前161"
+},
+{
+"__行": 162,
+"n": 162,
+"名前": "名前162"
+},
+{
+"__行": 163,
+"n": 163,
+"名前": "名前163"
+},
+{
+"__行": 164,
+"n": 164,
+"名前": "名前164"
+},
+{
+"__行": 165,
+"n": 165,
+"名前": "名前165"
+},
+{
+"__行": 166,
+"n": 166,
+"名前": "名前166"
+},
+{
+"__行": 167,
+"n": 167,
+"名前": "名前167"
+},
+{
+"__行": 168,
+"n": 168,
+"名前": "名前168"
+},
+{
+"__行": 169,
+"n": 169,
+"名前": "名前169"
+},
+{
+"__行": 170,
+"n": 170,
+"名前": "名前170"
+},
+{
+"__行": 171,
+"n": 171,
+"名前": "名前171"
+},
+{
+"__行": 172,
+"n": 172,
+"名前": "名前172"
+},
+{
+"__行": 173,
+"n": 173,
+"名前": "名前173"
+},
+{
+"__行": 174,
+"n": 174,
+"名前": "名前174"
+},
+{
+"__行": 175,
+"n": 175,
+"名前": "名前175"
+},
+{
+"__行": 176,
+"n": 176,
+"名前": "名前176"
+},
+{
+"__行": 177,
+"n": 177,
+"名前": "名前177"
+},
+{
+"__行": 178,
+"n": 178,
+"名前": "名前178"
+},
+{
+"__行": 179,
+"n": 179,
+"名前": "名前179"
+},
+{
+"__行": 180,
+"n": 180,
+"名前": "名前180"
+},
+{
+"__行": 181,
+"n": 181,
+"名前": "名前181"
+},
+{
+"__行": 182,
+"n": 182,
+"名前": "名前182"
+},
+{
+"__行": 183,
+"n": 183,
+"名前": "名前183"
+},
+{
+"__行": 184,
+"n": 184,
+"名前": "名前184"
+},
+{
+"__行": 185,
+"n": 185,
+"名前": "名前185"
+},
+{
+"__行": 186,
+"n": 186,
+"名前": "名前186"
+},
+{
+"__行": 187,
+"n": 187,
+"名前": "名前187"
+},
+{
+"__行": 188,
+"n": 188,
+"名前": "名前188"
+},
+{
+"__行": 189,
+"n": 189,
+"名前": "名前189"
+},
+{
+"__行": 190,
+"n": 190,
+"名前": "名前190"
+},
+{
+"__行": 191,
+"n": 191,
+"名前": "名前191"
+},
+{
+"__行": 192,
+"n": 192,
+"名前": "名前192"
+},
+{
+"__行": 193,
+"n": 193,
+"名前": "名前193"
+},
+{
+"__行": 194,
+"n": 194,
+"名前": "名前194"
+},
+{
+"__行": 195,
+"n": 195,
+"名前": "名前195"
+},
+{
+"__行": 196,
+"n": 196,
+"名前": "名前196"
+},
+{
+"__行": 197,
+"n": 197,
+"名前": "名前197"
+},
+{
+"__行": 198,
+"n": 198,
+"名前": "名前198"
+},
+{
+"__行": 199,
+"n": 199,
+"名前": "名前199"
+},
+{
+"__行": 201,
+"n": 201,
+"名前": "名前201"
+},
+{
+"__行": 210,
+"n": 210,
+"名前": "名前210"
+},
+{
+"__行": 211,
+"n": 211,
+"名前": "名前211"
+},
+{
+"__行": 212,
+"n": 212,
+"名前": "名前212"
+},
+{
+"__行": 213,
+"n": 213,
+"名前": "名前213"
+},
+{
+"__行": 214,
+"n": 214,
+"名前": "名前214"
+},
+{
+"__行": 215,
+"n": 215,
+"名前": "名前215"
+},
+{
+"__行": 216,
+"n": 216,
+"名前": "名前216"
+},
+{
+"__行": 217,
+"n": 217,
+"名前": "名前217"
+},
+{
+"__行": 218,
+"n": 218,
+"名前": "名前218"
+},
+{
+"__行": 219,
+"n": 219,
+"名前": "名前219"
+},
+{
+"__行": 221,
+"n": 221,
+"名前": "名前221"
+},
+{
+"__行": 231,
+"n": 231,
+"名前": "名前231"
+},
+{
+"__行": 241,
+"n": 241,
+"名前": "名前241"
+},
+{
+"__行": 251,
+"n": 251,
+"名前": "名前251"
+},
+{
+"__行": 261,
+"n": 261,
+"名前": "名前261"
+},
+{
+"__行": 271,
+"n": 271,
+"名前": "名前271"
+},
+{
+"__行": 281,
+"n": 281,
+"名前": "名前281"
+},
+{
+"__行": 291,
+"n": 291,
+"名前": "名前291"
+},
+{
+"__行": 301,
+"n": 301,
+"名前": "名前301"
+},
+{
+"__行": 310,
+"n": 310,
+"名前": "名前310"
+},
+{
+"__行": 311,
+"n": 311,
+"名前": "名前311"
+},
+{
+"__行": 312,
+"n": 312,
+"名前": "名前312"
+},
+{
+"__行": 313,
+"n": 313,
+"名前": "名前313"
+},
+{
+"__行": 314,
+"n": 314,
+"名前": "名前314"
+},
+{
+"__行": 315,
+"n": 315,
+"名前": "名前315"
+},
+{
+"__行": 316,
+"n": 316,
+"名前": "名前316"
+},
+{
+"__行": 317,
+"n": 317,
+"名前": "名前317"
+},
+{
+"__行": 318,
+"n": 318,
+"名前": "名前318"
+},
+{
+"__行": 319,
+"n": 319,
+"名前": "名前319"
+},
+{
+"__行": 321,
+"n": 321,
+"名前": "名前321"
+},
+{
+"__行": 331,
+"n": 331,
+"名前": "名前331"
+},
+{
+"__行": 341,
+"n": 341,
+"名前": "名前341"
+},
+{
+"__行": 351,
+"n": 351,
+"名前": "名前351"
+},
+{
+"__行": 361,
+"n": 361,
+"名前": "名前361"
+},
+{
+"__行": 371,
+"n": 371,
+"名前": "名前371"
+},
+{
+"__行": 381,
+"n": 381,
+"名前": "名前381"
+},
+{
+"__行": 391,
+"n": 391,
+"名前": "名前391"
+},
+{
+"__行": 401,
+"n": 401,
+"名前": "名前401"
+},
+{
+"__行": 410,
+"n": 410,
+"名前": "名前410"
+},
+{
+"__行": 411,
+"n": 411,
+"名前": "名前411"
+},
+{
+"__行": 412,
+"n": 412,
+"名前": "名前412"
+},
+{
+"__行": 413,
+"n": 413,
+"名前": "名前413"
+},
+{
+"__行": 414,
+"n": 414,
+"名前": "名前414"
+},
+{
+"__行": 415,
+"n": 415,
+"名前": "名前415"
+},
+{
+"__行": 416,
+"n": 416,
+"名前": "名前416"
+},
+{
+"__行": 417,
+"n": 417,
+"名前": "名前417"
+},
+{
+"__行": 418,
+"n": 418,
+"名前": "名前418"
+},
+{
+"__行": 419,
+"n": 419,
+"名前": "名前419"
+},
+{
+"__行": 421,
+"n": 421,
+"名前": "名前421"
+},
+{
+"__行": 431,
+"n": 431,
+"名前": "名前431"
+},
+{
+"__行": 441,
+"n": 441,
+"名前": "名前441"
+},
+{
+"__行": 451,
+"n": 451,
+"名前": "名前451"
+},
+{
+"__行": 461,
+"n": 461,
+"名前": "名前461"
+},
+{
+"__行": 471,
+"n": 471,
+"名前": "名前471"
+},
+{
+"__行": 481,
+"n": 481,
+"名前": "名前481"
+},
+{
+"__行": 491,
+"n": 491,
+"名前": "名前491"
+},
+{
+"__行": 501,
+"n": 501,
+"名前": "名前501"
+},
+{
+"__行": 510,
+"n": 510,
+"名前": "名前510"
+},
+{
+"__行": 511,
+"n": 511,
+"名前": "名前511"
+},
+{
+"__行": 512,
+"n": 512,
+"名前": "名前512"
+},
+{
+"__行": 513,
+"n": 513,
+"名前": "名前513"
+},
+{
+"__行": 514,
+"n": 514,
+"名前": "名前514"
+},
+{
+"__行": 515,
+"n": 515,
+"名前": "名前515"
+},
+{
+"__行": 516,
+"n": 516,
+"名前": "名前516"
+},
+{
+"__行": 517,
+"n": 517,
+"名前": "名前517"
+},
+{
+"__行": 518,
+"n": 518,
+"名前": "名前518"
+},
+{
+"__行": 519,
+"n": 519,
+"名前": "名前519"
+},
+{
+"__行": 521,
+"n": 521,
+"名前": "名前521"
+},
+{
+"__行": 531,
+"n": 531,
+"名前": "名前531"
+},
+{
+"__行": 541,
+"n": 541,
+"名前": "名前541"
+},
+{
+"__行": 551,
+"n": 551,
+"名前": "名前551"
+},
+{
+"__行": 561,
+"n": 561,
+"名前": "名前561"
+},
+{
+"__行": 571,
+"n": 571,
+"名前": "名前571"
+},
+{
+"__行": 581,
+"n": 581,
+"名前": "名前581"
+},
+{
+"__行": 591,
+"n": 591,
+"名前": "名前591"
+},
+{
+"__行": 601,
+"n": 601,
+"名前": "名前601"
+},
+{
+"__行": 610,
+"n": 610,
+"名前": "名前610"
+},
+{
+"__行": 611,
+"n": 611,
+"名前": "名前611"
+},
+{
+"__行": 612,
+"n": 612,
+"名前": "名前612"
+},
+{
+"__行": 613,
+"n": 613,
+"名前": "名前613"
+}
+],
+"shown": 200,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "多い",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 522
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=品&q=NULL",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "NULL",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 0
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=多い&q=NULL",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"n",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "NULL",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "多い",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 0
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=品&q=名前12",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "名前12",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 0
+}
+}
+],
+[
+"GET /details/api/master/browse?source=master&table=多い&q=名前12",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"n",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "名前12",
+"row_key": "__行",
+"rows": [
+{
+"__行": 12,
+"n": 12,
+"名前": "名前12"
+},
+{
+"__行": 120,
+"n": 120,
+"名前": "名前120"
+},
+{
+"__行": 121,
+"n": 121,
+"名前": "名前121"
+},
+{
+"__行": 122,
+"n": 122,
+"名前": "名前122"
+},
+{
+"__行": 123,
+"n": 123,
+"名前": "名前123"
+},
+{
+"__行": 124,
+"n": 124,
+"名前": "名前124"
+},
+{
+"__行": 125,
+"n": 125,
+"名前": "名前125"
+},
+{
+"__行": 126,
+"n": 126,
+"名前": "名前126"
+},
+{
+"__行": 127,
+"n": 127,
+"名前": "名前127"
+},
+{
+"__行": 128,
+"n": 128,
+"名前": "名前128"
+},
+{
+"__行": 129,
+"n": 129,
+"名前": "名前129"
+},
+{
+"__行": 1200,
+"n": 1200,
+"名前": "名前1200"
+},
+{
+"__行": 1201,
+"n": 1201,
+"名前": "名前1201"
+},
+{
+"__行": 1202,
+"n": 1202,
+"名前": "名前1202"
+},
+{
+"__行": 1203,
+"n": 1203,
+"名前": "名前1203"
+},
+{
+"__行": 1204,
+"n": 1204,
+"名前": "名前1204"
+},
+{
+"__行": 1205,
+"n": 1205,
+"名前": "名前1205"
+},
+{
+"__行": 1206,
+"n": 1206,
+"名前": "名前1206"
+},
+{
+"__行": 1207,
+"n": 1207,
+"名前": "名前1207"
+},
+{
+"__行": 1208,
+"n": 1208,
+"名前": "名前1208"
+},
+{
+"__行": 1209,
+"n": 1209,
+"名前": "名前1209"
+},
+{
+"__行": 1210,
+"n": 1210,
+"名前": "名前1210"
+},
+{
+"__行": 1211,
+"n": 1211,
+"名前": "名前1211"
+},
+{
+"__行": 1212,
+"n": 1212,
+"名前": "名前1212"
+},
+{
+"__行": 1213,
+"n": 1213,
+"名前": "名前1213"
+},
+{
+"__行": 1214,
+"n": 1214,
+"名前": "名前1214"
+},
+{
+"__行": 1215,
+"n": 1215,
+"名前": "名前1215"
+},
+{
+"__行": 1216,
+"n": 1216,
+"名前": "名前1216"
+},
+{
+"__行": 1217,
+"n": 1217,
+"名前": "名前1217"
+},
+{
+"__行": 1218,
+"n": 1218,
+"名前": "名前1218"
+},
+{
+"__行": 1219,
+"n": 1219,
+"名前": "名前1219"
+},
+{
+"__行": 1220,
+"n": 1220,
+"名前": "名前1220"
+},
+{
+"__行": 1221,
+"n": 1221,
+"名前": "名前1221"
+},
+{
+"__行": 1222,
+"n": 1222,
+"名前": "名前1222"
+},
+{
+"__行": 1223,
+"n": 1223,
+"名前": "名前1223"
+},
+{
+"__行": 1224,
+"n": 1224,
+"名前": "名前1224"
+},
+{
+"__行": 1225,
+"n": 1225,
+"名前": "名前1225"
+},
+{
+"__行": 1226,
+"n": 1226,
+"名前": "名前1226"
+},
+{
+"__行": 1227,
+"n": 1227,
+"名前": "名前1227"
+},
+{
+"__行": 1228,
+"n": 1228,
+"名前": "名前1228"
+},
+{
+"__行": 1229,
+"n": 1229,
+"名前": "名前1229"
+},
+{
+"__行": 1230,
+"n": 1230,
+"名前": "名前1230"
+},
+{
+"__行": 1231,
+"n": 1231,
+"名前": "名前1231"
+},
+{
+"__行": 1232,
+"n": 1232,
+"名前": "名前1232"
+},
+{
+"__行": 1233,
+"n": 1233,
+"名前": "名前1233"
+},
+{
+"__行": 1234,
+"n": 1234,
+"名前": "名前1234"
+},
+{
+"__行": 1235,
+"n": 1235,
+"名前": "名前1235"
+},
+{
+"__行": 1236,
+"n": 1236,
+"名前": "名前1236"
+},
+{
+"__行": 1237,
+"n": 1237,
+"名前": "名前1237"
+},
+{
+"__行": 1238,
+"n": 1238,
+"名前": "名前1238"
+},
+{
+"__行": 1239,
+"n": 1239,
+"名前": "名前1239"
+},
+{
+"__行": 1240,
+"n": 1240,
+"名前": "名前1240"
+},
+{
+"__行": 1241,
+"n": 1241,
+"名前": "名前1241"
+},
+{
+"__行": 1242,
+"n": 1242,
+"名前": "名前1242"
+},
+{
+"__行": 1243,
+"n": 1243,
+"名前": "名前1243"
+},
+{
+"__行": 1244,
+"n": 1244,
+"名前": "名前1244"
+},
+{
+"__行": 1245,
+"n": 1245,
+"名前": "名前1245"
+},
+{
+"__行": 1246,
+"n": 1246,
+"名前": "名前1246"
+},
+{
+"__行": 1247,
+"n": 1247,
+"名前": "名前1247"
+},
+{
+"__行": 1248,
+"n": 1248,
+"名前": "名前1248"
+},
+{
+"__行": 1249,
+"n": 1249,
+"名前": "名前1249"
+},
+{
+"__行": 1250,
+"n": 1250,
+"名前": "名前1250"
+}
+],
+"shown": 62,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "多い",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 62
+}
+}
+],
+[
+"GET /details/api/master/browse?table=幅&sort=巾上限&sort_dir=asc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"巾上限"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "巾上限 の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 10,
+"コード": "J",
+"巾上限": "-12"
+},
+{
+"__行": 7,
+"コード": "G",
+"巾上限": "+7"
+},
+{
+"__行": 2,
+"コード": "B",
+"巾上限": "800"
+},
+{
+"__行": 12,
+"コード": "L",
+"巾上限": "800"
+},
+{
+"__行": 5,
+"コード": "E",
+"巾上限": "900"
+},
+{
+"__行": 4,
+"コード": "D",
+"巾上限": "1000"
+},
+{
+"__行": 1,
+"コード": "A",
+"巾上限": "1350"
+},
+{
+"__行": 8,
+"コード": "H",
+"巾上限": "1,000"
+},
+{
+"__行": 9,
+"コード": "I",
+"巾上限": "1.2.3"
+},
+{
+"__行": 11,
+"コード": "K",
+"巾上限": "1C0118"
+},
+{
+"__行": 6,
+"コード": "F",
+"巾上限": null
+},
+{
+"__行": 3,
+"コード": "C",
+"巾上限": ""
+}
+],
+"shown": 12,
+"sort": "巾上限",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "幅",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 12
+}
+}
+],
+[
+"GET /details/api/master/browse?table=幅&sort=巾上限&sort_dir=desc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"巾上限"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "巾上限 の大きい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 11,
+"コード": "K",
+"巾上限": "1C0118"
+},
+{
+"__行": 9,
+"コード": "I",
+"巾上限": "1.2.3"
+},
+{
+"__行": 8,
+"コード": "H",
+"巾上限": "1,000"
+},
+{
+"__行": 1,
+"コード": "A",
+"巾上限": "1350"
+},
+{
+"__行": 4,
+"コード": "D",
+"巾上限": "1000"
+},
+{
+"__行": 5,
+"コード": "E",
+"巾上限": "900"
+},
+{
+"__行": 2,
+"コード": "B",
+"巾上限": "800"
+},
+{
+"__行": 12,
+"コード": "L",
+"巾上限": "800"
+},
+{
+"__行": 7,
+"コード": "G",
+"巾上限": "+7"
+},
+{
+"__行": 10,
+"コード": "J",
+"巾上限": "-12"
+},
+{
+"__行": 3,
+"コード": "C",
+"巾上限": ""
+},
+{
+"__行": 6,
+"コード": "F",
+"巾上限": null
+}
+],
+"shown": 12,
+"sort": "巾上限",
+"sort_dir": "desc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "幅",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 12
+}
+}
+],
+[
+"GET /details/api/master/browse?table=幅&sort=巾上限&sort_dir=DESC",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"巾上限"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "巾上限 の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 10,
+"コード": "J",
+"巾上限": "-12"
+},
+{
+"__行": 7,
+"コード": "G",
+"巾上限": "+7"
+},
+{
+"__行": 2,
+"コード": "B",
+"巾上限": "800"
+},
+{
+"__行": 12,
+"コード": "L",
+"巾上限": "800"
+},
+{
+"__行": 5,
+"コード": "E",
+"巾上限": "900"
+},
+{
+"__行": 4,
+"コード": "D",
+"巾上限": "1000"
+},
+{
+"__行": 1,
+"コード": "A",
+"巾上限": "1350"
+},
+{
+"__行": 8,
+"コード": "H",
+"巾上限": "1,000"
+},
+{
+"__行": 9,
+"コード": "I",
+"巾上限": "1.2.3"
+},
+{
+"__行": 11,
+"コード": "K",
+"巾上限": "1C0118"
+},
+{
+"__行": 6,
+"コード": "F",
+"巾上限": null
+},
+{
+"__行": 3,
+"コード": "C",
+"巾上限": ""
+}
+],
+"shown": 12,
+"sort": "巾上限",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "幅",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 12
+}
+}
+],
+[
+"GET /details/api/master/browse?table=幅&sort=コード&sort_dir=asc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"巾上限"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "コード の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A",
+"巾上限": "1350"
+},
+{
+"__行": 2,
+"コード": "B",
+"巾上限": "800"
+},
+{
+"__行": 3,
+"コード": "C",
+"巾上限": ""
+},
+{
+"__行": 4,
+"コード": "D",
+"巾上限": "1000"
+},
+{
+"__行": 5,
+"コード": "E",
+"巾上限": "900"
+},
+{
+"__行": 6,
+"コード": "F",
+"巾上限": null
+},
+{
+"__行": 7,
+"コード": "G",
+"巾上限": "+7"
+},
+{
+"__行": 8,
+"コード": "H",
+"巾上限": "1,000"
+},
+{
+"__行": 9,
+"コード": "I",
+"巾上限": "1.2.3"
+},
+{
+"__行": 10,
+"コード": "J",
+"巾上限": "-12"
+},
+{
+"__行": 11,
+"コード": "K",
+"巾上限": "1C0118"
+},
+{
+"__行": 12,
+"コード": "L",
+"巾上限": "800"
+}
+],
+"shown": 12,
+"sort": "コード",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "幅",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 12
+}
+}
+],
+[
+"GET /details/api/master/browse?table=幅&sort=コード&sort_dir=desc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"巾上限"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "コード の大きい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 12,
+"コード": "L",
+"巾上限": "800"
+},
+{
+"__行": 11,
+"コード": "K",
+"巾上限": "1C0118"
+},
+{
+"__行": 10,
+"コード": "J",
+"巾上限": "-12"
+},
+{
+"__行": 9,
+"コード": "I",
+"巾上限": "1.2.3"
+},
+{
+"__行": 8,
+"コード": "H",
+"巾上限": "1,000"
+},
+{
+"__行": 7,
+"コード": "G",
+"巾上限": "+7"
+},
+{
+"__行": 6,
+"コード": "F",
+"巾上限": null
+},
+{
+"__行": 5,
+"コード": "E",
+"巾上限": "900"
+},
+{
+"__行": 4,
+"コード": "D",
+"巾上限": "1000"
+},
+{
+"__行": 3,
+"コード": "C",
+"巾上限": ""
+},
+{
+"__行": 2,
+"コード": "B",
+"巾上限": "800"
+},
+{
+"__行": 1,
+"コード": "A",
+"巾上限": "1350"
+}
+],
+"shown": 12,
+"sort": "コード",
+"sort_dir": "desc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "幅",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 12
+}
+}
+],
+[
+"GET /details/api/master/browse?table=幅&sort=コード&sort_dir=DESC",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"巾上限"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "コード の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A",
+"巾上限": "1350"
+},
+{
+"__行": 2,
+"コード": "B",
+"巾上限": "800"
+},
+{
+"__行": 3,
+"コード": "C",
+"巾上限": ""
+},
+{
+"__行": 4,
+"コード": "D",
+"巾上限": "1000"
+},
+{
+"__行": 5,
+"コード": "E",
+"巾上限": "900"
+},
+{
+"__行": 6,
+"コード": "F",
+"巾上限": null
+},
+{
+"__行": 7,
+"コード": "G",
+"巾上限": "+7"
+},
+{
+"__行": 8,
+"コード": "H",
+"巾上限": "1,000"
+},
+{
+"__行": 9,
+"コード": "I",
+"巾上限": "1.2.3"
+},
+{
+"__行": 10,
+"コード": "J",
+"巾上限": "-12"
+},
+{
+"__行": 11,
+"コード": "K",
+"巾上限": "1C0118"
+},
+{
+"__行": 12,
+"コード": "L",
+"巾上限": "800"
+}
+],
+"shown": 12,
+"sort": "コード",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "幅",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 12
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=数&sort_dir=asc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "数 の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "数",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=数&sort_dir=desc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "数 の大きい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "数",
+"sort_dir": "desc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=数&sort_dir=DESC",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "数 の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "数",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=比&sort_dir=asc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "比 の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "比",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=比&sort_dir=desc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "比 の大きい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "比",
+"sort_dir": "desc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=比&sort_dir=DESC",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "比 の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "比",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=絵&sort_dir=asc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "絵 の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+}
+],
+"shown": 6,
+"sort": "絵",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=絵&sort_dir=desc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "絵 の大きい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "絵",
+"sort_dir": "desc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=絵&sort_dir=DESC",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "絵 の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+}
+],
+"shown": 6,
+"sort": "絵",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=引用\"と,点&sort_dir=asc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "引用\"と,点 の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "引用\"と,点",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=引用\"と,点&sort_dir=desc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "引用\"と,点 の大きい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "引用\"と,点",
+"sort_dir": "desc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=引用\"と,点&sort_dir=DESC",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "引用\"と,点 の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "引用\"と,点",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=鍵&sort=k&sort_dir=asc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"k",
+"v",
+"a, b"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "k の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"a, b": 2,
+"k": "a",
+"v": "1"
+},
+{
+"__行": 2,
+"a, b": 1,
+"k": "b",
+"v": "2"
+}
+],
+"shown": 2,
+"sort": "k",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "鍵",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 2
+}
+}
+],
+[
+"GET /details/api/master/browse?table=鍵&sort=k&sort_dir=desc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"k",
+"v",
+"a, b"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "k の大きい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"a, b": 1,
+"k": "b",
+"v": "2"
+},
+{
+"__行": 2,
+"a, b": 2,
+"k": "a",
+"v": "1"
+}
+],
+"shown": 2,
+"sort": "k",
+"sort_dir": "desc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "鍵",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 2
+}
+}
+],
+[
+"GET /details/api/master/browse?table=鍵&sort=k&sort_dir=DESC",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"k",
+"v",
+"a, b"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "k の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"a, b": 2,
+"k": "a",
+"v": "1"
+},
+{
+"__行": 2,
+"a, b": 1,
+"k": "b",
+"v": "2"
+}
+],
+"shown": 2,
+"sort": "k",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "鍵",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 2
+}
+}
+],
+[
+"GET /details/api/master/browse?table=鍵&sort=a,+b&sort_dir=asc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"k",
+"v",
+"a, b"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "a, b の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"a, b": 1,
+"k": "b",
+"v": "2"
+},
+{
+"__行": 2,
+"a, b": 2,
+"k": "a",
+"v": "1"
+}
+],
+"shown": 2,
+"sort": "a, b",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "鍵",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 2
+}
+}
+],
+[
+"GET /details/api/master/browse?table=鍵&sort=a,+b&sort_dir=desc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"k",
+"v",
+"a, b"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "a, b の大きい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"a, b": 2,
+"k": "a",
+"v": "1"
+},
+{
+"__行": 2,
+"a, b": 1,
+"k": "b",
+"v": "2"
+}
+],
+"shown": 2,
+"sort": "a, b",
+"sort_dir": "desc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "鍵",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 2
+}
+}
+],
+[
+"GET /details/api/master/browse?table=鍵&sort=a,+b&sort_dir=DESC",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"k",
+"v",
+"a, b"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "a, b の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"a, b": 1,
+"k": "b",
+"v": "2"
+},
+{
+"__行": 2,
+"a, b": 2,
+"k": "a",
+"v": "1"
+}
+],
+"shown": 2,
+"sort": "a, b",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "鍵",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 2
+}
+}
+],
+[
+"GET /details/api/master/browse?table=多い&sort=名前&sort_dir=asc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"n",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "1,250行のうち 200行を出しています（ほか 1,050行）。絞り込むと目当ての行が出ます。",
+"order_label": "名前 の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"n": 1,
+"名前": "名前1"
+},
+{
+"__行": 10,
+"n": 10,
+"名前": "名前10"
+},
+{
+"__行": 100,
+"n": 100,
+"名前": "名前100"
+},
+{
+"__行": 1000,
+"n": 1000,
+"名前": "名前1000"
+},
+{
+"__行": 1001,
+"n": 1001,
+"名前": "名前1001"
+},
+{
+"__行": 1002,
+"n": 1002,
+"名前": "名前1002"
+},
+{
+"__行": 1003,
+"n": 1003,
+"名前": "名前1003"
+},
+{
+"__行": 1004,
+"n": 1004,
+"名前": "名前1004"
+},
+{
+"__行": 1005,
+"n": 1005,
+"名前": "名前1005"
+},
+{
+"__行": 1006,
+"n": 1006,
+"名前": "名前1006"
+},
+{
+"__行": 1007,
+"n": 1007,
+"名前": "名前1007"
+},
+{
+"__行": 1008,
+"n": 1008,
+"名前": "名前1008"
+},
+{
+"__行": 1009,
+"n": 1009,
+"名前": "名前1009"
+},
+{
+"__行": 101,
+"n": 101,
+"名前": "名前101"
+},
+{
+"__行": 1010,
+"n": 1010,
+"名前": "名前1010"
+},
+{
+"__行": 1011,
+"n": 1011,
+"名前": "名前1011"
+},
+{
+"__行": 1012,
+"n": 1012,
+"名前": "名前1012"
+},
+{
+"__行": 1013,
+"n": 1013,
+"名前": "名前1013"
+},
+{
+"__行": 1014,
+"n": 1014,
+"名前": "名前1014"
+},
+{
+"__行": 1015,
+"n": 1015,
+"名前": "名前1015"
+},
+{
+"__行": 1016,
+"n": 1016,
+"名前": "名前1016"
+},
+{
+"__行": 1017,
+"n": 1017,
+"名前": "名前1017"
+},
+{
+"__行": 1018,
+"n": 1018,
+"名前": "名前1018"
+},
+{
+"__行": 1019,
+"n": 1019,
+"名前": "名前1019"
+},
+{
+"__行": 102,
+"n": 102,
+"名前": "名前102"
+},
+{
+"__行": 1020,
+"n": 1020,
+"名前": "名前1020"
+},
+{
+"__行": 1021,
+"n": 1021,
+"名前": "名前1021"
+},
+{
+"__行": 1022,
+"n": 1022,
+"名前": "名前1022"
+},
+{
+"__行": 1023,
+"n": 1023,
+"名前": "名前1023"
+},
+{
+"__行": 1024,
+"n": 1024,
+"名前": "名前1024"
+},
+{
+"__行": 1025,
+"n": 1025,
+"名前": "名前1025"
+},
+{
+"__行": 1026,
+"n": 1026,
+"名前": "名前1026"
+},
+{
+"__行": 1027,
+"n": 1027,
+"名前": "名前1027"
+},
+{
+"__行": 1028,
+"n": 1028,
+"名前": "名前1028"
+},
+{
+"__行": 1029,
+"n": 1029,
+"名前": "名前1029"
+},
+{
+"__行": 103,
+"n": 103,
+"名前": "名前103"
+},
+{
+"__行": 1030,
+"n": 1030,
+"名前": "名前1030"
+},
+{
+"__行": 1031,
+"n": 1031,
+"名前": "名前1031"
+},
+{
+"__行": 1032,
+"n": 1032,
+"名前": "名前1032"
+},
+{
+"__行": 1033,
+"n": 1033,
+"名前": "名前1033"
+},
+{
+"__行": 1034,
+"n": 1034,
+"名前": "名前1034"
+},
+{
+"__行": 1035,
+"n": 1035,
+"名前": "名前1035"
+},
+{
+"__行": 1036,
+"n": 1036,
+"名前": "名前1036"
+},
+{
+"__行": 1037,
+"n": 1037,
+"名前": "名前1037"
+},
+{
+"__行": 1038,
+"n": 1038,
+"名前": "名前1038"
+},
+{
+"__行": 1039,
+"n": 1039,
+"名前": "名前1039"
+},
+{
+"__行": 104,
+"n": 104,
+"名前": "名前104"
+},
+{
+"__行": 1040,
+"n": 1040,
+"名前": "名前1040"
+},
+{
+"__行": 1041,
+"n": 1041,
+"名前": "名前1041"
+},
+{
+"__行": 1042,
+"n": 1042,
+"名前": "名前1042"
+},
+{
+"__行": 1043,
+"n": 1043,
+"名前": "名前1043"
+},
+{
+"__行": 1044,
+"n": 1044,
+"名前": "名前1044"
+},
+{
+"__行": 1045,
+"n": 1045,
+"名前": "名前1045"
+},
+{
+"__行": 1046,
+"n": 1046,
+"名前": "名前1046"
+},
+{
+"__行": 1047,
+"n": 1047,
+"名前": "名前1047"
+},
+{
+"__行": 1048,
+"n": 1048,
+"名前": "名前1048"
+},
+{
+"__行": 1049,
+"n": 1049,
+"名前": "名前1049"
+},
+{
+"__行": 105,
+"n": 105,
+"名前": "名前105"
+},
+{
+"__行": 1050,
+"n": 1050,
+"名前": "名前1050"
+},
+{
+"__行": 1051,
+"n": 1051,
+"名前": "名前1051"
+},
+{
+"__行": 1052,
+"n": 1052,
+"名前": "名前1052"
+},
+{
+"__行": 1053,
+"n": 1053,
+"名前": "名前1053"
+},
+{
+"__行": 1054,
+"n": 1054,
+"名前": "名前1054"
+},
+{
+"__行": 1055,
+"n": 1055,
+"名前": "名前1055"
+},
+{
+"__行": 1056,
+"n": 1056,
+"名前": "名前1056"
+},
+{
+"__行": 1057,
+"n": 1057,
+"名前": "名前1057"
+},
+{
+"__行": 1058,
+"n": 1058,
+"名前": "名前1058"
+},
+{
+"__行": 1059,
+"n": 1059,
+"名前": "名前1059"
+},
+{
+"__行": 106,
+"n": 106,
+"名前": "名前106"
+},
+{
+"__行": 1060,
+"n": 1060,
+"名前": "名前1060"
+},
+{
+"__行": 1061,
+"n": 1061,
+"名前": "名前1061"
+},
+{
+"__行": 1062,
+"n": 1062,
+"名前": "名前1062"
+},
+{
+"__行": 1063,
+"n": 1063,
+"名前": "名前1063"
+},
+{
+"__行": 1064,
+"n": 1064,
+"名前": "名前1064"
+},
+{
+"__行": 1065,
+"n": 1065,
+"名前": "名前1065"
+},
+{
+"__行": 1066,
+"n": 1066,
+"名前": "名前1066"
+},
+{
+"__行": 1067,
+"n": 1067,
+"名前": "名前1067"
+},
+{
+"__行": 1068,
+"n": 1068,
+"名前": "名前1068"
+},
+{
+"__行": 1069,
+"n": 1069,
+"名前": "名前1069"
+},
+{
+"__行": 107,
+"n": 107,
+"名前": "名前107"
+},
+{
+"__行": 1070,
+"n": 1070,
+"名前": "名前1070"
+},
+{
+"__行": 1071,
+"n": 1071,
+"名前": "名前1071"
+},
+{
+"__行": 1072,
+"n": 1072,
+"名前": "名前1072"
+},
+{
+"__行": 1073,
+"n": 1073,
+"名前": "名前1073"
+},
+{
+"__行": 1074,
+"n": 1074,
+"名前": "名前1074"
+},
+{
+"__行": 1075,
+"n": 1075,
+"名前": "名前1075"
+},
+{
+"__行": 1076,
+"n": 1076,
+"名前": "名前1076"
+},
+{
+"__行": 1077,
+"n": 1077,
+"名前": "名前1077"
+},
+{
+"__行": 1078,
+"n": 1078,
+"名前": "名前1078"
+},
+{
+"__行": 1079,
+"n": 1079,
+"名前": "名前1079"
+},
+{
+"__行": 108,
+"n": 108,
+"名前": "名前108"
+},
+{
+"__行": 1080,
+"n": 1080,
+"名前": "名前1080"
+},
+{
+"__行": 1081,
+"n": 1081,
+"名前": "名前1081"
+},
+{
+"__行": 1082,
+"n": 1082,
+"名前": "名前1082"
+},
+{
+"__行": 1083,
+"n": 1083,
+"名前": "名前1083"
+},
+{
+"__行": 1084,
+"n": 1084,
+"名前": "名前1084"
+},
+{
+"__行": 1085,
+"n": 1085,
+"名前": "名前1085"
+},
+{
+"__行": 1086,
+"n": 1086,
+"名前": "名前1086"
+},
+{
+"__行": 1087,
+"n": 1087,
+"名前": "名前1087"
+},
+{
+"__行": 1088,
+"n": 1088,
+"名前": "名前1088"
+},
+{
+"__行": 1089,
+"n": 1089,
+"名前": "名前1089"
+},
+{
+"__行": 109,
+"n": 109,
+"名前": "名前109"
+},
+{
+"__行": 1090,
+"n": 1090,
+"名前": "名前1090"
+},
+{
+"__行": 1091,
+"n": 1091,
+"名前": "名前1091"
+},
+{
+"__行": 1092,
+"n": 1092,
+"名前": "名前1092"
+},
+{
+"__行": 1093,
+"n": 1093,
+"名前": "名前1093"
+},
+{
+"__行": 1094,
+"n": 1094,
+"名前": "名前1094"
+},
+{
+"__行": 1095,
+"n": 1095,
+"名前": "名前1095"
+},
+{
+"__行": 1096,
+"n": 1096,
+"名前": "名前1096"
+},
+{
+"__行": 1097,
+"n": 1097,
+"名前": "名前1097"
+},
+{
+"__行": 1098,
+"n": 1098,
+"名前": "名前1098"
+},
+{
+"__行": 1099,
+"n": 1099,
+"名前": "名前1099"
+},
+{
+"__行": 11,
+"n": 11,
+"名前": "名前11"
+},
+{
+"__行": 110,
+"n": 110,
+"名前": "名前110"
+},
+{
+"__行": 1100,
+"n": 1100,
+"名前": "名前1100"
+},
+{
+"__行": 1101,
+"n": 1101,
+"名前": "名前1101"
+},
+{
+"__行": 1102,
+"n": 1102,
+"名前": "名前1102"
+},
+{
+"__行": 1103,
+"n": 1103,
+"名前": "名前1103"
+},
+{
+"__行": 1104,
+"n": 1104,
+"名前": "名前1104"
+},
+{
+"__行": 1105,
+"n": 1105,
+"名前": "名前1105"
+},
+{
+"__行": 1106,
+"n": 1106,
+"名前": "名前1106"
+},
+{
+"__行": 1107,
+"n": 1107,
+"名前": "名前1107"
+},
+{
+"__行": 1108,
+"n": 1108,
+"名前": "名前1108"
+},
+{
+"__行": 1109,
+"n": 1109,
+"名前": "名前1109"
+},
+{
+"__行": 111,
+"n": 111,
+"名前": "名前111"
+},
+{
+"__行": 1110,
+"n": 1110,
+"名前": "名前1110"
+},
+{
+"__行": 1111,
+"n": 1111,
+"名前": "名前1111"
+},
+{
+"__行": 1112,
+"n": 1112,
+"名前": "名前1112"
+},
+{
+"__行": 1113,
+"n": 1113,
+"名前": "名前1113"
+},
+{
+"__行": 1114,
+"n": 1114,
+"名前": "名前1114"
+},
+{
+"__行": 1115,
+"n": 1115,
+"名前": "名前1115"
+},
+{
+"__行": 1116,
+"n": 1116,
+"名前": "名前1116"
+},
+{
+"__行": 1117,
+"n": 1117,
+"名前": "名前1117"
+},
+{
+"__行": 1118,
+"n": 1118,
+"名前": "名前1118"
+},
+{
+"__行": 1119,
+"n": 1119,
+"名前": "名前1119"
+},
+{
+"__行": 112,
+"n": 112,
+"名前": "名前112"
+},
+{
+"__行": 1120,
+"n": 1120,
+"名前": "名前1120"
+},
+{
+"__行": 1121,
+"n": 1121,
+"名前": "名前1121"
+},
+{
+"__行": 1122,
+"n": 1122,
+"名前": "名前1122"
+},
+{
+"__行": 1123,
+"n": 1123,
+"名前": "名前1123"
+},
+{
+"__行": 1124,
+"n": 1124,
+"名前": "名前1124"
+},
+{
+"__行": 1125,
+"n": 1125,
+"名前": "名前1125"
+},
+{
+"__行": 1126,
+"n": 1126,
+"名前": "名前1126"
+},
+{
+"__行": 1127,
+"n": 1127,
+"名前": "名前1127"
+},
+{
+"__行": 1128,
+"n": 1128,
+"名前": "名前1128"
+},
+{
+"__行": 1129,
+"n": 1129,
+"名前": "名前1129"
+},
+{
+"__行": 113,
+"n": 113,
+"名前": "名前113"
+},
+{
+"__行": 1130,
+"n": 1130,
+"名前": "名前1130"
+},
+{
+"__行": 1131,
+"n": 1131,
+"名前": "名前1131"
+},
+{
+"__行": 1132,
+"n": 1132,
+"名前": "名前1132"
+},
+{
+"__行": 1133,
+"n": 1133,
+"名前": "名前1133"
+},
+{
+"__行": 1134,
+"n": 1134,
+"名前": "名前1134"
+},
+{
+"__行": 1135,
+"n": 1135,
+"名前": "名前1135"
+},
+{
+"__行": 1136,
+"n": 1136,
+"名前": "名前1136"
+},
+{
+"__行": 1137,
+"n": 1137,
+"名前": "名前1137"
+},
+{
+"__行": 1138,
+"n": 1138,
+"名前": "名前1138"
+},
+{
+"__行": 1139,
+"n": 1139,
+"名前": "名前1139"
+},
+{
+"__行": 114,
+"n": 114,
+"名前": "名前114"
+},
+{
+"__行": 1140,
+"n": 1140,
+"名前": "名前1140"
+},
+{
+"__行": 1141,
+"n": 1141,
+"名前": "名前1141"
+},
+{
+"__行": 1142,
+"n": 1142,
+"名前": "名前1142"
+},
+{
+"__行": 1143,
+"n": 1143,
+"名前": "名前1143"
+},
+{
+"__行": 1144,
+"n": 1144,
+"名前": "名前1144"
+},
+{
+"__行": 1145,
+"n": 1145,
+"名前": "名前1145"
+},
+{
+"__行": 1146,
+"n": 1146,
+"名前": "名前1146"
+},
+{
+"__行": 1147,
+"n": 1147,
+"名前": "名前1147"
+},
+{
+"__行": 1148,
+"n": 1148,
+"名前": "名前1148"
+},
+{
+"__行": 1149,
+"n": 1149,
+"名前": "名前1149"
+},
+{
+"__行": 115,
+"n": 115,
+"名前": "名前115"
+},
+{
+"__行": 1150,
+"n": 1150,
+"名前": "名前1150"
+},
+{
+"__行": 1151,
+"n": 1151,
+"名前": "名前1151"
+},
+{
+"__行": 1152,
+"n": 1152,
+"名前": "名前1152"
+},
+{
+"__行": 1153,
+"n": 1153,
+"名前": "名前1153"
+},
+{
+"__行": 1154,
+"n": 1154,
+"名前": "名前1154"
+},
+{
+"__行": 1155,
+"n": 1155,
+"名前": "名前1155"
+},
+{
+"__行": 1156,
+"n": 1156,
+"名前": "名前1156"
+},
+{
+"__行": 1157,
+"n": 1157,
+"名前": "名前1157"
+},
+{
+"__行": 1158,
+"n": 1158,
+"名前": "名前1158"
+},
+{
+"__行": 1159,
+"n": 1159,
+"名前": "名前1159"
+},
+{
+"__行": 116,
+"n": 116,
+"名前": "名前116"
+},
+{
+"__行": 1160,
+"n": 1160,
+"名前": "名前1160"
+},
+{
+"__行": 1161,
+"n": 1161,
+"名前": "名前1161"
+},
+{
+"__行": 1162,
+"n": 1162,
+"名前": "名前1162"
+},
+{
+"__行": 1163,
+"n": 1163,
+"名前": "名前1163"
+},
+{
+"__行": 1164,
+"n": 1164,
+"名前": "名前1164"
+},
+{
+"__行": 1165,
+"n": 1165,
+"名前": "名前1165"
+},
+{
+"__行": 1166,
+"n": 1166,
+"名前": "名前1166"
+},
+{
+"__行": 1167,
+"n": 1167,
+"名前": "名前1167"
+},
+{
+"__行": 1168,
+"n": 1168,
+"名前": "名前1168"
+},
+{
+"__行": 1169,
+"n": 1169,
+"名前": "名前1169"
+},
+{
+"__行": 117,
+"n": 117,
+"名前": "名前117"
+},
+{
+"__行": 1170,
+"n": 1170,
+"名前": "名前1170"
+},
+{
+"__行": 1171,
+"n": 1171,
+"名前": "名前1171"
+},
+{
+"__行": 1172,
+"n": 1172,
+"名前": "名前1172"
+},
+{
+"__行": 1173,
+"n": 1173,
+"名前": "名前1173"
+},
+{
+"__行": 1174,
+"n": 1174,
+"名前": "名前1174"
+},
+{
+"__行": 1175,
+"n": 1175,
+"名前": "名前1175"
+},
+{
+"__行": 1176,
+"n": 1176,
+"名前": "名前1176"
+},
+{
+"__行": 1177,
+"n": 1177,
+"名前": "名前1177"
+},
+{
+"__行": 1178,
+"n": 1178,
+"名前": "名前1178"
+}
+],
+"shown": 200,
+"sort": "名前",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "多い",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1250
+}
+}
+],
+[
+"GET /details/api/master/browse?table=多い&sort=名前&sort_dir=desc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"n",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "1,250行のうち 200行を出しています（ほか 1,050行）。絞り込むと目当ての行が出ます。",
+"order_label": "名前 の大きい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 999,
+"n": 999,
+"名前": "名前999"
+},
+{
+"__行": 998,
+"n": 998,
+"名前": "名前998"
+},
+{
+"__行": 997,
+"n": 997,
+"名前": "名前997"
+},
+{
+"__行": 996,
+"n": 996,
+"名前": "名前996"
+},
+{
+"__行": 995,
+"n": 995,
+"名前": "名前995"
+},
+{
+"__行": 994,
+"n": 994,
+"名前": "名前994"
+},
+{
+"__行": 993,
+"n": 993,
+"名前": "名前993"
+},
+{
+"__行": 992,
+"n": 992,
+"名前": "名前992"
+},
+{
+"__行": 991,
+"n": 991,
+"名前": "名前991"
+},
+{
+"__行": 990,
+"n": 990,
+"名前": "名前990"
+},
+{
+"__行": 99,
+"n": 99,
+"名前": "名前99"
+},
+{
+"__行": 989,
+"n": 989,
+"名前": "名前989"
+},
+{
+"__行": 988,
+"n": 988,
+"名前": "名前988"
+},
+{
+"__行": 987,
+"n": 987,
+"名前": "名前987"
+},
+{
+"__行": 986,
+"n": 986,
+"名前": "名前986"
+},
+{
+"__行": 985,
+"n": 985,
+"名前": "名前985"
+},
+{
+"__行": 984,
+"n": 984,
+"名前": "名前984"
+},
+{
+"__行": 983,
+"n": 983,
+"名前": "名前983"
+},
+{
+"__行": 982,
+"n": 982,
+"名前": "名前982"
+},
+{
+"__行": 981,
+"n": 981,
+"名前": "名前981"
+},
+{
+"__行": 980,
+"n": 980,
+"名前": "名前980"
+},
+{
+"__行": 98,
+"n": 98,
+"名前": "名前98"
+},
+{
+"__行": 979,
+"n": 979,
+"名前": "名前979"
+},
+{
+"__行": 978,
+"n": 978,
+"名前": "名前978"
+},
+{
+"__行": 977,
+"n": 977,
+"名前": "名前977"
+},
+{
+"__行": 976,
+"n": 976,
+"名前": "名前976"
+},
+{
+"__行": 975,
+"n": 975,
+"名前": "名前975"
+},
+{
+"__行": 974,
+"n": 974,
+"名前": "名前974"
+},
+{
+"__行": 973,
+"n": 973,
+"名前": "名前973"
+},
+{
+"__行": 972,
+"n": 972,
+"名前": "名前972"
+},
+{
+"__行": 971,
+"n": 971,
+"名前": "名前971"
+},
+{
+"__行": 970,
+"n": 970,
+"名前": "名前970"
+},
+{
+"__行": 97,
+"n": 97,
+"名前": "名前97"
+},
+{
+"__行": 969,
+"n": 969,
+"名前": "名前969"
+},
+{
+"__行": 968,
+"n": 968,
+"名前": "名前968"
+},
+{
+"__行": 967,
+"n": 967,
+"名前": "名前967"
+},
+{
+"__行": 966,
+"n": 966,
+"名前": "名前966"
+},
+{
+"__行": 965,
+"n": 965,
+"名前": "名前965"
+},
+{
+"__行": 964,
+"n": 964,
+"名前": "名前964"
+},
+{
+"__行": 963,
+"n": 963,
+"名前": "名前963"
+},
+{
+"__行": 962,
+"n": 962,
+"名前": "名前962"
+},
+{
+"__行": 961,
+"n": 961,
+"名前": "名前961"
+},
+{
+"__行": 960,
+"n": 960,
+"名前": "名前960"
+},
+{
+"__行": 96,
+"n": 96,
+"名前": "名前96"
+},
+{
+"__行": 959,
+"n": 959,
+"名前": "名前959"
+},
+{
+"__行": 958,
+"n": 958,
+"名前": "名前958"
+},
+{
+"__行": 957,
+"n": 957,
+"名前": "名前957"
+},
+{
+"__行": 956,
+"n": 956,
+"名前": "名前956"
+},
+{
+"__行": 955,
+"n": 955,
+"名前": "名前955"
+},
+{
+"__行": 954,
+"n": 954,
+"名前": "名前954"
+},
+{
+"__行": 953,
+"n": 953,
+"名前": "名前953"
+},
+{
+"__行": 952,
+"n": 952,
+"名前": "名前952"
+},
+{
+"__行": 951,
+"n": 951,
+"名前": "名前951"
+},
+{
+"__行": 950,
+"n": 950,
+"名前": "名前950"
+},
+{
+"__行": 95,
+"n": 95,
+"名前": "名前95"
+},
+{
+"__行": 949,
+"n": 949,
+"名前": "名前949"
+},
+{
+"__行": 948,
+"n": 948,
+"名前": "名前948"
+},
+{
+"__行": 947,
+"n": 947,
+"名前": "名前947"
+},
+{
+"__行": 946,
+"n": 946,
+"名前": "名前946"
+},
+{
+"__行": 945,
+"n": 945,
+"名前": "名前945"
+},
+{
+"__行": 944,
+"n": 944,
+"名前": "名前944"
+},
+{
+"__行": 943,
+"n": 943,
+"名前": "名前943"
+},
+{
+"__行": 942,
+"n": 942,
+"名前": "名前942"
+},
+{
+"__行": 941,
+"n": 941,
+"名前": "名前941"
+},
+{
+"__行": 940,
+"n": 940,
+"名前": "名前940"
+},
+{
+"__行": 94,
+"n": 94,
+"名前": "名前94"
+},
+{
+"__行": 939,
+"n": 939,
+"名前": "名前939"
+},
+{
+"__行": 938,
+"n": 938,
+"名前": "名前938"
+},
+{
+"__行": 937,
+"n": 937,
+"名前": "名前937"
+},
+{
+"__行": 936,
+"n": 936,
+"名前": "名前936"
+},
+{
+"__行": 935,
+"n": 935,
+"名前": "名前935"
+},
+{
+"__行": 934,
+"n": 934,
+"名前": "名前934"
+},
+{
+"__行": 933,
+"n": 933,
+"名前": "名前933"
+},
+{
+"__行": 932,
+"n": 932,
+"名前": "名前932"
+},
+{
+"__行": 931,
+"n": 931,
+"名前": "名前931"
+},
+{
+"__行": 930,
+"n": 930,
+"名前": "名前930"
+},
+{
+"__行": 93,
+"n": 93,
+"名前": "名前93"
+},
+{
+"__行": 929,
+"n": 929,
+"名前": "名前929"
+},
+{
+"__行": 928,
+"n": 928,
+"名前": "名前928"
+},
+{
+"__行": 927,
+"n": 927,
+"名前": "名前927"
+},
+{
+"__行": 926,
+"n": 926,
+"名前": "名前926"
+},
+{
+"__行": 925,
+"n": 925,
+"名前": "名前925"
+},
+{
+"__行": 924,
+"n": 924,
+"名前": "名前924"
+},
+{
+"__行": 923,
+"n": 923,
+"名前": "名前923"
+},
+{
+"__行": 922,
+"n": 922,
+"名前": "名前922"
+},
+{
+"__行": 921,
+"n": 921,
+"名前": "名前921"
+},
+{
+"__行": 920,
+"n": 920,
+"名前": "名前920"
+},
+{
+"__行": 92,
+"n": 92,
+"名前": "名前92"
+},
+{
+"__行": 919,
+"n": 919,
+"名前": "名前919"
+},
+{
+"__行": 918,
+"n": 918,
+"名前": "名前918"
+},
+{
+"__行": 917,
+"n": 917,
+"名前": "名前917"
+},
+{
+"__行": 916,
+"n": 916,
+"名前": "名前916"
+},
+{
+"__行": 915,
+"n": 915,
+"名前": "名前915"
+},
+{
+"__行": 914,
+"n": 914,
+"名前": "名前914"
+},
+{
+"__行": 913,
+"n": 913,
+"名前": "名前913"
+},
+{
+"__行": 912,
+"n": 912,
+"名前": "名前912"
+},
+{
+"__行": 911,
+"n": 911,
+"名前": "名前911"
+},
+{
+"__行": 910,
+"n": 910,
+"名前": "名前910"
+},
+{
+"__行": 91,
+"n": 91,
+"名前": "名前91"
+},
+{
+"__行": 909,
+"n": 909,
+"名前": "名前909"
+},
+{
+"__行": 908,
+"n": 908,
+"名前": "名前908"
+},
+{
+"__行": 907,
+"n": 907,
+"名前": "名前907"
+},
+{
+"__行": 906,
+"n": 906,
+"名前": "名前906"
+},
+{
+"__行": 905,
+"n": 905,
+"名前": "名前905"
+},
+{
+"__行": 904,
+"n": 904,
+"名前": "名前904"
+},
+{
+"__行": 903,
+"n": 903,
+"名前": "名前903"
+},
+{
+"__行": 902,
+"n": 902,
+"名前": "名前902"
+},
+{
+"__行": 901,
+"n": 901,
+"名前": "名前901"
+},
+{
+"__行": 900,
+"n": 900,
+"名前": "名前900"
+},
+{
+"__行": 90,
+"n": 90,
+"名前": "名前90"
+},
+{
+"__行": 9,
+"n": 9,
+"名前": "名前9"
+},
+{
+"__行": 899,
+"n": 899,
+"名前": "名前899"
+},
+{
+"__行": 898,
+"n": 898,
+"名前": "名前898"
+},
+{
+"__行": 897,
+"n": 897,
+"名前": "名前897"
+},
+{
+"__行": 896,
+"n": 896,
+"名前": "名前896"
+},
+{
+"__行": 895,
+"n": 895,
+"名前": "名前895"
+},
+{
+"__行": 894,
+"n": 894,
+"名前": "名前894"
+},
+{
+"__行": 893,
+"n": 893,
+"名前": "名前893"
+},
+{
+"__行": 892,
+"n": 892,
+"名前": "名前892"
+},
+{
+"__行": 891,
+"n": 891,
+"名前": "名前891"
+},
+{
+"__行": 890,
+"n": 890,
+"名前": "名前890"
+},
+{
+"__行": 89,
+"n": 89,
+"名前": "名前89"
+},
+{
+"__行": 889,
+"n": 889,
+"名前": "名前889"
+},
+{
+"__行": 888,
+"n": 888,
+"名前": "名前888"
+},
+{
+"__行": 887,
+"n": 887,
+"名前": "名前887"
+},
+{
+"__行": 886,
+"n": 886,
+"名前": "名前886"
+},
+{
+"__行": 885,
+"n": 885,
+"名前": "名前885"
+},
+{
+"__行": 884,
+"n": 884,
+"名前": "名前884"
+},
+{
+"__行": 883,
+"n": 883,
+"名前": "名前883"
+},
+{
+"__行": 882,
+"n": 882,
+"名前": "名前882"
+},
+{
+"__行": 881,
+"n": 881,
+"名前": "名前881"
+},
+{
+"__行": 880,
+"n": 880,
+"名前": "名前880"
+},
+{
+"__行": 88,
+"n": 88,
+"名前": "名前88"
+},
+{
+"__行": 879,
+"n": 879,
+"名前": "名前879"
+},
+{
+"__行": 878,
+"n": 878,
+"名前": "名前878"
+},
+{
+"__行": 877,
+"n": 877,
+"名前": "名前877"
+},
+{
+"__行": 876,
+"n": 876,
+"名前": "名前876"
+},
+{
+"__行": 875,
+"n": 875,
+"名前": "名前875"
+},
+{
+"__行": 874,
+"n": 874,
+"名前": "名前874"
+},
+{
+"__行": 873,
+"n": 873,
+"名前": "名前873"
+},
+{
+"__行": 872,
+"n": 872,
+"名前": "名前872"
+},
+{
+"__行": 871,
+"n": 871,
+"名前": "名前871"
+},
+{
+"__行": 870,
+"n": 870,
+"名前": "名前870"
+},
+{
+"__行": 87,
+"n": 87,
+"名前": "名前87"
+},
+{
+"__行": 869,
+"n": 869,
+"名前": "名前869"
+},
+{
+"__行": 868,
+"n": 868,
+"名前": "名前868"
+},
+{
+"__行": 867,
+"n": 867,
+"名前": "名前867"
+},
+{
+"__行": 866,
+"n": 866,
+"名前": "名前866"
+},
+{
+"__行": 865,
+"n": 865,
+"名前": "名前865"
+},
+{
+"__行": 864,
+"n": 864,
+"名前": "名前864"
+},
+{
+"__行": 863,
+"n": 863,
+"名前": "名前863"
+},
+{
+"__行": 862,
+"n": 862,
+"名前": "名前862"
+},
+{
+"__行": 861,
+"n": 861,
+"名前": "名前861"
+},
+{
+"__行": 860,
+"n": 860,
+"名前": "名前860"
+},
+{
+"__行": 86,
+"n": 86,
+"名前": "名前86"
+},
+{
+"__行": 859,
+"n": 859,
+"名前": "名前859"
+},
+{
+"__行": 858,
+"n": 858,
+"名前": "名前858"
+},
+{
+"__行": 857,
+"n": 857,
+"名前": "名前857"
+},
+{
+"__行": 856,
+"n": 856,
+"名前": "名前856"
+},
+{
+"__行": 855,
+"n": 855,
+"名前": "名前855"
+},
+{
+"__行": 854,
+"n": 854,
+"名前": "名前854"
+},
+{
+"__行": 853,
+"n": 853,
+"名前": "名前853"
+},
+{
+"__行": 852,
+"n": 852,
+"名前": "名前852"
+},
+{
+"__行": 851,
+"n": 851,
+"名前": "名前851"
+},
+{
+"__行": 850,
+"n": 850,
+"名前": "名前850"
+},
+{
+"__行": 85,
+"n": 85,
+"名前": "名前85"
+},
+{
+"__行": 849,
+"n": 849,
+"名前": "名前849"
+},
+{
+"__行": 848,
+"n": 848,
+"名前": "名前848"
+},
+{
+"__行": 847,
+"n": 847,
+"名前": "名前847"
+},
+{
+"__行": 846,
+"n": 846,
+"名前": "名前846"
+},
+{
+"__行": 845,
+"n": 845,
+"名前": "名前845"
+},
+{
+"__行": 844,
+"n": 844,
+"名前": "名前844"
+},
+{
+"__行": 843,
+"n": 843,
+"名前": "名前843"
+},
+{
+"__行": 842,
+"n": 842,
+"名前": "名前842"
+},
+{
+"__行": 841,
+"n": 841,
+"名前": "名前841"
+},
+{
+"__行": 840,
+"n": 840,
+"名前": "名前840"
+},
+{
+"__行": 84,
+"n": 84,
+"名前": "名前84"
+},
+{
+"__行": 839,
+"n": 839,
+"名前": "名前839"
+},
+{
+"__行": 838,
+"n": 838,
+"名前": "名前838"
+},
+{
+"__行": 837,
+"n": 837,
+"名前": "名前837"
+},
+{
+"__行": 836,
+"n": 836,
+"名前": "名前836"
+},
+{
+"__行": 835,
+"n": 835,
+"名前": "名前835"
+},
+{
+"__行": 834,
+"n": 834,
+"名前": "名前834"
+},
+{
+"__行": 833,
+"n": 833,
+"名前": "名前833"
+},
+{
+"__行": 832,
+"n": 832,
+"名前": "名前832"
+},
+{
+"__行": 831,
+"n": 831,
+"名前": "名前831"
+},
+{
+"__行": 830,
+"n": 830,
+"名前": "名前830"
+},
+{
+"__行": 83,
+"n": 83,
+"名前": "名前83"
+},
+{
+"__行": 829,
+"n": 829,
+"名前": "名前829"
+},
+{
+"__行": 828,
+"n": 828,
+"名前": "名前828"
+},
+{
+"__行": 827,
+"n": 827,
+"名前": "名前827"
+},
+{
+"__行": 826,
+"n": 826,
+"名前": "名前826"
+},
+{
+"__行": 825,
+"n": 825,
+"名前": "名前825"
+},
+{
+"__行": 824,
+"n": 824,
+"名前": "名前824"
+},
+{
+"__行": 823,
+"n": 823,
+"名前": "名前823"
+},
+{
+"__行": 822,
+"n": 822,
+"名前": "名前822"
+},
+{
+"__行": 821,
+"n": 821,
+"名前": "名前821"
+},
+{
+"__行": 820,
+"n": 820,
+"名前": "名前820"
+},
+{
+"__行": 82,
+"n": 82,
+"名前": "名前82"
+},
+{
+"__行": 819,
+"n": 819,
+"名前": "名前819"
+}
+],
+"shown": 200,
+"sort": "名前",
+"sort_dir": "desc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "多い",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1250
+}
+}
+],
+[
+"GET /details/api/master/browse?table=多い&sort=名前&sort_dir=DESC",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"n",
+"名前"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "1,250行のうち 200行を出しています（ほか 1,050行）。絞り込むと目当ての行が出ます。",
+"order_label": "名前 の小さい順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"n": 1,
+"名前": "名前1"
+},
+{
+"__行": 10,
+"n": 10,
+"名前": "名前10"
+},
+{
+"__行": 100,
+"n": 100,
+"名前": "名前100"
+},
+{
+"__行": 1000,
+"n": 1000,
+"名前": "名前1000"
+},
+{
+"__行": 1001,
+"n": 1001,
+"名前": "名前1001"
+},
+{
+"__行": 1002,
+"n": 1002,
+"名前": "名前1002"
+},
+{
+"__行": 1003,
+"n": 1003,
+"名前": "名前1003"
+},
+{
+"__行": 1004,
+"n": 1004,
+"名前": "名前1004"
+},
+{
+"__行": 1005,
+"n": 1005,
+"名前": "名前1005"
+},
+{
+"__行": 1006,
+"n": 1006,
+"名前": "名前1006"
+},
+{
+"__行": 1007,
+"n": 1007,
+"名前": "名前1007"
+},
+{
+"__行": 1008,
+"n": 1008,
+"名前": "名前1008"
+},
+{
+"__行": 1009,
+"n": 1009,
+"名前": "名前1009"
+},
+{
+"__行": 101,
+"n": 101,
+"名前": "名前101"
+},
+{
+"__行": 1010,
+"n": 1010,
+"名前": "名前1010"
+},
+{
+"__行": 1011,
+"n": 1011,
+"名前": "名前1011"
+},
+{
+"__行": 1012,
+"n": 1012,
+"名前": "名前1012"
+},
+{
+"__行": 1013,
+"n": 1013,
+"名前": "名前1013"
+},
+{
+"__行": 1014,
+"n": 1014,
+"名前": "名前1014"
+},
+{
+"__行": 1015,
+"n": 1015,
+"名前": "名前1015"
+},
+{
+"__行": 1016,
+"n": 1016,
+"名前": "名前1016"
+},
+{
+"__行": 1017,
+"n": 1017,
+"名前": "名前1017"
+},
+{
+"__行": 1018,
+"n": 1018,
+"名前": "名前1018"
+},
+{
+"__行": 1019,
+"n": 1019,
+"名前": "名前1019"
+},
+{
+"__行": 102,
+"n": 102,
+"名前": "名前102"
+},
+{
+"__行": 1020,
+"n": 1020,
+"名前": "名前1020"
+},
+{
+"__行": 1021,
+"n": 1021,
+"名前": "名前1021"
+},
+{
+"__行": 1022,
+"n": 1022,
+"名前": "名前1022"
+},
+{
+"__行": 1023,
+"n": 1023,
+"名前": "名前1023"
+},
+{
+"__行": 1024,
+"n": 1024,
+"名前": "名前1024"
+},
+{
+"__行": 1025,
+"n": 1025,
+"名前": "名前1025"
+},
+{
+"__行": 1026,
+"n": 1026,
+"名前": "名前1026"
+},
+{
+"__行": 1027,
+"n": 1027,
+"名前": "名前1027"
+},
+{
+"__行": 1028,
+"n": 1028,
+"名前": "名前1028"
+},
+{
+"__行": 1029,
+"n": 1029,
+"名前": "名前1029"
+},
+{
+"__行": 103,
+"n": 103,
+"名前": "名前103"
+},
+{
+"__行": 1030,
+"n": 1030,
+"名前": "名前1030"
+},
+{
+"__行": 1031,
+"n": 1031,
+"名前": "名前1031"
+},
+{
+"__行": 1032,
+"n": 1032,
+"名前": "名前1032"
+},
+{
+"__行": 1033,
+"n": 1033,
+"名前": "名前1033"
+},
+{
+"__行": 1034,
+"n": 1034,
+"名前": "名前1034"
+},
+{
+"__行": 1035,
+"n": 1035,
+"名前": "名前1035"
+},
+{
+"__行": 1036,
+"n": 1036,
+"名前": "名前1036"
+},
+{
+"__行": 1037,
+"n": 1037,
+"名前": "名前1037"
+},
+{
+"__行": 1038,
+"n": 1038,
+"名前": "名前1038"
+},
+{
+"__行": 1039,
+"n": 1039,
+"名前": "名前1039"
+},
+{
+"__行": 104,
+"n": 104,
+"名前": "名前104"
+},
+{
+"__行": 1040,
+"n": 1040,
+"名前": "名前1040"
+},
+{
+"__行": 1041,
+"n": 1041,
+"名前": "名前1041"
+},
+{
+"__行": 1042,
+"n": 1042,
+"名前": "名前1042"
+},
+{
+"__行": 1043,
+"n": 1043,
+"名前": "名前1043"
+},
+{
+"__行": 1044,
+"n": 1044,
+"名前": "名前1044"
+},
+{
+"__行": 1045,
+"n": 1045,
+"名前": "名前1045"
+},
+{
+"__行": 1046,
+"n": 1046,
+"名前": "名前1046"
+},
+{
+"__行": 1047,
+"n": 1047,
+"名前": "名前1047"
+},
+{
+"__行": 1048,
+"n": 1048,
+"名前": "名前1048"
+},
+{
+"__行": 1049,
+"n": 1049,
+"名前": "名前1049"
+},
+{
+"__行": 105,
+"n": 105,
+"名前": "名前105"
+},
+{
+"__行": 1050,
+"n": 1050,
+"名前": "名前1050"
+},
+{
+"__行": 1051,
+"n": 1051,
+"名前": "名前1051"
+},
+{
+"__行": 1052,
+"n": 1052,
+"名前": "名前1052"
+},
+{
+"__行": 1053,
+"n": 1053,
+"名前": "名前1053"
+},
+{
+"__行": 1054,
+"n": 1054,
+"名前": "名前1054"
+},
+{
+"__行": 1055,
+"n": 1055,
+"名前": "名前1055"
+},
+{
+"__行": 1056,
+"n": 1056,
+"名前": "名前1056"
+},
+{
+"__行": 1057,
+"n": 1057,
+"名前": "名前1057"
+},
+{
+"__行": 1058,
+"n": 1058,
+"名前": "名前1058"
+},
+{
+"__行": 1059,
+"n": 1059,
+"名前": "名前1059"
+},
+{
+"__行": 106,
+"n": 106,
+"名前": "名前106"
+},
+{
+"__行": 1060,
+"n": 1060,
+"名前": "名前1060"
+},
+{
+"__行": 1061,
+"n": 1061,
+"名前": "名前1061"
+},
+{
+"__行": 1062,
+"n": 1062,
+"名前": "名前1062"
+},
+{
+"__行": 1063,
+"n": 1063,
+"名前": "名前1063"
+},
+{
+"__行": 1064,
+"n": 1064,
+"名前": "名前1064"
+},
+{
+"__行": 1065,
+"n": 1065,
+"名前": "名前1065"
+},
+{
+"__行": 1066,
+"n": 1066,
+"名前": "名前1066"
+},
+{
+"__行": 1067,
+"n": 1067,
+"名前": "名前1067"
+},
+{
+"__行": 1068,
+"n": 1068,
+"名前": "名前1068"
+},
+{
+"__行": 1069,
+"n": 1069,
+"名前": "名前1069"
+},
+{
+"__行": 107,
+"n": 107,
+"名前": "名前107"
+},
+{
+"__行": 1070,
+"n": 1070,
+"名前": "名前1070"
+},
+{
+"__行": 1071,
+"n": 1071,
+"名前": "名前1071"
+},
+{
+"__行": 1072,
+"n": 1072,
+"名前": "名前1072"
+},
+{
+"__行": 1073,
+"n": 1073,
+"名前": "名前1073"
+},
+{
+"__行": 1074,
+"n": 1074,
+"名前": "名前1074"
+},
+{
+"__行": 1075,
+"n": 1075,
+"名前": "名前1075"
+},
+{
+"__行": 1076,
+"n": 1076,
+"名前": "名前1076"
+},
+{
+"__行": 1077,
+"n": 1077,
+"名前": "名前1077"
+},
+{
+"__行": 1078,
+"n": 1078,
+"名前": "名前1078"
+},
+{
+"__行": 1079,
+"n": 1079,
+"名前": "名前1079"
+},
+{
+"__行": 108,
+"n": 108,
+"名前": "名前108"
+},
+{
+"__行": 1080,
+"n": 1080,
+"名前": "名前1080"
+},
+{
+"__行": 1081,
+"n": 1081,
+"名前": "名前1081"
+},
+{
+"__行": 1082,
+"n": 1082,
+"名前": "名前1082"
+},
+{
+"__行": 1083,
+"n": 1083,
+"名前": "名前1083"
+},
+{
+"__行": 1084,
+"n": 1084,
+"名前": "名前1084"
+},
+{
+"__行": 1085,
+"n": 1085,
+"名前": "名前1085"
+},
+{
+"__行": 1086,
+"n": 1086,
+"名前": "名前1086"
+},
+{
+"__行": 1087,
+"n": 1087,
+"名前": "名前1087"
+},
+{
+"__行": 1088,
+"n": 1088,
+"名前": "名前1088"
+},
+{
+"__行": 1089,
+"n": 1089,
+"名前": "名前1089"
+},
+{
+"__行": 109,
+"n": 109,
+"名前": "名前109"
+},
+{
+"__行": 1090,
+"n": 1090,
+"名前": "名前1090"
+},
+{
+"__行": 1091,
+"n": 1091,
+"名前": "名前1091"
+},
+{
+"__行": 1092,
+"n": 1092,
+"名前": "名前1092"
+},
+{
+"__行": 1093,
+"n": 1093,
+"名前": "名前1093"
+},
+{
+"__行": 1094,
+"n": 1094,
+"名前": "名前1094"
+},
+{
+"__行": 1095,
+"n": 1095,
+"名前": "名前1095"
+},
+{
+"__行": 1096,
+"n": 1096,
+"名前": "名前1096"
+},
+{
+"__行": 1097,
+"n": 1097,
+"名前": "名前1097"
+},
+{
+"__行": 1098,
+"n": 1098,
+"名前": "名前1098"
+},
+{
+"__行": 1099,
+"n": 1099,
+"名前": "名前1099"
+},
+{
+"__行": 11,
+"n": 11,
+"名前": "名前11"
+},
+{
+"__行": 110,
+"n": 110,
+"名前": "名前110"
+},
+{
+"__行": 1100,
+"n": 1100,
+"名前": "名前1100"
+},
+{
+"__行": 1101,
+"n": 1101,
+"名前": "名前1101"
+},
+{
+"__行": 1102,
+"n": 1102,
+"名前": "名前1102"
+},
+{
+"__行": 1103,
+"n": 1103,
+"名前": "名前1103"
+},
+{
+"__行": 1104,
+"n": 1104,
+"名前": "名前1104"
+},
+{
+"__行": 1105,
+"n": 1105,
+"名前": "名前1105"
+},
+{
+"__行": 1106,
+"n": 1106,
+"名前": "名前1106"
+},
+{
+"__行": 1107,
+"n": 1107,
+"名前": "名前1107"
+},
+{
+"__行": 1108,
+"n": 1108,
+"名前": "名前1108"
+},
+{
+"__行": 1109,
+"n": 1109,
+"名前": "名前1109"
+},
+{
+"__行": 111,
+"n": 111,
+"名前": "名前111"
+},
+{
+"__行": 1110,
+"n": 1110,
+"名前": "名前1110"
+},
+{
+"__行": 1111,
+"n": 1111,
+"名前": "名前1111"
+},
+{
+"__行": 1112,
+"n": 1112,
+"名前": "名前1112"
+},
+{
+"__行": 1113,
+"n": 1113,
+"名前": "名前1113"
+},
+{
+"__行": 1114,
+"n": 1114,
+"名前": "名前1114"
+},
+{
+"__行": 1115,
+"n": 1115,
+"名前": "名前1115"
+},
+{
+"__行": 1116,
+"n": 1116,
+"名前": "名前1116"
+},
+{
+"__行": 1117,
+"n": 1117,
+"名前": "名前1117"
+},
+{
+"__行": 1118,
+"n": 1118,
+"名前": "名前1118"
+},
+{
+"__行": 1119,
+"n": 1119,
+"名前": "名前1119"
+},
+{
+"__行": 112,
+"n": 112,
+"名前": "名前112"
+},
+{
+"__行": 1120,
+"n": 1120,
+"名前": "名前1120"
+},
+{
+"__行": 1121,
+"n": 1121,
+"名前": "名前1121"
+},
+{
+"__行": 1122,
+"n": 1122,
+"名前": "名前1122"
+},
+{
+"__行": 1123,
+"n": 1123,
+"名前": "名前1123"
+},
+{
+"__行": 1124,
+"n": 1124,
+"名前": "名前1124"
+},
+{
+"__行": 1125,
+"n": 1125,
+"名前": "名前1125"
+},
+{
+"__行": 1126,
+"n": 1126,
+"名前": "名前1126"
+},
+{
+"__行": 1127,
+"n": 1127,
+"名前": "名前1127"
+},
+{
+"__行": 1128,
+"n": 1128,
+"名前": "名前1128"
+},
+{
+"__行": 1129,
+"n": 1129,
+"名前": "名前1129"
+},
+{
+"__行": 113,
+"n": 113,
+"名前": "名前113"
+},
+{
+"__行": 1130,
+"n": 1130,
+"名前": "名前1130"
+},
+{
+"__行": 1131,
+"n": 1131,
+"名前": "名前1131"
+},
+{
+"__行": 1132,
+"n": 1132,
+"名前": "名前1132"
+},
+{
+"__行": 1133,
+"n": 1133,
+"名前": "名前1133"
+},
+{
+"__行": 1134,
+"n": 1134,
+"名前": "名前1134"
+},
+{
+"__行": 1135,
+"n": 1135,
+"名前": "名前1135"
+},
+{
+"__行": 1136,
+"n": 1136,
+"名前": "名前1136"
+},
+{
+"__行": 1137,
+"n": 1137,
+"名前": "名前1137"
+},
+{
+"__行": 1138,
+"n": 1138,
+"名前": "名前1138"
+},
+{
+"__行": 1139,
+"n": 1139,
+"名前": "名前1139"
+},
+{
+"__行": 114,
+"n": 114,
+"名前": "名前114"
+},
+{
+"__行": 1140,
+"n": 1140,
+"名前": "名前1140"
+},
+{
+"__行": 1141,
+"n": 1141,
+"名前": "名前1141"
+},
+{
+"__行": 1142,
+"n": 1142,
+"名前": "名前1142"
+},
+{
+"__行": 1143,
+"n": 1143,
+"名前": "名前1143"
+},
+{
+"__行": 1144,
+"n": 1144,
+"名前": "名前1144"
+},
+{
+"__行": 1145,
+"n": 1145,
+"名前": "名前1145"
+},
+{
+"__行": 1146,
+"n": 1146,
+"名前": "名前1146"
+},
+{
+"__行": 1147,
+"n": 1147,
+"名前": "名前1147"
+},
+{
+"__行": 1148,
+"n": 1148,
+"名前": "名前1148"
+},
+{
+"__行": 1149,
+"n": 1149,
+"名前": "名前1149"
+},
+{
+"__行": 115,
+"n": 115,
+"名前": "名前115"
+},
+{
+"__行": 1150,
+"n": 1150,
+"名前": "名前1150"
+},
+{
+"__行": 1151,
+"n": 1151,
+"名前": "名前1151"
+},
+{
+"__行": 1152,
+"n": 1152,
+"名前": "名前1152"
+},
+{
+"__行": 1153,
+"n": 1153,
+"名前": "名前1153"
+},
+{
+"__行": 1154,
+"n": 1154,
+"名前": "名前1154"
+},
+{
+"__行": 1155,
+"n": 1155,
+"名前": "名前1155"
+},
+{
+"__行": 1156,
+"n": 1156,
+"名前": "名前1156"
+},
+{
+"__行": 1157,
+"n": 1157,
+"名前": "名前1157"
+},
+{
+"__行": 1158,
+"n": 1158,
+"名前": "名前1158"
+},
+{
+"__行": 1159,
+"n": 1159,
+"名前": "名前1159"
+},
+{
+"__行": 116,
+"n": 116,
+"名前": "名前116"
+},
+{
+"__行": 1160,
+"n": 1160,
+"名前": "名前1160"
+},
+{
+"__行": 1161,
+"n": 1161,
+"名前": "名前1161"
+},
+{
+"__行": 1162,
+"n": 1162,
+"名前": "名前1162"
+},
+{
+"__行": 1163,
+"n": 1163,
+"名前": "名前1163"
+},
+{
+"__行": 1164,
+"n": 1164,
+"名前": "名前1164"
+},
+{
+"__行": 1165,
+"n": 1165,
+"名前": "名前1165"
+},
+{
+"__行": 1166,
+"n": 1166,
+"名前": "名前1166"
+},
+{
+"__行": 1167,
+"n": 1167,
+"名前": "名前1167"
+},
+{
+"__行": 1168,
+"n": 1168,
+"名前": "名前1168"
+},
+{
+"__行": 1169,
+"n": 1169,
+"名前": "名前1169"
+},
+{
+"__行": 117,
+"n": 117,
+"名前": "名前117"
+},
+{
+"__行": 1170,
+"n": 1170,
+"名前": "名前1170"
+},
+{
+"__行": 1171,
+"n": 1171,
+"名前": "名前1171"
+},
+{
+"__行": 1172,
+"n": 1172,
+"名前": "名前1172"
+},
+{
+"__行": 1173,
+"n": 1173,
+"名前": "名前1173"
+},
+{
+"__行": 1174,
+"n": 1174,
+"名前": "名前1174"
+},
+{
+"__行": 1175,
+"n": 1175,
+"名前": "名前1175"
+},
+{
+"__行": 1176,
+"n": 1176,
+"名前": "名前1176"
+},
+{
+"__行": 1177,
+"n": 1177,
+"名前": "名前1177"
+},
+{
+"__行": 1178,
+"n": 1178,
+"名前": "名前1178"
+}
+],
+"shown": 200,
+"sort": "名前",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "多い",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1250
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=無い列&sort_dir=asc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=無い列&sort_dir=desc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "",
+"sort_dir": "desc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=無い列&sort_dir=DESC",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=数;+DROP+TABLE+品&sort_dir=asc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=数;+DROP+TABLE+品&sort_dir=desc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "",
+"sort_dir": "desc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=数;+DROP+TABLE+品&sort_dir=DESC",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=rowid\"--&sort_dir=asc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=rowid\"--&sort_dir=desc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "",
+"sort_dir": "desc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=rowid\"--&sort_dir=DESC",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=__行&sort_dir=asc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=__行&sort_dir=desc",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "",
+"sort_dir": "desc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?table=品&sort=__行&sort_dir=DESC",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"コード",
+"副番",
+"数",
+"比",
+"絵",
+"引用\"と,点"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"__行": 1,
+"コード": "A-1",
+"副番": "1-10",
+"引用\"と,点": "改行\nあり",
+"数": 3,
+"比": 0.1,
+"絵": "（バイナリ 3 バイト）"
+},
+{
+"__行": 2,
+"コード": "B_2",
+"副番": "012",
+"引用\"と,点": "\"引用\"",
+"数": null,
+"比": 1e+16,
+"絵": null
+},
+{
+"__行": 3,
+"コード": "C%3",
+"副番": "=SUM(A1)",
+"引用\"と,点": "a,b",
+"数": -5,
+"比": "inf",
+"絵": "（バイナリ 0 バイト）"
+},
+{
+"__行": 4,
+"コード": "😀𠮷",
+"副番": "１－２",
+"引用\"と,点": "<b>&'\\",
+"数": 0,
+"比": 2.0,
+"絵": null
+},
+{
+"__行": 5,
+"コード": "",
+"副番": " ",
+"引用\"と,点": "",
+"数": 9007199254740993,
+"比": 0.0,
+"絵": null
+},
+{
+"__行": 6,
+"コード": "松板",
+"副番": "���",
+"引用\"と,点": null,
+"数": null,
+"比": null,
+"絵": null
+}
+],
+"shown": 6,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "品",
+"table_note": "",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 6
+}
+}
+],
+[
+"GET /details/api/master/browse?source=無い名前",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"ID",
+"設定文字列"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"ID": 1,
+"__行": 1,
+"設定文字列": "NLM.NAGOYA.QA"
+}
+],
+"shown": 1,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "梱包明細打ち出し",
+"table_note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1
+}
+}
+],
+[
+"GET /details/api/master/browse {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 401,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面は無効になりました。アプリを開き直してください"
+}
+}
+}
+],
+[
+"GET /details/api/master/browse {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 401,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面は無効になりました。アプリを開き直してください"
+}
+}
+}
+],
+[
+"GET /details/api/master/browse {'X-Tool-Screen': 'other'}",
+{
+"status": 409,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "screen_taken",
+"message": "この画面はもう使われていません。同じアプリを2枚開いたときは、あとから引き継いだほうだけが使えます"
+}
+}
+}
+],
+[
+"GET /details/api/master/browse {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"GET /details/api/master/browse?t=x {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 401,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面は無効になりました。アプリを開き直してください"
+}
+}
+}
+],
+[
+"POST /details/api/master/export {'source': 'master', 'table': '品'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"file": "梱包資材マスタ_品_<時刻>.csv",
+"folder": "<W>/export",
+"note": "",
+"ok": true,
+"rows": 6
+},
+"files": {
+"梱包資材マスタ_品_<時刻>.csv": "﻿コード,副番,数,比,絵,\"引用\"\"と,点\"\r\nA-1,\"=\"\"1-10\"\"\",3,0.1,（バイナリ 3 バイト）,\"改行\nあり\"\r\nB_2,\"=\"\"012\"\"\",,1e+16,,\"\"\"引用\"\"\"\r\nC%3,\"=\"\"=SUM(A1)\"\"\",-5,inf,（バイナリ 0 バイト）,\"a,b\"\r\n😀𠮷,１－２,0,2.0,,<b>&'\\\r\n, ,9007199254740993,0.0,,\r\n松板,���,,,,\r\n"
+}
+}
+],
+[
+"POST /details/api/master/export {'table': '幅', 'sort': '巾上限', 'sort_dir': 'desc'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"file": "梱包資材マスタ_幅_<時刻>.csv",
+"folder": "<W>/export",
+"note": "",
+"ok": true,
+"rows": 12
+},
+"files": {
+"梱包資材マスタ_幅_<時刻>.csv": "﻿コード,巾上限\r\nK,1C0118\r\nI,1.2.3\r\nH,\"1,000\"\r\nA,1350\r\nD,1000\r\nE,900\r\nB,800\r\nL,800\r\nG,\"=\"\"+7\"\"\"\r\nJ,\"=\"\"-12\"\"\"\r\nC,\r\nF,\r\n"
+}
+}
+],
+[
+"POST /details/api/master/export {'table': '鍵'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"file": "梱包資材マスタ_鍵_<時刻>.csv",
+"folder": "<W>/export",
+"note": "",
+"ok": true,
+"rows": 2
+},
+"files": {
+"梱包資材マスタ_鍵_<時刻>.csv": "﻿k,v,\"a, b\"\r\na,1,2\r\nb,2,1\r\n"
+}
+}
+],
+[
+"POST /details/api/master/export {'table': '鍵', 'sort': 'a, b'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"file": "梱包資材マスタ_鍵_<時刻>.csv",
+"folder": "<W>/export",
+"note": "",
+"ok": true,
+"rows": 2
+},
+"files": {
+"梱包資材マスタ_鍵_<時刻>.csv": "﻿k,v,\"a, b\"\r\nb,2,1\r\na,1,2\r\n"
+}
+}
+],
+[
+"POST /details/api/master/export {'table': '多い', 'q': '名前12', 'sort': 'n', 'sort_dir': 'desc'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"file": "梱包資材マスタ_多い_<時刻>.csv",
+"folder": "<W>/export",
+"note": "絞り込み「名前12」に合う行だけです。",
+"ok": true,
+"rows": 62
+},
+"files": {
+"梱包資材マスタ_多い_<時刻>.csv": "﻿n,名前\r\n1250,名前1250\r\n1249,名前1249\r\n1248,名前1248\r\n1247,名前1247\r\n1246,名前1246\r\n1245,名前1245\r\n1244,名前1244\r\n1243,名前1243\r\n1242,名前1242\r\n1241,名前1241\r\n1240,名前1240\r\n1239,名前1239\r\n1238,名前1238\r\n1237,名前1237\r\n1236,名前1236\r\n1235,名前1235\r\n1234,名前1234\r\n1233,名前1233\r\n1232,名前1232\r\n1231,名前1231\r\n1230,名前1230\r\n1229,名前1229\r\n1228,名前1228\r\n1227,名前1227\r\n1226,名前1226\r\n1225,名前1225\r\n1224,名前1224\r\n1223,名前1223\r\n1222,名前1222\r\n1221,名前1221\r\n1220,名前1220\r\n1219,名前1219\r\n1218,名前1218\r\n1217,名前1217\r\n1216,名前1216\r\n1215,名前1215\r\n1214,名前1214\r\n1213,名前1213\r\n1212,名前1212\r\n1211,名前1211\r\n1210,名前1210\r\n1209,名前1209\r\n1208,名前1208\r\n1207,名前1207\r\n1206,名前1206\r\n1205,名前1205\r\n1204,名前1204\r\n1203,名前1203\r\n1202,名前1202\r\n1201,名前1201\r\n1200,名前1200\r\n129,名前129\r\n128,名前128\r\n127,名前127\r\n126,名前126\r\n125,名前125\r\n124,名前124\r\n123,名前123\r\n122,名前122\r\n121,名前121\r\n120,名前120\r\n12,名前12\r\n"
+}
+}
+],
+[
+"POST /details/api/master/export {'table': '空 の/表'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"file": "梱包資材マスタ_空_の_表_<時刻>.csv",
+"folder": "<W>/export",
+"note": "合う行はありませんでした（見出しだけのファイルです）。",
+"ok": true,
+"rows": 0
+},
+"files": {
+"梱包資材マスタ_空_の_表_<時刻>.csv": "﻿a\r\n"
+}
+}
+],
+[
+"POST /details/api/master/export {'table': '品', 'q': '無い'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"file": "梱包資材マスタ_品_<時刻>.csv",
+"folder": "<W>/export",
+"note": "絞り込み「無い」に合う行だけです。合う行はありませんでした（見出しだけのファイルです）。",
+"ok": true,
+"rows": 0
+},
+"files": {
+"梱包資材マスタ_品_<時刻>.csv": "﻿コード,副番,数,比,絵,\"引用\"\"と,点\"\r\n"
+}
+}
+],
+[
+"POST /details/api/master/export {'table': '無い'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "master",
+"message": "梱包資材マスタに表「無い」がありません。"
+}
+}
+}
+],
+[
+"POST /details/api/master/export",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "master",
+"message": "梱包資材マスタに表「」がありません。"
+}
+}
+}
+],
+[
+"POST /details/api/master/export {'source': 'master', 'table': None}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "master",
+"message": "梱包資材マスタに表「None」がありません。"
+}
+}
+}
+],
+[
+"POST /details/api/master/export {'table': '品', 'q': ' % '}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"file": "梱包資材マスタ_品_<時刻>.csv",
+"folder": "<W>/export",
+"note": "絞り込み「%」に合う行だけです。",
+"ok": true,
+"rows": 1
+},
+"files": {
+"梱包資材マスタ_品_<時刻>.csv": "﻿コード,副番,数,比,絵,\"引用\"\"と,点\"\r\nC%3,\"=\"\"=SUM(A1)\"\"\",-5,inf,（バイナリ 0 バイト）,\"a,b\"\r\n"
+}
+}
+],
+[
+"POST /details/api/master/export {'table': '品'} {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 401,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面は無効になりました。アプリを開き直してください"
+}
+}
+}
+],
+[
+"POST /details/api/master/export {'table': '品'} {'X-Tool-Screen': 'other'}",
+{
+"status": 409,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "screen_taken",
+"message": "この画面はもう使われていません。同じアプリを2枚開いたときは、あとから引き継いだほうだけが使えます"
+}
+}
+}
+],
+[
+"POST /details/api/master/export {'table': '品'} {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"GET /details/api/master/browse",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [],
+"error": "共有フォルダに届きません: <W>/無い所。置き場所は「設定」→「置き場所・取り込み」の「梱包資材マスタのフォルダ（共有）」で変えられます（変えるとすぐ、ここもその場所を見ます）。",
+"fix": "share",
+"folder": "<W>/無い所",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "",
+"path": "",
+"query": "",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "",
+"table_note": "",
+"tables": [],
+"total": 0
+}
+}
+],
+[
+"POST /details/api/master/export {'table': '品'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "master",
+"message": "共有フォルダに届きません: <W>/無い所。置き場所は「設定」→「置き場所・取り込み」の「梱包資材マスタのフォルダ（共有）」で変えられます（変えるとすぐ、ここもその場所を見ます）。"
+}
+}
+}
+],
+[
+"GET /details/api/master/browse",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"ID",
+"設定文字列"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"ID": 1,
+"__行": 1,
+"設定文字列": "NLM.NAGOYA.QA"
+}
+],
+"shown": 1,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "梱包明細打ち出し",
+"table_note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1
+}
+}
+],
+[
+"GET /details/api/master/browse",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [],
+"error": "共有フォルダに届きません: <W>/details/x/../share。置き場所は「設定」→「置き場所・取り込み」の「梱包資材マスタのフォルダ（共有）」で変えられます（変えるとすぐ、ここもその場所を見ます）。",
+"fix": "share",
+"folder": "<W>/details/x/../share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "",
+"path": "",
+"query": "",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "",
+"table_note": "",
+"tables": [],
+"total": 0
+}
+}
+],
+[
+"GET /details/api/master/browse",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [],
+"error": "共有フォルダに届きません: <アプリ>/相対の/無い所。置き場所は「設定」→「置き場所・取り込み」の「梱包資材マスタのフォルダ（共有）」で変えられます（変えるとすぐ、ここもその場所を見ます）。",
+"fix": "share",
+"folder": "<アプリ>/相対の/無い所",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "",
+"path": "",
+"query": "",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "",
+"table_note": "",
+"tables": [],
+"total": 0
+}
+}
+],
+[
+"GET /details/api/master/browse",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"ID",
+"設定文字列"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"ID": 1,
+"__行": 1,
+"設定文字列": "NLM.NAGOYA.QA"
+}
+],
+"shown": 1,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "梱包明細打ち出し",
+"table_note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1
+}
+}
+],
+[
+"GET /details/api/master/browse",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [],
+"error": "梱包資材マスタ.sqlite3 が見つかりません: <W>/空のフォルダ。置き場所は「設定」→「置き場所・取り込み」の「梱包資材マスタのフォルダ（共有）」で変えられます（変えるとすぐ、ここもその場所を見ます）。",
+"fix": "share",
+"folder": "<W>/空のフォルダ",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "",
+"path": "",
+"query": "",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "",
+"table_note": "",
+"tables": [],
+"total": 0
+}
+}
+],
+[
+"POST /details/api/master/export {'table': '品'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "master",
+"message": "梱包資材マスタ.sqlite3 が見つかりません: <W>/空のフォルダ。置き場所は「設定」→「置き場所・取り込み」の「梱包資材マスタのフォルダ（共有）」で変えられます（変えるとすぐ、ここもその場所を見ます）。"
+}
+}
+}
+],
+[
+"GET /details/api/master/browse",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [],
+"error": "梱包資材マスタ.db を開けませんでした: 手元への写し: sqlite3 のファイルではありません",
+"fix": "",
+"folder": "<W>/壊れた",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "",
+"path": "",
+"query": "",
+"row_key": "__行",
+"rows": [],
+"shown": 0,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "",
+"table_note": "",
+"tables": [],
+"total": 0
+}
+}
+],
+[
+"POST /details/api/master/export {'table': '品'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "master",
+"message": "梱包資材マスタ.db を開けませんでした: 手元への写し: sqlite3 のファイルではありません"
+}
+}
+}
+],
+[
+"GET /details/api/master/browse",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"columns": [
+"ID",
+"設定文字列"
+],
+"error": "",
+"fix": "",
+"folder": "<W>/details/share",
+"label": "梱包資材マスタ",
+"limit": 200,
+"note": "",
+"order_label": "入った順",
+"path": "<W>/details/share/梱包資材マスタ.sqlite3",
+"query": "",
+"row_key": "__行",
+"rows": [
+{
+"ID": 1,
+"__行": 1,
+"設定文字列": "NLM.NAGOYA.QA"
+}
+],
+"shown": 1,
+"sort": "",
+"sort_dir": "asc",
+"source": "master",
+"source_note": "梱包資材総合ツールのマスタ管理で直す表です。ここでは中身を見るだけです。紙面の右上の文字（表「梱包明細打ち出し」）は、このアプリの「設定」から変えます。",
+"sources": [
+{
+"key": "master",
+"label": "梱包資材マスタ"
+},
+{
+"key": "history",
+"label": "梱包明細履歴"
+}
+],
+"table": "梱包明細打ち出し",
+"table_note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"tables": [
+{
+"note": "紙面の右上の文字（ID=1 の行）。このアプリが読みます",
+"rows": 1,
+"table": "梱包明細打ち出し"
+},
+{
+"note": "",
+"rows": 2,
+"table": "PalletMaster"
+},
+{
+"note": "",
+"rows": 6,
+"table": "品"
+},
+{
+"note": "",
+"rows": 1250,
+"table": "多い"
+},
+{
+"note": "",
+"rows": 12,
+"table": "幅"
+},
+{
+"note": "",
+"rows": 0,
+"table": "空 の/表"
+},
+{
+"note": "",
+"rows": 2,
+"table": "鍵"
+}
+],
+"total": 1
+}
+}
+]
+]

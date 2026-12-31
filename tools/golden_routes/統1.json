@@ -1,0 +1,271 @@
+[
+[
+"GET /api/theme",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"choices": [
+"auto",
+"light",
+"dark"
+],
+"ok": true,
+"theme": "auto"
+}
+}
+],
+[
+"POST /api/theme {'theme': 'purple'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_input",
+"message": "自動・ライト・ダークのどれかです"
+}
+}
+}
+],
+[
+"POST /api/theme",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_input",
+"message": "自動・ライト・ダークのどれかです"
+}
+}
+}
+],
+[
+"POST /api/theme {'theme': None}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_input",
+"message": "自動・ライト・ダークのどれかです"
+}
+}
+}
+],
+[
+"POST /api/theme {'theme': 1.0}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_input",
+"message": "自動・ライト・ダークのどれかです"
+}
+}
+}
+],
+[
+"POST /api/theme {'theme': 'dark'} {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/theme {'theme': 'dark'} {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/theme {'theme': 'dark'} {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"POST /api/theme {'theme': 'dark'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"ok": true,
+"theme": "dark"
+}
+}
+],
+[
+"GET /api/theme",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"choices": [
+"auto",
+"light",
+"dark"
+],
+"ok": true,
+"theme": "dark"
+}
+}
+],
+[
+"POST /api/theme {'theme': 'light'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"ok": true,
+"theme": "light"
+}
+}
+],
+[
+"POST /api/theme {'theme': 'auto'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"ok": true,
+"theme": "auto"
+}
+}
+],
+[
+"GET /manual/無い",
+{
+"status": 302,
+"headers": {
+"content-type": "text/html; charset=utf-8",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer",
+"location": "/manual/"
+},
+"body": "<!doctype html>\n<html lang=en>\n<title>Redirecting...</title>\n<h1>Redirecting...</h1>\n<p>You should be redirected automatically to the target URL: <a href=\"/manual/\">/manual/</a>. If not, click the link.\n"
+}
+]
+]

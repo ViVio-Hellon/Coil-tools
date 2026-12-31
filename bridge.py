@@ -15,6 +15,7 @@ Flask は「URL を関数に振り分ける部品」として使い続ける(3�
 
     要求  {"id": 7, "method": "POST", "path": "/api/x", "query": "a=1",
            "headers": [["Content-Type", "application/json"], ...], "len": 12}\\n<本文>
+    頼み  {"id": 8, "ask": "details.screen", "len": 20}\\n<本文 = JSON>    (Rust に切り替えた機能から。common/rust_link.py)
     応答  {"id": 7, "status": 200, "headers": [[...], ...], "len": 345}\\n<本文>
     知らせ {"event": "quit"}\\n                     (`len` なし。本文なし)
 
@@ -23,6 +24,7 @@ Flask は「URL を関数に振り分ける部品」として使い続ける(3�
 
 【知らせ】
     started  … 受け付けを始めた(待機画面を出せる)。`static` に静的ファイルの置き場所
+    facts    … Rust に切り替えた機能が使う、実際の置き場所と版(`facts`。`static` と一緒に1回)
     stage    … 準備の何をしているか(`text`)
     ready    … 業務画面を開ける(1回だけ)
     state    … 残っているもの(`left`: 処理中・保存していない入力)と、管理者以外停止中か(`admin_stop`)。
@@ -149,6 +151,13 @@ def call_wsgi(app: Callable, head: dict, body: bytes) -> tuple[int, list, bytes]
     return captured.get("status", 500), captured.get("headers", []), b"".join(chunks)
 
 
+def answer_ask(name: str, body: bytes) -> tuple[int, list, bytes]:
+    """外枠(Rust)からの頼み1件。"""
+    from common import rust_link
+    data = rust_link.answer(name, json.loads(body.decode("utf-8") or "{}"))
+    return 200, [["Content-Type", "application/json"]], json.dumps(data, ensure_ascii=False).encode("utf-8")
+
+
 def static_map(app) -> list:
     """静的ファイルの経路の頭と、そのフォルダ: `[["/details/static/", "<フォルダ>"], ...]`。
 
@@ -191,7 +200,7 @@ def make_server_class():
     違うのは「どう待ち受けて、どう止めるか」だけ。ここで遅れて読むのは、
     `server` が統合アプリを読むので、標準出力を守ったあとにしたいから。
     """
-    from common import app_config, control_state, shell
+    from common import app_config, control_state, rust_link, shell
     from server import AppServer
 
     class BridgeServer(AppServer):
@@ -227,6 +236,7 @@ def make_server_class():
             # 窓はポートを使わない。3機能の「このアプリについて」などは 0 を「なし」と出す
             self.app.config["PORT"] = self.port
             self.tell("static", static=static_map(self.app))
+            self.tell("facts", facts=rust_link.facts(self.app))
 
         def mark_stage(self, stage: str, key: str = "prepare") -> None:
             super().mark_stage(stage, key)
@@ -252,9 +262,12 @@ def make_server_class():
 
             def answer(head: dict, body: bytes) -> None:
                 try:
-                    status, headers, data = call_wsgi(self.wsgi, head, body)
+                    if "ask" in head:
+                        status, headers, data = answer_ask(head["ask"], body)
+                    else:
+                        status, headers, data = call_wsgi(self.wsgi, head, body)
                 except Exception as exc:          # noqa: BLE001 - 1件の失敗で止めない
-                    log.exception("要求を処理できませんでした: %s", head.get("path"))
+                    log.exception("要求を処理できませんでした: %s", head.get("path") or head.get("ask"))
                     status, headers = 500, [["Content-Type", "text/plain; charset=utf-8"]]
                     data = f"内部エラー: {exc}".encode("utf-8")
                 try:

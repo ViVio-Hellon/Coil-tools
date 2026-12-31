@@ -180,6 +180,10 @@ pub fn set_request(id: &str) {
     REQUEST.with(|r| *r.borrow_mut() = id.into());
 }
 
+pub fn request() -> String {
+    REQUEST.with(|r| r.borrow().clone())
+}
+
 /// 1行の形(Python の `LINE_FORMAT`)
 pub fn line(at: DateTime<Local>, name: &str, level: Level, message: &str, request: &str) -> String {
     let ctx = if request.is_empty() { String::new() } else { format!(" [要求 {request}]") };

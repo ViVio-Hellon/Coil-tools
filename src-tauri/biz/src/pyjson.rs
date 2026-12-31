@@ -111,3 +111,56 @@ pub fn py_str(v: &J) -> String {
         other => dumps(other),
     }
 }
+
+/// Flask の `jsonify` と同じ文字(鍵の順・空白なし・ASCII 以外は \\uXXXX・最後に改行)
+pub fn jsonify(v: &J) -> String {
+    let mut out = String::new();
+    compact(v, &mut out);
+    out.push('\n');
+    out
+}
+
+fn compact(v: &J, out: &mut String) {
+    let ascii = |s: &str, out: &mut String| {
+        let mut plain = String::new();
+        string(s, &mut plain);
+        for c in plain.chars() {
+            if ('\u{20}'..='\u{7e}').contains(&c) {
+                out.push(c);
+            } else {
+                let mut two = [0u16; 2];
+                for unit in c.encode_utf16(&mut two) {
+                    out.push_str(&format!("\\u{unit:04x}"));
+                }
+            }
+        }
+    };
+    match v {
+        J::String(s) => ascii(s, out),
+        J::Array(a) => {
+            out.push('[');
+            for (i, x) in a.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                compact(x, out);
+            }
+            out.push(']');
+        }
+        J::Object(o) => {
+            let mut items: Vec<_> = o.iter().collect();
+            items.sort_by_key(|(k, _)| k.as_str());
+            out.push('{');
+            for (i, (k, x)) in items.into_iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                ascii(k, out);
+                out.push(':');
+                compact(x, out);
+            }
+            out.push('}');
+        }
+        other => write(other, &Style { indent: None, sort: false }, 0, out),
+    }
+}

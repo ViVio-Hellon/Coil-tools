@@ -1,0 +1,22 @@
+
+body{max-width:52rem; margin:0 auto; padding:2rem 1.25rem 4rem;
+  font-family:"Meiryo UI",Meiryo,system-ui,sans-serif; line-height:1.85;
+  color:#13232b; background:#fff;}
+h1{font-size:1.5rem; border-bottom:2px solid #0e6a72; padding-bottom:.4rem}
+h2{font-size:1.15rem; margin-top:2.2rem; border-left:4px solid #0e6a72;
+  padding-left:.6rem}
+h3{font-size:1rem; margin-top:1.5rem; color:#0e6a72}
+table{border-collapse:collapse; width:100%; margin:1rem 0; font-size:.92rem}
+th,td{border:1px solid #cfdadf; padding:.45rem .6rem; text-align:left;
+  vertical-align:top}
+th{background:#eef2f4}
+code{background:#eef2f4; padding:.1rem .35rem; border-radius:3px;
+  font-family:Consolas,monospace; font-size:.9em}
+blockquote{border-left:4px solid #b85400; background:#fbe8d8; margin:1rem 0;
+  padding:.7rem 1rem; border-radius:0 4px 4px 0}
+blockquote p{margin:0}
+pre{background:#eef2f4; padding:.8rem 1rem; border-radius:4px;
+  overflow-x:auto; font-size:.88rem}
+pre code{background:none; padding:0}
+hr{border:none; border-top:1px solid #cfdadf; margin:2rem 0}
+@media print{ body{max-width:none} }

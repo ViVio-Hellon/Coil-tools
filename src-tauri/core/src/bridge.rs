@@ -4,8 +4,9 @@
 //!
 //! ```text
 //! 要求  {"id": 7, "method": "POST", "path": "/api/x", "query": "", "headers": [[k, v]], "len": 12}\n<本文>
+//! 頼み  {"id": 8, "ask": "details.screen", "len": 20}\n<本文 = JSON>
 //! 応答  {"id": 7, "status": 200, "headers": [[k, v]], "len": 345}\n<本文>
-//! 知らせ {"event": "started" | "static" | "stage" | "ready" | "state" | "failed" | "existing" | "quit" | "fatal", ...}\n
+//! 知らせ {"event": "started" | "static" | "facts" | "stage" | "ready" | "state" | "failed" | "existing" | "quit" | "fatal", ...}\n
 //! ```
 //!
 //! **Python はポートを開かない**(窓もブラウザ版も同じ)。画面からの要求は外枠が受けて
@@ -113,6 +114,8 @@ pub struct Bridge {
     /// 終わり始めた(候補を変えて起こし直さない)
     closing: AtomicBool,
     statics: Mutex<StaticMap>,
+    /// Rust に切り替えた機能が使う、変わらない値(`common/rust_link.facts`)
+    facts: Mutex<Option<Arc<Value>>>,
 }
 
 impl Bridge {
@@ -135,6 +138,7 @@ impl Bridge {
             shell,
             closing: AtomicBool::new(false),
             statics: Mutex::new(Vec::new()),
+            facts: Mutex::new(None),
         })
     }
 
@@ -175,6 +179,20 @@ impl Bridge {
     /// 静的ファイルの置き場所(まだ教わっていなければ空 = Python に任せる)
     pub fn statics(&self) -> StaticMap {
         self.statics.lock().unwrap().clone()
+    }
+
+    /// 置き場所と版。まだ教わっていなければ None(Python に任せる)
+    pub fn facts(&self) -> Option<Arc<Value>> {
+        self.facts.lock().unwrap().clone()
+    }
+
+    #[cfg(test)]
+    pub fn set_facts(&self, facts: Value) {
+        *self.facts.lock().unwrap() = Some(Arc::new(facts));
+    }
+
+    pub fn token(&self) -> &str {
+        &self.token
     }
 
     pub fn stderr_tail(&self) -> Vec<String> {
@@ -406,6 +424,7 @@ impl Bridge {
                     .unwrap_or_default();
                 *self.statics.lock().unwrap() = map;
             }
+            "facts" => *self.facts.lock().unwrap() = Some(Arc::new(head["facts"].clone())),
             "fatal" | "failed" => {
                 let text = |key: &str| head.get(key).and_then(Value::as_str).unwrap_or("").to_string();
                 let code = Some(text("code")).filter(|c| !c.is_empty()).unwrap_or_else(|| "internal".into());
@@ -491,21 +510,41 @@ impl Bridge {
             "headers": headers.iter().map(|(k, v)| vec![k.clone(), v.clone()]).collect::<Vec<_>>(),
             "len": body.len(),
         });
+        self.exchange(id, &head, body, limit)
+    }
+
+    /// まだ Python が持ち主のもの(画面の持ち主・設定の書き込み)に頼む。`common/rust_link.py`
+    pub fn ask_owner(&self, name: &str, body: &Value) -> Result<Value, String> {
+        let body = body.to_string();
+        let id = self.next_id.fetch_add(1, Ordering::SeqCst);
+        let reply = self.exchange(id, &json!({"id": id, "ask": name, "len": body.len()}), body.as_bytes(), REPLY_TIMEOUT)?;
+        match serde_json::from_slice::<Value>(&reply.body) {
+            Ok(v) if reply.status == 200 => Ok(v),
+            _ => Err(String::from_utf8_lossy(&reply.body).into_owned()),
+        }
+    }
+
+    /// 頼むだけで、答えを待たない(ログの行)
+    pub fn tell_owner(&self, name: &str, body: &Value) {
+        let body = body.to_string();
+        let _ = self.send(&json!({"id": 0, "ask": name, "len": body.len()}), body.as_bytes());
+    }
+
+    fn send(&self, head: &Value, body: &[u8]) -> Result<(), String> {
+        let mut stdin = self.stdin.lock().unwrap();
+        let pipe = stdin.as_mut().ok_or("Python への通り道が閉じています")?;
+        let mut frame = serde_json::to_vec(head).map_err(|e| e.to_string())?;
+        frame.push(b'\n');
+        frame.extend_from_slice(body);
+        pipe.write_all(&frame).and_then(|_| pipe.flush()).map_err(|e| format!("Python へ渡せませんでした: {e}"))
+    }
+
+    fn exchange(&self, id: u64, head: &Value, body: &[u8], limit: Duration) -> Result<Reply, String> {
         let (sender, receiver) = mpsc::channel();
         self.pending.lock().unwrap().insert(id, sender);
-        {
-            let mut stdin = self.stdin.lock().unwrap();
-            let Some(pipe) = stdin.as_mut() else {
-                self.pending.lock().unwrap().remove(&id);
-                return Err("Python への通り道が閉じています".into());
-            };
-            let mut frame = serde_json::to_vec(&head).map_err(|e| e.to_string())?;
-            frame.push(b'\n');
-            frame.extend_from_slice(body);
-            if let Err(e) = pipe.write_all(&frame).and_then(|_| pipe.flush()) {
-                self.pending.lock().unwrap().remove(&id);
-                return Err(format!("Python へ渡せませんでした: {e}"));
-            }
+        if let Err(why) = self.send(head, body) {
+            self.pending.lock().unwrap().remove(&id);
+            return Err(why);
         }
         receiver.recv_timeout(limit).map_err(|_| {
             self.pending.lock().unwrap().remove(&id);

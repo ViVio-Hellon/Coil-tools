@@ -22,6 +22,39 @@ pub fn reason(e: &io::Error) -> String {
     text.split(" (os error").next().unwrap_or(&text).to_string()
 }
 
+/// Python の `str(OSError)`(番号と、どのファイルか)
+pub fn os_error(e: &io::Error, path: &Path) -> String {
+    let code = match e.kind() {
+        _ if is_held(e) => 13,
+        io::ErrorKind::NotFound => 2,
+        io::ErrorKind::AlreadyExists => 17,
+        _ => e.raw_os_error().unwrap_or(5),
+    };
+    let quoted = path.display().to_string().replace('\\', "\\\\");
+    format!("[Errno {code}] {}: '{quoted}'", reason(e))
+}
+
+/// 打たれた道を、Python の `Path(文字)` と同じ形にする(余計な区切りと `.` を除く。`..` は残す)
+pub fn tidy(path: &Path) -> PathBuf {
+    path.components().collect()
+}
+
+/// 設定に打たれた置き場所。相対は**アプリのフォルダから**たどる(元: `config.resolve_dir`)。空なら None
+pub fn resolve_dir(text: &str, app_root: &Path) -> Option<PathBuf> {
+    let trimmed = crate::pynum::strip(text).trim_matches('"');
+    if trimmed.is_empty() {
+        return None;
+    }
+    let home = || std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+    let path = match trimmed.strip_prefix('~') {
+        Some(rest) if rest.is_empty() || rest.starts_with(['/', '\\']) => {
+            home().map_or_else(|| trimmed.into(), |h| h.join(rest.trim_start_matches(['/', '\\'])))
+        }
+        _ => PathBuf::from(trimmed),
+    };
+    Some(tidy(&if path.is_absolute() { path } else { app_root.join(path) }))
+}
+
 /// Python の `write_text`(行の終わりはその PC の形。Windows は CRLF)
 pub fn write_text(path: &Path, text: &str) -> io::Result<()> {
     std::fs::write(path, os_text(text))

@@ -53,6 +53,11 @@ jobs:
           python tools/rust_golden.py --many --out "$RUNNER_TEMP/golden"
           cd src-tauri && COIL_GOLDEN_DIR="$RUNNER_TEMP/golden" cargo test -p coil-biz -- --nocapture
 
+      # Rust に切り替えた画面の道が、Python に戻した形と同じ答え・同じログか
+      - name: Python と Rust の応答の並べ比べ(rust_routes)
+        if: success() || failure()
+        run: python tools/rust_routes.py
+
       - name: 起動から停止までの確かめ(smoke_shell)
         run: python tools/smoke_shell.py
 

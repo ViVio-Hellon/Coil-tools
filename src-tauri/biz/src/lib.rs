@@ -1,6 +1,6 @@
 //! コイル梱包ツールの業務の処理(Rust 版)。
 //!
-//! `docs/Rust移行台帳.md` の 土1〜土5 と 資1。**まだ exe に組み込んでいない**(画面は Python のまま)。
+//! 画面につながっているのは、切り替えた区切りの分だけ(`docs/Rust移行台帳.md`)。つなぐ所は `core/src/features`。
 //! 同じかどうかは、Python の答えを固めた見本(`tests/golden/`。`tools/rust_golden.py` が作る)と全件比べて確かめる。
 //!
 //! 名前(欄・関数)は、読み比べやすいように Python の元と同じにしてある。
@@ -31,5 +31,9 @@ pub mod admin_password;
 pub mod local_settings;
 pub mod shared_settings;
 pub mod user_settings;
+// 明1 マスタを見る・説明の文書
+pub mod markdown;
+pub mod master_browse;
+pub mod sql_sort;
 // 資1 員数の計算
 pub mod material;

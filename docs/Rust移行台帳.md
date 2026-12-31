@@ -48,10 +48,17 @@
 | 済2 | ブラウザ版の待ち受け・Host と Origin の確認 | `web.rs` `router.rs` |
 | 済3 | CSS・JS・画像・説明書の写真(`/static` `/details/static` `/pena/static` `/material/static`) | `router.rs` |
 
+| 統1 | 説明書・画面の色(1.4.0・2026-12-31) | `core/src/features/manual.rs` `theme.rs` |
+| 明1 | 梱包明細の文書・梱包資材マスタを見る・CSV(1.4.0・2026-12-31)。`source=history` は明2 と一緒に切り替える | `features/docs.rs` `details_master.rs`・`biz/src/master_browse.rs` `markdown.rs` |
+
+**切り替えた道の確かめ方**: `python tools/rust_routes.py`。同じ exe を「設定で Python に戻した形」と「Rust の形」で同時に起こし、
+同じ要求を送って、応答の全部の文字・書き出したファイル・ログの行を比べる(Linux と Windows の Actions で毎回)。
+業務の答えは見本(`tools/golden_routes/`)にも固めてあり、Python を取り除いたあとも残る。
+
 ### 土台(どの機能より先に要る)
 
-**土1〜土5 と 資1 は、部品ができています(2026-12-29。`src-tauri/biz`)。まだ画面にはつないでいません**(exe にも入らないので、
-現場の動きは変わりません)。Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力の全件が同じことを試験で確かめています。
+**土1〜土5 と 資1 は、部品ができています(2026-12-29。`src-tauri/biz`)。使う区切りを切り替えるときに、画面につなぎます。**
+Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力の全件が同じことを試験で確かめています。
 
 | 番号 | Rust | コミット | 大きい照合(`rust_golden.py --many`)の件数。違いはすべて 0 | つなぐときに移すもの |
 |---|---|---|---|---|
@@ -78,7 +85,6 @@
 
 | 番号 | 中身 | 道(`/details` の下) | Python の元 | 状態の持ち主 | 見本 | 重さ |
 |---|---|---|---|---|---|---|
-| 明1 | マスタを見る・説明の文書 | `api/master/*` `docs*` | `master_browse.py` | 読むだけ | `test_master_browse` | 小 |
 | 明2 | 履歴を探す・作り直した紙面・記録の一覧 | `api/history/*` `report/history` `report/records` | `slip_history.py` `history_repo.py` `records.py` | 共有の履歴DB・記録 | `test_slip_history` `test_history_slip_matches` | 中 |
 | 明3 | 取り込み | `api/import*` | `data_sync.py` `import_specs.py` `lot_repo.py` | 手元DB の台帳の表 | `test_import` `test_ls4_results` `test_unreadable_not_absent` | 大 |
 | 明4 | 作業(ロット → 重量 → 条 → 積み → 出力)と明細表 | `meisai` `api/lot` `api/weights` `api/strands` `api/stack*` `api/output` ほか・`report/<lot>*`・`api/screen/*` | `meisai_service.py` `strand_service.py` `session.py` `report.py` `printing.py` `screen.py` | 手元DB の作業の表・画面の持ち主 | `tests/golden` `test_rounding_vba` `test_strand_service` | 大 |
@@ -108,7 +114,6 @@
 
 | 番号 | 中身 | 道 | Python の元 | 重さ |
 |---|---|---|---|---|
-| 統1 | 説明書・画面の色 | `/manual/*` `/api/theme` | `manual.py`・テンプレート | 小 |
 | 統2 | 統合画面・心拍・自動終了・止めてよいかの判断・控え | `/` `/api/health` `/api/alive` `/api/close-*` `/api/shutdown` `/api/control/stop` | `app.py` `idle_exit.py` `control_state.py` `stop_keep.py` | 中(3機能の「処理中」「未保存」を集めるので**最後**) |
 | 統3 | 管理者以外停止モード | `/api/remote-stop/*` | `remote_stop.py` `shared_clock.py` | 中 |
 | 撤1 | Python の起動の基盤・`bridge.py`・Flask・waitress を消す | ― | `start_app.py` `boot_server.py` `server.py` `launch_guard.py` `process_manager.py` | 小(全部切り替わってから) |
@@ -152,6 +157,21 @@
 | 日付 | 区切り | 決めたこと・理由 |
 |---|---|---|
 | 2026-12-31 | (準備) | `ready` が早すぎる問題を直した。①状態ファイルを置き換えられなかったとき(ほかの exe が読んでいる最中)も知らせていた → **書けてから知らせる** ②窓は、まだ「起動しています」の画面のうちに知らせていた → **窓に業務画面を返してから知らせる**(返せたことを15秒確かめられなければ知らせる) ③`--status` が書き換えの最中に読めないと「準備中」と答えていた → 読み直す |
+| 2026-12-31 | 全部 | **ログの行は、ログの持ち主(Python)に頼んで書く。** 1つのファイルに2つのプロセスが足すと、Windows の Python の追記は途中に割り込まれて行が欠けることがあるため。撤1 で Rust が持ち主になる |
+| 2026-12-31 | 明1〜明3 | 画面の持ち主(2枚目の画面を断る)は、明4 まで Python が持ち主。Rust の道は、要求のたびに Python にたずねる |
+| 2026-12-31 | 統1 | 画面の色を**書く**のは Python に頼む(同じ `settings.json` にログの設定も入るため)。土4 をつなぐとき(ログの画面)に、まとめて Rust が持つ |
+| 2026-12-31 | 明1 | 「梱包明細履歴」を見る前には、無ければ作る・送り残しを送る処理がある。履歴の持ち主を2つにしないため、明2 と一緒に切り替える |
+| 2026-12-31 | 明1 | CSV の書き出し先は Python にたずねる(Microsoft Store の Python が置き換えた場所のこと・前の場所からの写しがあるため) |
+| 2026-12-31 | 全部 | 切り替えただけの区切りでは、機能の版は上げず、統合ツールの版だけを上げる(機能の中身は変わらないため) |
+
+**Rust から Python にたずねているもの**(`common/rust_link.py`。撤1 までに無くす): ログの行・エラーの記録・梱包明細の画面の持ち主・
+CSV の書き出し先・`settings.json` への書き込み・置き場所と版(起動のとき1回)
+
+### 実機待ち
+
+本物のランチャーから起動・確認・停止 / ラインPC の共有と ACE / 実プリンターの位置 / 日本語名の exe を Start.vbs から起動 /
+共有が遅いときの起動 / 取り込み中に閉じるときの確認の使い勝手 / 日本語版 Windows での「試しに起動.bat」の見た目 / VBA の実績でまだ書き写していない3行 /
+切り替えた画面(説明書・画面の色・マスタ管理)が、本物の共有でも前と同じに見えるか
 
 ## 8. Python の処理に戻す方法
 

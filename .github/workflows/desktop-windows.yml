@@ -128,6 +128,14 @@ jobs:
           path: trial
           if-no-files-found: error
 
+      # Rust に切り替えた画面の道が、Python に戻した形と同じ答え・同じログか
+      - name: Python と Rust の応答の並べ比べ(rust_routes)
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        env:
+          COIL_PACKING_TOOLS_TEST_EXE: ${{ github.workspace }}\src-tauri\target\release\CoilPackingTools.exe
+          COIL_PACKING_TOOLS_QUIET: "1"
+        run: python tools/rust_routes.py
+
       - name: ブラウザ版の画面の確かめ(本物の exe と Chromium)
         if: (success() || failure()) && steps.build.outcome == 'success'
         env:
