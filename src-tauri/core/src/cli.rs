@@ -239,7 +239,7 @@ fn listen(mode: &'static str, bridge: &Arc<Bridge>, lost: impl Fn() + Send + Syn
         Event::Stage(text) => control::set_stage(&text),
         Event::Ready => {
             control::console_line("使えるようになりました");
-            control::set_ready();
+            control::set_prepared();
         }
         Event::Left(left, admin_stop) => control::set_left(left, admin_stop),
         Event::Failed(f) => {

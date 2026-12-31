@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -115,6 +116,38 @@ def as_launcher(folder: Path, work: Path) -> None:
     check("stop.bat --force は 0 で止まる", code == 0 and busy.proc.wait(timeout=20) is not None, (code, lines))
     code, line, lines = bat(folder / "start.bat", env, "--check")
     check("start.bat --check は 0", code == 0, lines[-3:])
+
+
+def ready_means_ready(exe: Path, work: Path, times: int = 3, desktop: bool = True) -> None:
+    """`ready` のすぐあとの `--status` が、必ず 0(使える)を返すか。
+
+    準備中から別の exe が状態をたずね続ける中で起動する(状態ファイルの書き換えと読み取りをぶつける)。
+    """
+    print("■ ready のあとの --status")
+    for label, args in (("デスクトップ版", ("--launcher-protocol", "1")),
+                        ("ブラウザ版", ("--browser", "--launcher-protocol", "1")))[0 if desktop else 1:]:
+        env = dict(isolated_env(work), COIL_PACKING_TOOLS_TEST_EXE=str(exe))
+        codes: list = []
+        for _ in range(times):
+            stop = threading.Event()
+
+            def ask() -> None:
+                while not stop.is_set():
+                    exe_shell.call(env, exe.parent, "--status")
+
+            askers = [threading.Thread(target=ask, daemon=True) for _ in range(2)]
+            for t in askers:
+                t.start()
+            run = exe_shell.Running(env, exe.parent, args)
+            ready = run.wait_for("ready", "error", timeout=LIMIT)
+            for _ in range(5):
+                codes.append(exe_shell.call(env, exe.parent, "--status")[0] if ready.get("event") == "ready" else ready)
+            stop.set()
+            for t in askers:
+                t.join(20)
+            exe_shell.call(env, exe.parent, "--stop", "--force")
+            run.proc.wait(timeout=30)
+        check(f"{label}: ready のあとはすぐ 0({times}回起動・5回ずつ)", codes == [0] * (5 * times), codes)
 
 
 def digest(root: Path) -> dict:
@@ -237,6 +270,7 @@ def main() -> int:
     top = work / "業務 ツール(試し)"
     shutil.copytree(args.trial, top)
     as_launcher(top / "機側ツール", work / "launcher")
+    ready_means_ready(top / "機側ツール" / "コイル梱包ツール.exe", work / "ready")
     as_trial(top, work)
     print(f"結果: {len(results)} 項目中 {results.count(False)} 件 NG")
     return 1 if False in results else 0

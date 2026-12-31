@@ -23,7 +23,7 @@ use serde_json::json;
 use tower::ServiceExt;
 
 use crate::bridge::{Bridge, Phase};
-use crate::{config, pages};
+use crate::{config, control, pages};
 
 /// 画面が、Python の受け付け開始を待つ上限。過ぎたら「起動しています」を出して読み直してもらう
 const PAGE_WAIT: Duration = Duration::from_millis(400);
@@ -239,6 +239,12 @@ async fn relay(State(shared): State<Shared>, request: Request) -> Response {
         .unwrap_or_else(|_| json_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", "処理できませんでした"))
 }
 
+/// 統合画面か(「起動しています」ではなく)。「終了」のボタンは統合画面にだけある(窓の × も同じ印で見分ける)
+fn is_main_screen(body: &[u8]) -> bool {
+    let mark = br#"id="quit""#;
+    body.windows(mark.len()).any(|w| w == mark)
+}
+
 fn relay_blocking(shared: &Shared, parts: &axum::http::request::Parts, body: &[u8]) -> Response {
     let bridge = &shared.bridge;
     let path = parts.uri.path();
@@ -296,6 +302,9 @@ fn relay_blocking(shared: &Shared, parts: &axum::http::request::Parts, body: &[u
             .map(|(_, v)| v.as_str())
             .unwrap_or("/");
         return html(StatusCode::OK, pages::moving_to(target));
+    }
+    if shared.via == Via::Window && path == "/" && reply.status == 200 && is_main_screen(&reply.body) {
+        control::screen_shown();
     }
     let mut builder = Response::builder().status(reply.status);
     for (k, v) in &reply.headers {

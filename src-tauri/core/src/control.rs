@@ -119,6 +119,9 @@ fn read_json(path: &PathBuf) -> Option<Value> {
 // ------------------------------------------------------------------
 // 動いている側
 // ------------------------------------------------------------------
+/// Python の準備が終わってから、窓に業務画面が出るのを待つ上限
+const SCREEN_WAIT: Duration = Duration::from_secs(15);
+
 /// 停止の頼みへの答え
 #[derive(Clone, Debug, PartialEq)]
 pub struct Answer {
@@ -147,6 +150,10 @@ struct Live {
     versions: String,
     stage: String,
     ready: bool,
+    /// Python の準備は終わった。窓に業務画面が出るのを待っている(窓だけ)
+    prepared: Option<Instant>,
+    /// 窓に業務画面を返した
+    shown: bool,
     /// 起動できなかった・途中で止まった理由(理由の画面を出したまま残っている)
     failed: String,
     stopping: bool,
@@ -202,6 +209,12 @@ pub fn begin(mode: &str, judge: impl Fn(bool) -> Answer + Send + Sync + 'static)
         progress();
         handle_request();
         write_state();
+        // 窓の画面が業務画面に替わらないまま(読み直しが止まっているなど)なら、待ち続けない
+        let late = live().as_ref().and_then(|l| l.prepared.filter(|_| !l.ready)).is_some_and(|at| at.elapsed() > SCREEN_WAIT);
+        if late {
+            logs::info("窓に業務画面が出たことを確かめられませんでした。使えることだけ知らせます");
+            screen_shown();
+        }
     });
 }
 
@@ -251,8 +264,36 @@ fn progress() {
     emit_progress(&mode, &message);
 }
 
-/// 業務画面を開けるようになった。知らせるのは1回だけ
-pub fn set_ready() {
+/// Python の準備が終わった。**窓は、業務画面が実際に出るまで `ready` にしない**
+/// (窓がまだ「起動しています」のうちに `ready` を出すと、ランチャーが早く手を離してしまう)
+pub fn set_prepared() {
+    // 画面のほうが先に気づいて読み直していれば(`shown`)、待つものは無い
+    let wait = live().as_ref().map(|l| l.mode == "desktop" && !l.shown).unwrap_or(false);
+    if wait {
+        update(|l| {
+            l.prepared.get_or_insert_with(Instant::now);
+        });
+    } else {
+        set_ready();
+    }
+}
+
+/// 窓に業務画面を返した(`router`)
+pub fn screen_shown() {
+    let waiting = live().as_mut().map(|l| {
+        l.shown = true;
+        l.prepared.is_some() && !l.ready
+    });
+    if waiting == Some(true) {
+        set_ready();
+    }
+}
+
+/// 業務画面を開けるようになった。知らせるのは1回だけ。
+///
+/// **状態ファイルに書けてから知らせる。** 書けないまま知らせると、直後の `--status` が「準備中」(2)を返す
+/// (Windows は、ほかの exe が状態を読んでいる最中の置き換えを断ることがある)
+fn set_ready() {
     let mut said = None;
     {
         let mut guard = live();
@@ -263,7 +304,14 @@ pub fn set_ready() {
             }
         }
     }
-    write_state(); // 先に状態を書く(知らせを受けてすぐ --status を呼ばれても食い違わない)
+    let end = Instant::now() + Duration::from_secs(5);
+    while !write_state() {
+        if Instant::now() > end {
+            logs::info("状態ファイルに書けないまま、使えることを知らせます");
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
     if let Some((mode, url, secs)) = said {
         logs::info(&format!("使えるようになりました({mode}・{secs}秒)"));
         emit_ready(&mode, std::process::id(), &url, false);
@@ -343,9 +391,10 @@ pub fn finish() {
     }
 }
 
-fn write_state() {
+/// 状態ファイルを今の中身にする。書けた(もう同じ・書くものが無いも含む)なら真
+fn write_state() -> bool {
     let mut guard = live();
-    let Some(l) = guard.as_mut() else { return };
+    let Some(l) = guard.as_mut() else { return true };
     let state = if !l.ready || l.stopping || !l.failed.is_empty() {
         "starting"
     } else if l.test_busy || !l.left.is_empty() {
@@ -361,8 +410,9 @@ fn write_state() {
     let text = v.to_string();
     // 書けなかったら(読まれている最中など)、次の見回りでもう一度書く
     if text != l.last_written && write_json(&state_file(), &v) {
-        l.last_written = text;
+        l.last_written = text.clone();
     }
+    l.last_written == text
 }
 
 fn handle_request() {
@@ -415,7 +465,15 @@ pub struct Seen {
 
 /// いま動いているもの(錠と、状態ファイルの pid・起動時刻の組で確かめる)
 pub fn seen() -> Seen {
-    let file = read_json(&state_file());
+    let mut file = read_json(&state_file());
+    for _ in 0..10 {
+        if file.is_some() || !instance::held(&config::runtime_dir()) {
+            break;
+        }
+        // 動いているのに読めない = 書き換えの最中。「準備中」と取り違えない
+        std::thread::sleep(Duration::from_millis(20));
+        file = read_json(&state_file());
+    }
     if let Some(v) = &file {
         let text = |k: &str| v[k].as_str().unwrap_or("").to_string();
         let pid = v["pid"].as_u64().unwrap_or(0) as u32;
