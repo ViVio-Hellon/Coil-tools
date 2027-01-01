@@ -141,7 +141,11 @@ jobs:
         env:
           COIL_PACKING_TOOLS_TEST_EXE: ${{ github.workspace }}\src-tauri\target\release\CoilPackingTools.exe
           COIL_PACKING_TOOLS_QUIET: "1"
-        run: python tools/rust_routes.py --only ペ1 --keep ペ3
+        run: |
+          python tools/rust_routes.py --only ペ1 --keep ペ3
+          $first = $LASTEXITCODE
+          python tools/rust_routes.py --only 資 --keep 明5
+          if ($first -ne 0) { exit $first }
 
       - name: ブラウザ版の画面の確かめ(本物の exe と Chromium)
         if: (success() || failure()) && steps.build.outcome == 'success'

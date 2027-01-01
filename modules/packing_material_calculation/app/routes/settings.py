@@ -284,7 +284,7 @@ def _field_view(field: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _about() -> dict[str, Any]:
+def about(mode: str, port: int) -> dict[str, Any]:
     """このアプリ自身の素性。
 
     **版は `config/app.json` の `version` ただ1つが出どころ**で、帯の
@@ -297,8 +297,6 @@ def _about() -> dict[str, Any]:
     # 【統合版】ポートとアプリ本体は**統合アプリのもの**を出す。機能の config/app.json の
     # ポートは使われない(統合アプリが決める)ので、出すと「8740 (設定は 8733)」と
     # 繰り上がったように見えていた。版・アプリID・設定ファイルは機能のもの
-    mode = str(conf().get("MODE", ""))
-    port = int(conf().get("PORT", 0) or 0)
     return {
         "display_name": app_config.display_name(),
         "version": app_config.version(),
@@ -306,7 +304,7 @@ def _about() -> dict[str, Any]:
         "app_id": app_config.app_id(),
         "mode": mode,
         "port": port,
-        "actual_port": int(conf().get("PORT", 0) or 0),
+        "actual_port": port,
         "python": sys.version.split()[0],
         "python_exe": sys.executable,
         "app_root": str(_integrated_app_config.APP_ROOT),
@@ -322,7 +320,7 @@ def _about() -> dict[str, Any]:
 def _view(conn) -> dict[str, Any]:
     worker = user_settings.get_worker()
     return {
-        "about": _about(),
+        "about": about(str(conf().get("MODE", "")), int(conf().get("PORT", 0) or 0)),
         "fields": [_field_view(f) for f in FIELDS],
         # 置き場所の枠(統合 1.2.30)。画面はこれで描く
         "groups": [_group_view(g, data_sync.last_import(conn)) for g in GROUPS],

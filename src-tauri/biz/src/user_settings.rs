@@ -98,7 +98,15 @@ impl UserSettings {
 
     /// 消して既定へ戻す。無ければ書かない
     pub fn clear(&self, key: &str) -> bool {
-        self.change(|data| data.shift_remove(key).is_some())
+        let mut had = false;
+        let done = self.change(|data| {
+            had = data.shift_remove(key).is_some();
+            had
+        });
+        if done && had && self.kind == Kind::Material {
+            log::info(self.name(), &format!("設定を既定へ戻しました: {key}"));
+        }
+        done
     }
 
     /// `edit` が false なら書かない

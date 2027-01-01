@@ -45,3 +45,10 @@ def reset() -> CalcState:
     with _lock:
         _state = CalcState()
     return _state
+
+
+def keep(state: CalcState) -> None:
+    """作業状態を入れ替える(止めたときの控えから戻す・持ち主が Rust のときの写し)。"""
+    global _state
+    with _lock:
+        _state = state

@@ -34,9 +34,10 @@ fn to_json(value: V) -> Result<V, minijinja::Error> {
     Ok(V::from_safe_string(out))
 }
 
-fn environment() -> Environment<'static> {
+/// その機能のテンプレート(Python と同じもの)を読む
+pub fn environment(module: &str) -> Environment<'static> {
     let mut env = Environment::new();
-    let folder = config::app_root().join("modules/packing_details/app/templates");
+    let folder = config::app_root().join("modules").join(module).join("app/templates");
     env.set_loader(move |name| Ok(coil_biz::pyos::read_text(&folder.join(name)).ok()));
     env.set_formatter(manual::write_escaped);
     env.add_filter("tojson", to_json);
@@ -44,7 +45,7 @@ fn environment() -> Environment<'static> {
 }
 
 pub fn page(req: &Req) -> Reply {
-    static ENV: LazyLock<Environment<'static>> = LazyLock::new(environment);
+    static ENV: LazyLock<Environment<'static>> = LazyLock::new(|| environment("packing_details"));
     let conn = local(&req.facts);
     let known = &req.facts["details"];
     let fact = |k: &str| known[k].as_str().unwrap_or("").to_string();

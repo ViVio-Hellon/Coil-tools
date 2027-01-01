@@ -13,7 +13,7 @@ class Owner(unittest.TestCase):
         self.told = []
         for p in (mock.patch.object(rust_link, "_tell", lambda ev, **kw: self.told.append((ev, kw))),
                   mock.patch.object(rust_link, "_facts_kept", None),
-                  mock.patch.dict(os.environ, {"COIL_PACKING_TOOLS_RUST_PARTS": "統1,明1,明2,明3,明4,明5,ペ1,ペ3,ペ4"}),
+                  mock.patch.dict(os.environ, {"COIL_PACKING_TOOLS_RUST_PARTS": "統1,明1,明2,明3,明4,明5,ペ1,ペ3,ペ4,資2,資3,資4"}),
                   mock.patch.object(local_settings, "get", return_value=None),
                   mock.patch.object(app_config, "load", return_value={})):
             p.start()
@@ -123,6 +123,20 @@ class Owner(unittest.TestCase):
         for back, together in ((["ペ1"], {"ペ1", "ペ3", "ペ4"}), (["ペ3"], {"ペ3", "ペ4"}), (["ペ4"], {"ペ3", "ペ4"})):
             with mock.patch.object(local_settings, "get", return_value=back):
                 self.assertEqual(set(rust_link.kept()), together)
+
+    def test_資材計算は_3つとも一緒に戻す(self):
+        for back in ("資2", "資3", "資4"):
+            with mock.patch.object(local_settings, "get", return_value=[back]):
+                self.assertEqual(sorted(rust_link.kept()), sorted(["資2", "資3", "資4"]))
+                self.assertFalse(rust_link.owns("資2") or rust_link.owns("資3") or rust_link.owns("資4"))
+
+    def test_梱包資材マスタの見比べは1つだけ(self):
+        from common import auto_refresh
+        from modules.packing_material_calculation.coil_tool import data_sync
+        with mock.patch.object(data_sync, "is_importing") as python:
+            auto_refresh.refresh_material()
+            python.assert_not_called()
+        self.assertEqual([kw["what"] for _ev, kw in self.told], ["material.refresh"])
 
 
 if __name__ == "__main__":

@@ -12,6 +12,7 @@ import time
 
 from flask import Blueprint, current_app, jsonify, redirect, request
 
+from common import rust_link
 from modules.packing_material_calculation.coil_tool import app_config, boot_screen, idle_exit
 from modules.packing_material_calculation.coil_tool.logging_utils import get_logger
 
@@ -108,6 +109,8 @@ def alive():
         else:
             watch.beat(hidden=hidden, keep_leaving=hidden is True)
 
+    if rust_link.owns("資2"):          # 画面の持ち主は外枠(Rust)。済ませた答えが添えてある
+        return jsonify(ok=True, own=request.headers.get("X-Screen-Holds") != "0")
     if closing:
         # 閉じたなら符牒を返す。**自分が持っているときだけ**手放すので、
         # 取り上げられた古い画面が閉じても、新しい画面は巻き添えにならない

@@ -48,22 +48,28 @@ def set_shutdown_hook(func) -> None:
 
 def busy() -> bool:
     """取り込み・書き戻しが走っている間は、途中で止めると DB が中途半端に残る。"""
-    from .coil_tool import jobs
-    return bool(jobs.get_registry().busy_labels())
+    return bool(busy_labels())
 
 
 def busy_labels() -> list[str]:
+    from common import rust_link
+    if rust_link.owns("資4"):                  # 取り込みは Rust がしている。始めと終わりだけ知っている
+        return ["起動時の自動取り込み"] if importing() else []
     from .coil_tool import jobs
     return list(jobs.get_registry().busy_labels())
 
 
 #: 起動時の自動取り込みのジョブ
 _boot_job = None
+#: 起動時の取り込みを Rust に頼んでいる間
+_boot_rust = False
+#: Rust に頼んだ取り込みを見限るまで(秒)。知らせが来なくても「取り込み中」のまま残さない
+BOOT_GIVE_UP_SEC = 1800
 
 
 def importing() -> bool:
     """起動時の取り込みがまだ続いているか(統合画面の帯)。"""
-    return _boot_job is not None and _boot_job.is_running
+    return _boot_rust or (_boot_job is not None and _boot_job.is_running)
 
 
 def has_copy() -> bool:
@@ -84,6 +90,8 @@ def initialize(report) -> Optional[threading.Event]:
     背景で取り込みを始めたら、それが終わった(または上限を過ぎた)ときに
     立つ `Event` を返す。始めなければ `None`。
     """
+    from common import rust_link
+
     from .coil_tool import config, db
     from .coil_tool.logging_utils import get_logger
 
@@ -99,10 +107,14 @@ def initialize(report) -> Optional[threading.Event]:
             log.info("%s", moved)
         # 配布設定があれば、**取り込みより先に**読む ── 置き場所が入っている
         # ので、読む前に取り込むと既定の場所を見る。移し替えのあとに読む
-        from .coil_tool import distribution
-        loaded = distribution.apply_on_start()
-        if loaded.applied:
-            log.info("配布設定を読み込みました: %s", ", ".join(loaded.applied))
+        if rust_link.owns("資4"):              # この PC の設定に書くのは Rust。終わってから先へ進む
+            if not rust_link.kick_and_wait("material.distribution", 30):
+                log.warning("配布設定を読み終わらないので、先へ進みます")
+        else:
+            from .coil_tool import distribution
+            loaded = distribution.apply_on_start()
+            if loaded.applied:
+                log.info("配布設定を読み込みました: %s", ", ".join(loaded.applied))
 
         def prepare() -> None:
             with db.connect() as conn:
@@ -117,10 +129,42 @@ def initialize(report) -> Optional[threading.Event]:
         report.error(f"{LABEL}: 初期化に失敗しました: {exc}")
         return None
 
+    if rust_link.owns("資4"):
+        return _start_rust_import(report, log)
+
     # 取り込み元の自己診断。**結果はログに残す。**
     _diagnose_sources(log)
 
     return _start_auto_import(report, log)
+
+
+def _start_rust_import(report, log) -> Optional[threading.Event]:
+    """診断と起動時の取り込みを Rust に頼む。取り込む設定なら、終わった(か上限を過ぎた)ときに立つ印を返す。"""
+    global _boot_rust
+    from common import rust_link
+
+    from .coil_tool import config, user_settings
+
+    if not user_settings.get(config.KEY_AUTO_IMPORT, config.AUTO_IMPORT_DEFAULT):
+        log.info("起動時の自動取り込みは設定でOFFになっています")
+        rust_link.kick("material.boot")        # 診断だけ
+        return None
+
+    done, _boot_rust = threading.Event(), True
+
+    def watch() -> None:
+        global _boot_rust
+        ended = rust_link.kick_and_wait("material.boot", IMPORT_WAIT_LIMIT_SEC)
+        if not ended:
+            log.warning("取り込みが %s秒 で終わらないので、先に画面を開きます", IMPORT_WAIT_LIMIT_SEC)
+        done.set()
+        if not ended:
+            rust_link.wait("material.boot", BOOT_GIVE_UP_SEC)
+        _boot_rust = False
+
+    report.stage(f"{LABEL}: 取り込み中", "import")
+    threading.Thread(target=watch, name="material-ready-watch", daemon=True).start()
+    return done
 
 
 def _diagnose_sources(log) -> None:

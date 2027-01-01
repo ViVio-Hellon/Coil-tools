@@ -2,11 +2,15 @@
 
 use std::collections::BTreeSet;
 
+use serde_json::{json, Map, Value as J};
+
+use crate::pyjson::py_str;
 use crate::pynum::Value;
 use crate::sqlite_toolkit::Row;
 use crate::vba;
 
 // 色 ── どの決まりで決まったか(現場が見て判断に使う)
+pub const FLAGS: [&str; 7] = [FLAG_WEIGHT, FLAG_COUNT, FLAG_HEIGHT, FLAG_SPEC, FLAG_NO_SINGLE, FLAG_SINGLE_SPLIT, FLAG_SPACER_DIFFERS];
 pub const FLAG_WEIGHT: &str = "weight";
 pub const FLAG_COUNT: &str = "count";
 pub const FLAG_HEIGHT: &str = "height";
@@ -50,6 +54,13 @@ text_struct! {
         受注番号, 受注材質, 受注調質, 受注板厚, 受注板幅, 用途コード, 用途名, 包装仕様NO, 納入先名称, 取引先名称,
         製品単重, 梱包単位_重量, 梱包単位_枚数, コイル外径_MAX, コイル外径_目標, コイル外径_MIN, コイル内径_目標,
         工場用コメント, 営業納期, 比重, 梱包コード, 出荷日,
+    }
+}
+
+text_struct! {
+    /// チェックリストの1行(文字のまま)
+    ChecklistRow {
+        依頼日, LotNo, 用途名, パレット種類, 台数, 営業納期, コイル間, リプラ長さ, リプラ本数, リプラサイズ, 緩衝材, 依頼者, 入荷日,
     }
 }
 
@@ -125,6 +136,42 @@ pub struct CalcState {
 }
 
 impl CalcState {
+    /// 控え・Python に渡す形(Python の `dataclasses.asdict` と同じ欄)
+    pub fn to_json(&self) -> J {
+        let texts = |all: Vec<(&'static str, &str)>| all.into_iter().map(|(k, v)| (k.to_string(), J::from(v))).collect::<Map<_, _>>();
+        let mut out = texts(self.r.fields());
+        out.extend(texts(vec![("LOT", &self.LOT), ("検入数", &self.検入数), ("外径", &self.外径), ("単重再計算", &self.単重再計算), ("世代", &self.世代)]));
+        out.insert("order".into(), texts(self.order.fields()).into());
+        out.insert("候補".into(), json!(self.候補));
+        out.insert("flags".into(), json!(self.flags));
+        out.insert("messages".into(), json!(self.messages));
+        out.into()
+    }
+    /// 控えから作り直す。**知らない欄は捨てる**(版が変わっても読める)
+    pub fn from_json(v: &J) -> Self {
+        let mut out = Self::default();
+        let list = |v: &J| v.as_array().into_iter().flatten().map(py_str).collect::<Vec<_>>();
+        for (k, v) in v.as_object().into_iter().flatten() {
+            match k.as_str() {
+                "order" => v.as_object().into_iter().flatten().for_each(|(k, v)| {
+                    out.order.set(k, py_str(v));
+                }),
+                "候補" => out.候補 = list(v),
+                "messages" => out.messages = list(v),
+                "flags" => out.flags = FLAGS.into_iter().filter(|f| list(v).iter().any(|x| x == f)).collect(),
+                "LOT" => out.LOT = py_str(v),
+                "検入数" => out.検入数 = py_str(v),
+                "外径" => out.外径 = py_str(v),
+                "単重再計算" => out.単重再計算 = py_str(v),
+                "世代" => out.世代 = py_str(v),
+                name => {
+                    out.r.set(name, py_str(v));
+                }
+            }
+        }
+        out
+    }
+
     pub fn mark(&mut self, flag: &'static str) {
         self.flags.insert(flag);
     }

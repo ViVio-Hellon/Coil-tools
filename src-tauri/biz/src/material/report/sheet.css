@@ -1,0 +1,47 @@
+
+body { font-family: "Meiryo UI", "Meiryo", "Yu Gothic UI", sans-serif; }
+table.form, table.form th, table.form td { font-weight: normal; }
+table.form th, table.form td { border: 0; padding: 0 1.2mm; vertical-align: middle;
+                                white-space: nowrap; overflow: hidden; }
+table.form th { background: none; }
+
+/* 1〜3行目: 見出し。「発注票」は枠なし、提出日付/依頼者だけ C・D列で囲む */
+table.form tr.r1 td { height: 32.4pt; }
+table.form tr.r2 th { height: 13.2pt; font-size: 9.6pt;
+                       text-align: center; border: 1px solid #000; }
+table.form tr.r3 td { height: 45.0pt; }
+table.form td.title { font-size: 20.8pt; text-align: left; }
+table.form td.date, table.form td.name {
+  text-align: center; border-left: 1px solid #000; border-right: 1px solid #000;
+  border-top: 1px solid #000; }
+table.form td.date { font-size: 12.8pt; }
+table.form td.name { font-size: 17.6pt; }
+
+/* 4行目: 種類 | 角サイズ。**太線で囲む**(ﾘﾌﾟﾗと角サイズのあいだも太線) */
+table.form tr.kindrow td { height: 34.8pt; text-align: center;
+                            border-top: 2px solid #000; border-bottom: 2px solid #000; }
+table.form td.kind { font-size: 17.6pt; border-left: 2px solid #000; }
+table.form td.size { font-size: 24.0pt; border-left: 2px solid #000;
+                      border-right: 2px solid #000; }
+
+/* 5〜16行目: 明細 */
+table.form tr.item td { height: 31.2pt; border-bottom: 1px solid #000; }
+table.form td.len  { border-left: 1px solid #000; border-right: 1px solid #000;
+                      font-size: 17.6pt; text-align: right; }
+table.form td.lot  { font-size: 9.6pt; text-align: left; }
+table.form td.qty  { font-size: 17.6pt; text-align: right; }
+table.form td.unit { border-right: 1px solid #000; font-size: 9.6pt;
+                      text-align: center; }
+
+@media print {
+  /* 切り取り線は**表の高さだけ**(1行目の上から16行目の下まで)。
+     E列ぶん表から離す(原紙 E=2.75 / A〜E=75.75 ≒ 3.6%) */
+  .sheet--half { height: auto; align-items: stretch; }
+  .sheet--half .slip { padding-right: 1.8%; }   /* 紙の幅に対して。票の 3.6% */
+  .cut { border-left: 1px solid #000; }
+  .cut::before { content: none; }
+}
+@media screen {
+  /* 画面の見本も印刷と同じ寸法で。線は票の右の縁(表の高さだけ) */
+  .sheet--half .slip { padding-right: 1.8%; border-right: 1px solid #000; }
+}

@@ -533,7 +533,7 @@ dependencies = [
 
 [[package]]
 name = "coil-biz"
-version = "1.4.4"
+version = "1.4.5"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -543,6 +543,7 @@ dependencies = [
  "regex",
  "rusqlite",
  "serde_json",
+ "sha1",
  "sha2",
  "unicode-normalization",
  "uuid",
@@ -550,7 +551,7 @@ dependencies = [
 
 [[package]]
 name = "coil-core"
-version = "1.4.4"
+version = "1.4.5"
 dependencies = [
  "axum",
  "chrono",
@@ -568,7 +569,7 @@ dependencies = [
 
 [[package]]
 name = "coil-packing-tools-desktop"
-version = "1.4.4"
+version = "1.4.5"
 dependencies = [
  "coil-core",
  "tauri",

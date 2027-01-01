@@ -110,7 +110,7 @@ pub(crate) fn select(
     Ok(out)
 }
 
-fn utf8(b: &[u8]) -> Option<String> {
+pub(crate) fn utf8(b: &[u8]) -> Option<String> {
     std::str::from_utf8(b).ok().map(str::to_string)
 }
 

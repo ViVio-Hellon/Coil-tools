@@ -113,6 +113,8 @@ pub struct Bridge {
     shell: Shell,
     /// 終わり始めた(候補を変えて起こし直さない)
     closing: AtomicBool,
+    /// 起動の準備(取り込み・配布設定)が済んだ
+    ready: AtomicBool,
     statics: Mutex<StaticMap>,
     /// Rust に切り替えた機能が使う、変わらない値(`common/rust_link.facts`)
     facts: Mutex<Option<Arc<Value>>>,
@@ -139,6 +141,7 @@ impl Bridge {
             on_event: Mutex::new(None),
             shell,
             closing: AtomicBool::new(false),
+            ready: AtomicBool::new(false),
             statics: Mutex::new(Vec::new()),
             facts: Mutex::new(None),
             on_kick: Mutex::new(None),
@@ -177,6 +180,10 @@ impl Bridge {
 
     pub fn python(&self) -> String {
         self.state.lock().unwrap().python.clone()
+    }
+
+    pub fn is_ready(&self) -> bool {
+        self.ready.load(Ordering::SeqCst)
     }
 
     /// 静的ファイルの置き場所(まだ教わっていなければ空 = Python に任せる)
@@ -452,7 +459,10 @@ impl Bridge {
                 }
             }
             "stage" => self.tell(Event::Stage(head["text"].as_str().unwrap_or("").to_string())),
-            "ready" => self.tell(Event::Ready),
+            "ready" => {
+                self.ready.store(true, Ordering::SeqCst);
+                self.tell(Event::Ready);
+            }
             "state" => self.tell(Event::Left(
                 head["left"]
                     .as_array()

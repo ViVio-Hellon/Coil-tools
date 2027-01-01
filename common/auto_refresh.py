@@ -64,6 +64,9 @@ def refresh_details() -> list[str]:
 
 def refresh_material() -> list[str]:
     """資材計算: マスタ(小さい表)と仕掛台帳を、変わっていれば取り込み直す。取り込み直した表の名前を返す。"""
+    if rust_link.owns("資4"):                  # 手元の表の持ち主は Rust。見比べも取り込みも Rust がする
+        rust_link.kick("material.refresh")
+        return []
     from modules.packing_material_calculation.coil_tool import data_sync, db
 
     if data_sync.is_importing():

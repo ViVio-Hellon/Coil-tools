@@ -1,0 +1,21 @@
+
+<script>
+(function () {
+  var avail = __AVAIL__ * 96 / 25.4 - 2;   // 刷れる高さ(px)。端数のぶん 2px 控える
+  function fit() {
+    document.querySelectorAll(".sheet--fit .fit").forEach(function (n) {
+      n.style.zoom = "";
+      for (var i = 0; i < 3; i++) {          // 縮めると折り返しが減るので詰め直す
+        var h = n.getBoundingClientRect().height;
+        var z = parseFloat(n.style.zoom || "1");
+        if (h <= avail) break;
+        n.style.zoom = String(z * avail / h);
+      }
+    });
+  }
+  fit();
+  window.addEventListener("load", fit);
+  window.addEventListener("beforeprint", fit);
+  document.addEventListener("input", fit);
+}());
+</script>

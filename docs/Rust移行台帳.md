@@ -55,6 +55,7 @@
 | 明5 | 設定の画面・右上の文字・管理者パスワードの変更・梱包明細の配布設定・作業の記録を書く(1.4.2・2026-12-31) | `features/details_settings.rs`・`biz/src/details.rs` `shared_store.rs` `qa_mark.rs` `work_record.rs` `distribution.rs` `admin_password.rs` `edit_history.rs` |
 | ペ1 | 資材重量のマスタ管理の画面と、資材マスタの編集履歴の仕掛け(1.4.3・2026-12-31)。`features/pena_master.rs` は、画面だけ Python に戻したときに使う | `features/pena_master.rs`・`biz/src/pena/master_admin.rs` `material_repo.rs` `access_bridge.rs` |
 | ペ2・ペ3・ペ4 | ペナラベルの残り全部: 画面・計算・ラベル・全サイズ・印刷ビュー・記録・診断・設定・位置合わせ・配布設定(1.4.4・2026-12-31) | `features/pena.rs`(受け渡し)・`biz/src/pena/`(`api` `pages` `pages_admin` `workflow` `all_size` `screen_guard` `store` `settings` `distribution` `record` `coil_outer` ほか)・`biz/src/lot_lookup.rs` |
+| 資2・資3・資4 | 資材計算の全部: 取り込み・リボン・計算・チェックリスト・発注票・帳票・印刷・マスタ管理・設定・担当者・配布設定(1.4.5・2026-12-31) | `features/material.rs`(受け渡し)・`biz/src/material/`(`api` `data_sync` `jobs` `lot` `checklist` `order_sheet` `reports` `report/` `master_admin` `settings` `staff` `door` `distribution` ほか) |
 
 **切り替えた道の確かめ方**: `python tools/rust_routes.py`。同じ exe を「設定で Python に戻した形」と「Rust の形」で同時に起こし、
 同じ要求を送って、応答の全部の文字・書き出したファイル・ログの行を比べる(Linux と Windows の Actions で毎回)。
@@ -72,7 +73,7 @@ Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力�
 | 土3 | `sqlite_toolkit` `db_recover` `record_file` `pyjson` | 5f10e51 | 記録 3,405・JSON と CSV 3,010・手元DB 28 | ― |
 | 土4 | `logs` `incidents` `log_distribution` `pyos` | deee3aa | 行と記録の文 725・置き場所と片付け 84・配布設定 720 | 画面の道(`/log` ほか)。**Windows で Python と Rust が同時に同じログへ足しても行が欠けないかの確かめ** |
 | 土5 | `local_settings` `user_settings` `admin_password` `shared_settings` | deee3aa | 設定 205・照合 90・共有の読み 264 | ―(書く側は 明5 で移した。`shared_store`) |
-| 資1 | `material` | 8b87c18 | 計算 68,567・受注 38・**VBA の実績 28** | ―(VBA の実績で、まだ書き写していない行が 3) |
+| 資1 | `material` | 8b87c18 | 計算 68,567・受注 38・**VBA の実績 28** | ―(1.4.5 でつないだ。VBA の実績で、まだ書き写していない行が 3) |
 | ペ2 | `pena`(`material_table` `tare_calc` `list_calc` `barcode39` `label_*` `size_*` `tare_figure`) | 1.4.3 | 見本 7種(11 MB)と、前からある風袋の見本 4,200 | ―(1.4.4 でつないだ) |
 | ペ1 | `pena::material_repo` `pena::access_bridge` | 1.4.3 | マスタ管理 6,344・読み方と CSV 20,000 あまり | ―(1.4.4 でつないだ) |
 
@@ -94,16 +95,7 @@ Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力�
 
 ### ペナラベル
 
-ペ1〜ペ4 は全部切り替えずみ(上の「済んでいるもの」)。
-
-### 資材計算
-
-| 番号 | 中身 | 道(`/material` の下) | Python の元 | 状態の持ち主 | 見本 | 重さ |
-|---|---|---|---|---|---|---|
-| 資1 | 員数の計算の中身(パレット・リプラ・緩衝材・特例・バリ揃え) | なし(部品) | `calc_service.py` `pallet_service.py` `ripla_service.py` `stack_service.py` `special_rules.py` `burr_split.py` `outer_condition.py` | なし | **`test_vba照合`(VBA の実績との照合)**・`test_calc_chain` `test_ripla` | 中 |
-| 資2 | 取り込み・リボンの鮮度 | `api/ribbon*` `api/settings/import` | `data_sync.py` `jobs.py` `import_specs.py` | 手元DB の台帳・マスタの表 | `test_import_duplicates` `test_stale` `test_schema_contract` | 大 |
-| 資3 | 作業(計算 → チェックリスト → 発注票)と帳票 | `calc` `checklist` `order` `report/*` `api/calc*` `api/checklist*` `api/order*` `api/screen*` | `lot_service.py` `checklist_service.py` `order_sheet_service.py` `order_history.py` `reports.py` `printing.py` | **メモリ**(計算・発注票)と手元DB | `test_checklist_and_order` `test_web_flow` `test_printing_margin` | 大 |
-| 資4 | マスタ管理・設定・担当者 | `settings` `api/master/*` `api/settings*` | `master_admin.py` `staff.py` `admin_session.py` `settings.py` | 共有の資材マスタ・設定 JSON | `test_web_master` `test_web_settings` `test_staff` | 中 |
+梱包明細・ペナラベル・資材計算は全部切り替えずみ(上の「済んでいるもの」)。
 
 ### 統合画面と、最後に残るもの
 
@@ -190,8 +182,16 @@ Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力�
 | 2026-12-31 | ペ3・ペ4 | 見つけたこと(Python も同じ動きにそろえた): 番号の欄に数でない文字が届くと、処理の失敗(エラー番号つき)になる。画面のボタンからは起きない |
 | 2026-12-31 | ペ3・ペ4 | 比べていない所(画面からは起きない): 文字の欄に入れ子の値、数の欄に無限大・非数が届いたときの、失敗の言い方 |
 | 2026-12-31 | ペ4 | 共有へ書くもの(サイズを足す)の試験: 共有が切れている間は断る・ほかのプログラムが掴んでいる間は15秒待って断る・同じ物を2回送ると2回目は断る(`rust_routes.py`)。Python の版の PC と Rust の版の PC が同時に10個ずつ足しても、台紙の番号が重ならない(Windows) |
+| 2026-12-31 | 資2〜資4 | **1つの版(1.4.5)にまとめた。** 作業状態・画面の持ち主・手元DB・この PC の設定を共に使うので、分けると同じ物を Python と Rust の2つが書く。戻すときも3つ一緒 |
+| 2026-12-31 | 資2〜資4 | 計算と発注票の作業はメモリにあり、持ち主は Rust。管理者以外停止モードで強制に止めるときの控えは、まだ Python が書く(統2 まで)。Rust は作業が変わるたびに写しを番号付きで渡し、起動のときに受け取って戻す。強制で止める→起こす→戻る、を2回続けて確かめた |
+| 2026-12-31 | 資2〜資4 | 起動のときの準備(手元DB・配布設定・取り込み)は Rust がし、Python は終わるまで待つ。15分おきの見比べは、Python が合図だけを出す(梱包明細と同じ) |
+| 2026-12-31 | 資4 | 共有の梱包資材マスタへ書く試験(`rust_routes.py`。使い捨てのDBだけ): 共有が切れている間・ほかのプログラムが掴んでいる間は断り、戻ったら通る・同じ物を2回送る・**Python の版の PC と Rust の版の PC が同じマスタへ同時に10回ずつ**(全部残る) |
+| 2026-12-31 | 資2〜資4 | 比べ方: 1,558件の要求で、応答の全部の文字・手元DB とマスタの全部の行・設定・配布設定・ログの行を並べて比べる。資2・資3 の応答は見本(`tools/golden_routes/`)にも固めた |
+| 2026-12-31 | 資2 | 見つけたこと(直していない・Python も同じ): 起動のときの自動の取り込みの進み(`cache/jobs.json` の文)に、終わった数でなく「全部の数」が入る。受け取る側の順番の取り違え。画面の帯には出ない |
+| 2026-12-31 | 明5 | 直した(1.4.4 のあと): Windows でフォルダを作れないときの理由の文が Python と違った(番号と、途中の道)。Windows の Actions の並べ比べで見つかった |
+| 2026-12-31 | (試験) | 見つけて直した: 試験の道具が、Python の版と Rust の版で同じ「作業の記録の控え」のフォルダを使うことがあった。世界ごとに分けた(製品の動きは変わらない) |
 
-**Rust から Python にたずねているもの**(`common/rust_link.py`。撤1 までに無くす): ログの行・エラーの記録・CSV の書き出し先・管理者パスワードが既定のままか・`settings.json` への書き込み・配布用フォルダを作る・コイル外径を引く仕掛ファイルの場所(資材計算の設定)・置き場所と版(起動のとき1回)
+**Rust から Python にたずねているもの**(`common/rust_link.py`。撤1 までに無くす): ログの行・エラーの記録・CSV の書き出し先・管理者パスワードが既定のままか・`settings.json` への書き込み・配布用フォルダを作る・資材計算の作業の控え(停止のとき)・コイル外径を引く仕掛ファイルの場所(資材計算を Python に戻したときだけ)・置き場所と版(起動のとき1回)
 
 ### 実機待ち
 
@@ -201,7 +201,8 @@ Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力�
 梱包明細の一連の作業(本物の台帳・共有の履歴・印刷)が前と同じか /
 本物の共有で、右上の文字・管理者パスワードを変えて、ほかのラインに届くか /
 資材重量のマスタ管理で直した値が、ほかのラインの計算に届くか /
-ペナラベルの一連の作業(本物の資材マスタ・ACE・ロット引き・ラベルの印刷の位置)が前と同じか
+ペナラベルの一連の作業(本物の資材マスタ・ACE・ロット引き・ラベルの印刷の位置)が前と同じか /
+資材計算の一連の作業(本物の台帳・マスタ・チェックリストと発注票の印刷・マスタ管理)が前と同じか
 
 ## 8. Python の処理に戻す方法
 
@@ -210,6 +211,6 @@ Python の答えを見本(`src-tauri/biz/tests/golden`)にして、同じ入力�
 - この PC だけ: 統合アプリの設定ファイル(`settings.json`)に `"python_features": ["戻す区切りの名前"]` を書く
 - 配る全部の PC: `config/app.json` に同じ項目を書いて配る
 
-明2 か 明3 を戻すと明4 も、明4 を戻すと明5 も一緒に戻ります。ペ3 と ペ4 は一緒に、ペ1 を戻すと ペ3・ペ4 も一緒に戻ります。確かめるときは `python tools/e2e_scenarios.py --python 明2,明4` のように、戻した形で通し試験を流せます。
+明2 か 明3 を戻すと明4 も、明4 を戻すと明5 も一緒に戻ります。ペ3 と ペ4 は一緒に、ペ1 を戻すと ペ3・ペ4 も一緒に戻ります。資2・資3・資4 は3つ一緒に戻ります。確かめるときは `python tools/e2e_scenarios.py --python 明2,明4` のように、戻した形で通し試験を流せます。
 
 名前は3章の「済んでいるもの」に書きます。`["all"]` なら全部戻ります。

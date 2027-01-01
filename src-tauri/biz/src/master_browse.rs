@@ -269,7 +269,7 @@ fn select(db: &Reader, table: &str, cond: &Cond, order: &Order, limit: Option<us
 }
 
 /// 画面へ返す1マス。JSON に載らない値(バイナリ・無限大)は文字にする
-fn cell(value: &Value) -> J {
+pub(crate) fn cell(value: &Value) -> J {
     match value {
         Value::Null => J::Null,
         Value::Bool(b) => json!(b),

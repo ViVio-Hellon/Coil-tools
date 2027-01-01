@@ -73,6 +73,10 @@ def _material_state() -> Optional[dict]:
     state = session.get()
     if not str(getattr(state, "LOT", "") or "").strip():
         return None
+    return material_dict(state)
+
+
+def material_dict(state: Any) -> dict:
     data = dataclasses.asdict(state)
     data["flags"] = sorted(data.get("flags") or [])
     return data
@@ -257,7 +261,10 @@ def _restore_material(data: dict, when: str) -> tuple[str, bool]:
     except (TypeError, ValueError) as exc:
         log.warning("資材計算の作業の控えを戻せませんでした: %s", exc)
         return f"{when} に管理者の停止で保存できなかった{label}を戻せませんでした(控えが読めません)。", True
-    with session._lock:
-        session._state = state
+    session.keep(state)
+    from common import rust_link
+    if rust_link.owns("資2") and not rust_link.kick_and_wait("material.restore", 30):      # 作業の持ち主は Rust。渡し終わるまで待つ
+        return (f"{when} に管理者の停止で保存できなかった{label}の控えがありますが、まだ戻せていません"
+                "(次の起動でもう一度ためします)。", False)
     return (f"{when} に管理者の停止で保存できなかった{label}を戻しました(まだチェックリストへ積んでいません)。"
             "資材計算の画面で確かめてください。要らなければ「はじめから」で消してください。", True)

@@ -1,0 +1,57 @@
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: "Meiryo UI", "Yu Gothic UI", sans-serif; color: #000; }
+.sheet { page-break-after: always; }
+.sheet:last-child { page-break-after: auto; }
+/* 紙を半分に切って使うとき。**左半分に収める**(右半分は空白)。
+   左右の余白は同じなので、刷る面の 50% は**紙そのものの真ん中**に
+   あたる(A4横なら 297mm の 148.5mm)。そこに縦の切り取り線が来る。
+   切り取った1枚は A5縦(148.5 × 210mm)。 */
+.sheet--half { display: flex; height: 100%; }
+.sheet--half .slip { width: 50%; flex: none; overflow: hidden; }
+/* 切り取り線。ここをハサミで縦に切る */
+.cut {
+  border-left: 1px dashed #888;
+  position: relative; width: 0; flex: none;
+}
+.cut::before {
+  content: "✂"; position: absolute; top: 0; left: -0.45em;
+  font-size: 9pt; color: #888; background: #fff; padding: 2px 0;
+}
+table.form { width: 100%; border-collapse: collapse; table-layout: fixed; }
+table.form th, table.form td { border: 1px solid #000; padding: 2px 4px; }
+table.form th { background: #f0f0f0; font-weight: bold; }
+.right { text-align: right; }
+.center { text-align: center; }
+.big { font-size: 28pt; font-weight: bold; }
+@media screen {
+  body { background: #e5e7eb; padding: 12px; }
+  .sheet { background: #fff; margin: 0 auto 12px;
+           box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+  /* 縮めて1枚に収める帳票も、紙の寸法で見せる(縮み具合が紙と同じになる) */
+  .sheet--fit { width: __W__mm; min-height: __H__mm; }
+  /* 半分に切る帳票は、画面でも**紙1枚の姿**で見せる(A4横・左半分に票・
+     右半分は白紙)。縦に並べて伸ばすと「下にもう1枚ある」ように見えるため。
+     切り取り線は票の右の縁に引く(表の高さだけ ── 印刷と同じ) */
+  .sheet--half { width: __W__mm; min-height: __H__mm; align-items: flex-start; }
+  .sheet--half .slip { border-right: 1px dashed #888; }
+  .cut { display: none; }
+  .screen-only { margin: 0 auto 12px; max-width: 900px; color: #374151;
+                 font-size: 12px; }
+  .sheet-no { max-width: __W__mm; margin: 0 auto 4px; font-weight: bold; }
+}
+@media print { .screen-only { display: none; } }
+/* 画面の上の「印刷する」(0.2.9。現場の指摘: 発注票のプレビューに印刷するボタンを)。
+   紙には出さない。**並べ方(display: flex)は画面のときだけ** ── 外に書くと、後ろにある
+   ぶん上の `.screen-only { display: none }` に勝ち、紙にボタンが刷られていた(0.2.11 で直した。
+   実ブラウザで印刷のときの見え方を確かめて分かった) */
+@media screen { .printbar { display: flex; align-items: center; gap: 12px; } }
+@media print { .printbar { display: none !important; } }
+.printbar button { font: inherit; font-size: 14px; font-weight: bold; padding: 6px 22px;
+  border: 1px solid #1e5aa8; border-radius: 6px; background: #1f63b8; color: #fff;
+  cursor: pointer; }
+.printbar button:hover { background: #2470cc; }
+.printbar button.close { background: #fff; color: #1f2937; border-color: #9ca3af; font-weight: normal; }
+.printbar button.close:hover { background: #f3f4f6; }
+.printbar .close-note { color: #b45309; }

@@ -19,6 +19,7 @@ mod details_work;
 mod docs;
 mod html;
 mod manual;
+mod material;
 mod pena;
 mod pena_master;
 mod theme;
@@ -126,6 +127,8 @@ enum Guard {
     Paper,
     /// ペナラベルの API(断りの形が違う。画面の持ち主は、書く口だけがそれぞれ確かめる)
     Pena,
+    /// 資材計算の API と帳票(断りの形が違う)
+    Material,
 }
 
 struct Route {
@@ -145,9 +148,9 @@ fn always(_: &Req) -> bool {
 }
 
 /// 切り替えた区切り(Python に「持ち主は Rust」と知らせる)
-pub const PARTS: &[&str] = &["統1", "明1", "明2", "明3", "明4", "明5", "ペ1", "ペ3", "ペ4"];
+pub const PARTS: &[&str] = &["統1", "明1", "明2", "明3", "明4", "明5", "ペ1", "ペ3", "ペ4", "資2", "資3", "資4"];
 
-static TABLE: [Route; 47] = [
+static TABLE: [Route; 50] = [
     Route { part: "統1", get: Some(manual::page), post: None, guard: Guard::Open, path: manual::is_path, when: always },
     Route { part: "統1", get: Some(theme::state), post: Some(theme::save), guard: Guard::Open, path: |p| p == "/api/theme", when: always },
     Route { part: "明1", get: Some(docs::page), post: None, guard: Guard::Open, path: docs::is_path, when: always },
@@ -236,6 +239,10 @@ static TABLE: [Route; 47] = [
     Route { part: "ペ3", get: Some(pena::page), post: None, guard: Guard::Open, path: pena::is_page, when: always },
     Route { part: "ペ3", get: None, post: Some(pena::post_elsewhere), guard: Guard::Open, path: pena::is_page, when: always },
     Route { part: "ペ1", get: Some(pena_master::answer), post: Some(pena_master::answer), guard: Guard::Pena, path: pena_master::is_path, when: always },
+    // 資2(計算)・資3(チェックリストと発注票)・資4(設定とマスタ管理)は、作業状態と手元DB を共に使うので1つの行で持つ
+    Route { part: "資2", get: Some(material::page), post: None, guard: Guard::Open, path: material::is_page, when: always },
+    Route { part: "資3", get: Some(material::report), post: None, guard: Guard::Material, path: material::is_report, when: material::known },
+    Route { part: "資4", get: Some(material::api), post: Some(material::api), guard: Guard::Material, path: material::is_api, when: material::known },
 ];
 
 /// ログの行をログの持ち主(Python)に頼み、裏の仕事の合図を受ける
@@ -249,6 +256,7 @@ pub fn install(bridge: &Arc<Bridge>) {
         "details.refresh" => details_import::refresh(&weak),
         "pena.boot" => pena::boot(&weak),
         "pena.start" => pena_master::start(&weak),
+        what if what.starts_with("material.") => material::on_kick(&weak, what),
         _ => {
             if let Some(gap) = what.strip_prefix("details.wake:") {
                 details_screen::note_wake(gap.parse().unwrap_or(0.0));
@@ -273,8 +281,19 @@ pub fn ours(facts: &Value, part: &str) -> bool {
 pub fn before_python(bridge: &Arc<Bridge>, via: Via, method: &str, path: &str, query: &str, headers: &mut Vec<(String, String)>, body: &[u8]) -> Option<Reply> {
     const HOLDS: &str = "X-Screen-Holds";
     headers.retain(|(k, _)| !k.eq_ignore_ascii_case(HOLDS));
-    let facts = bridge.facts().filter(|f| ours(f, "明4"))?;
-    let path = percent_decode(path).filter(|p| p.starts_with("/details/api/") && p != "/details/api/health")?;
+    let facts = bridge.facts()?;
+    let path = percent_decode(path)?;
+    if path == "/material/api/alive" && method == "POST" && ours(&facts, "資2") {
+        let holds = {
+            let req = Req { bridge, via, post: true, path, facts, args: query::parse(query), headers, body };
+            req.same_origin().then(|| material::alive(&req))
+        }?;
+        headers.push((HOLDS.into(), if holds { "1" } else { "0" }.into()));
+        return None;
+    }
+    if !path.starts_with("/details/api/") || path == "/details/api/health" || !ours(&facts, "明4") {
+        return None;
+    }
     let mut holds = None;
     {
         let req = Req { bridge, via, post: method == "POST", path, facts, args: query::parse(query), headers, body };
@@ -376,6 +395,9 @@ fn guard(req: &Req, kind: Guard) -> Option<Reply> {
             None
         };
     }
+    if kind == Guard::Material {
+        return material::guard(req);
+    }
     if !req.same_origin() {
         log::warn("meisai.app", &format!("別オリジンからの要求を拒否: {site} {}", req.path));
         return Some(refuse(403, "cross_origin", "別のページからは利用できません"));
@@ -412,7 +434,7 @@ fn trail(method: &str, req: &Req, query: &str, reply: &Reply, started: Instant) 
         if ["error_id", "errorId"].iter().any(|k| body[*k].as_str().is_some_and(|id| !id.is_empty())) {
             return;                                   // エラーの記録に、もう書いてある
         }
-        let shown = body["message"].as_str().or(body["error"]["message"].as_str()).unwrap_or("");
+        let shown = body["message"].as_str().filter(|m| !m.is_empty()).or(body["error"]["message"].as_str()).unwrap_or("");
         let shown: String = shown.chars().take(300).collect();
         if !shown.is_empty() || reply.status >= 500 {
             let shown = if shown.is_empty() { "(文言なし)" } else { &shown };
@@ -459,7 +481,6 @@ pub fn static_of(base: &str, folder: &str, version: &str, name: &str) -> String 
 
 #[cfg(test)]
 mod tests {
-    use super::*;
 
     #[test]
     fn 問い合わせの文字を分ける() {

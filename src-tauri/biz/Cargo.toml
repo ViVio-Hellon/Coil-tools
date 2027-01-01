@@ -2,7 +2,7 @@
 # 同じ答えかは、Python の答えを固めた見本(tests/golden)と比べて確かめる
 [package]
 name = "coil-biz"
-version = "1.4.4"
+version = "1.4.5"
 edition = "2021"
 publish = false
 
@@ -22,6 +22,7 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 # float_roundtrip: 小数を1の位まで正しく読む
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 sha2 = "0.10"
+sha1 = "0.10"
 unicode-normalization = "0.1"
 # 履歴の送信ID(Python の uuid4 と同じ形)
 uuid = { version = "1", features = ["v4"] }

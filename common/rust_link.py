@@ -47,6 +47,10 @@ def kept() -> List[str]:
     # どちらかを戻すなら一緒に戻す。マスタ管理(ペ1)は画面の中の1枚なので、そちらを戻すときも同じ
     if {"ペ1", "ペ3", "ペ4"} & set(out):
         out += [part for part in ("ペ3", "ペ4") if part not in out]
+    # 資材計算の計算(資2)・チェックリストと発注票(資3)・設定(資4)は、作業状態・画面の持ち主・手元DB・
+    # この PC の設定を共に使う。どれかを戻すなら3つとも戻す
+    if {"資2", "資3", "資4"} & set(out):
+        out += [part for part in ("資2", "資3", "資4") if part not in out]
     return out
 
 
@@ -77,6 +81,11 @@ def kick_and_wait(what: str, seconds: float) -> bool:
     done = _waiting[what] = threading.Event()
     kick(what)
     return done.wait(seconds)
+
+
+def wait(what: str, seconds: float) -> bool:
+    """前に頼んだものの終わりを、もう少し待つ。"""
+    return _waiting[what].wait(seconds)
 
 
 def facts(app) -> dict:
@@ -121,6 +130,27 @@ def facts(app) -> dict:
             "node": platform.node(),
         },
         "pena": _pena_facts(app),
+        "material": _material_facts(app),
+    }
+
+
+def _material_facts(app) -> dict:
+    """資材計算の置き場所・版・既定(変わらない値)。設定の中身は Rust が自分で読む。"""
+    from modules.packing_material_calculation.app.routes import settings
+    from modules.packing_material_calculation.coil_tool import app_config as material_app
+    from modules.packing_material_calculation.coil_tool import config, distribution, modes
+
+    from . import app_config, dist_settings
+    real = app_config.real_location
+    return {
+        "app_root": str(app_config.APP_ROOT), "db": real(config.DB_PATH), "user_config": real(config.USER_CONFIG_PATH),
+        "cache": real(material_app.local_dir("cache")), "master_dir": str(config.DEFAULT_MASTER_DB_DIR), "master_db": config.MATERIAL_DB_NAME,
+        "lot_dir": str(config.DEFAULT_LOT_DB_DIR), "lot_dir2": str(config.DEFAULT_LOT_DB_DIR_FALLBACK or ""),
+        "lot_files": list(config.LOT_DB_FILES.items()), "konpo_dir": str(config.DEFAULT_KONPO_DB_DIR), "konpo_file": config.KONPO_DB_FILE,
+        "workers": list(config.WORKERS), "spec_url": config.URL_HOSO_SHIYOSHO, "auto_import": bool(config.AUTO_IMPORT_DEFAULT),
+        "node": platform.node(), "display_name": material_app.display_name(), "version": material_app.version(),
+        "distribution": str(distribution.DIR), "distribution_shown": dist_settings.where(distribution.DIR),
+        "about": settings.about(modes.MAIN, int(app.config.get("PORT") or 0)),
     }
 
 
@@ -263,11 +293,46 @@ def _pena_master_changed(_body: dict) -> dict:
 
 
 def _pena_results(_body: dict) -> dict:
-    """コイル外径を引く仕掛ファイルの場所(資材計算の設定。資材計算が Rust に移るまで Python が持ち主)。"""
+    """コイル外径を引く仕掛ファイルの場所(資材計算の設定。資2〜資4 を Python に戻したときだけ)。"""
     from modules.packing_material_calculation.coil_tool import config
     dirs = config.lot_db_dirs()
     return {"first": [str(config.konpo_db_dir()), config.konpo_db_file()],
             "second": [str(dirs[1]), config.ls4_db2_file()] if len(dirs) > 1 else None}
+
+
+_state_lock = threading.Lock()
+_state_no = 0
+
+
+def _material_state(body: dict) -> dict:
+    """資材計算の作業状態が変わった。**写しだけ**を持つ(強制で止めるときの控え `stop_keep` が読む)。"""
+    from modules.packing_material_calculation.app import session
+
+    from . import stop_keep
+    with _state_lock:                             # 頼みは並んで届く。古いほうがあとから来たら捨てる
+        global _state_no
+        if int(body["no"]) > _state_no:
+            _state_no = int(body["no"])
+            session.keep(stop_keep.build_material_state(body["state"]))
+    return {}
+
+
+def _material_kept_state(_body: dict) -> dict:
+    """前に止めたときの控えから戻した作業状態。"""
+    from modules.packing_material_calculation.app import session
+
+    from . import stop_keep
+    return stop_keep.material_dict(session.get())
+
+
+def _material_password(body: dict) -> dict:
+    """管理者パスワード(明5 を Python に戻したときだけ)。`current` があれば変える。無ければ、変えてあるかと控えの場所だけ。"""
+    from modules.packing_details.meisai import shared_settings
+    from modules.packing_material_calculation.coil_tool import admin_password
+    if "current" not in body:
+        return {"custom": admin_password.is_custom(), "place": str(shared_settings.shared_path())}
+    done = admin_password.change(*(str(body.get(k, "")) for k in ("current", "new", "confirm")))
+    return {"ok": done.ok, "reason": done.reason, "message": done.message}
 
 
 def _pena_dist_build(body: dict) -> dict:
@@ -348,6 +413,9 @@ ASKS: Dict[str, Callable[[dict], Any]] = {
     "pena.dist_build": _pena_dist_build,
     "pena.stop": _pena_stop,
     "pena.incident": _pena_incident,
+    "material.state": _material_state,
+    "material.kept_state": _material_kept_state,
+    "material.password": _material_password,
     "save_setting": _save_setting,
 }
 

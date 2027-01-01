@@ -199,3 +199,6 @@ pub fn program_rule_notes(spec_no: &str, size: &str, outer_table: bool) -> Vec<S
     }
     notes
 }
+pub fn rule_tag(notes: &str) -> String {
+    format!("この品番はプログラムの規則が優先されます({notes})")
+}

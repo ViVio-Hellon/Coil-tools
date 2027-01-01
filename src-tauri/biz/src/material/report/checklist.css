@@ -1,0 +1,5 @@
+
+table.form { font-size: 10pt; }
+table.form th, table.form td { height: 30px; vertical-align: middle; }
+table.form td { white-space: pre-line; }
+h1.title { font-size: 16pt; text-align: center; margin: 4px 0 8px; }

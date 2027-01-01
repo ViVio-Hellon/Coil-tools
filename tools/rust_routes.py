@@ -26,12 +26,14 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "scripts")]
 import exe_shell  # noqa: E402
 from desktop_smoke import isolated_env  # noqa: E402
 
+APP_SCREEN = "b1"
 GOLDEN = ROOT / "tools" / "golden_routes"
 SCREEN = "くらべる画面".encode().hex()
 def TODAY() -> str:
@@ -179,7 +181,7 @@ def steps() -> list:
 
     out += [get("明1", browse, before=broken), post("明1", export, {"table": "品"}),
             get("明1", browse, before=lambda w: (w / "details" / "user_config.json").write_text("{壊れ", encoding="utf-8"))]
-    return out + history_steps(setting) + import_steps() + work_steps() + setting_steps(setting) + pena_steps() + pena_screen_steps() + pena_setting_steps()
+    return out + history_steps(setting) + import_steps() + work_steps() + setting_steps(setting) + pena_steps() + pena_screen_steps() + pena_setting_steps() + material_steps()
 
 
 # ------------------------------------------------------------------ 明2 履歴・記録
@@ -1125,6 +1127,340 @@ def pena_setting_steps() -> list:
     return out
 
 
+# ------------------------------------------------------------------ 資2・資3・資4 資材計算
+#: 資材計算の取り込み元(照合データの規則・受注と、作り物の名簿)。中身は1回だけ組む
+MADE: dict = {}
+STAFF = [("1", "試一", "A班", "甲", "しいち", "機側"), ("2", "試二", "A班", "乙", "しに", "機側"), ("3", "試三", "B班", "丙", "しさん", "機側"), ("4", "試四", "B班", "丁", "しよん", "事務"),
+         ("5", "", "", "", "", "機側"), ("6", "試一", "B班", "戊", "しいち", "機側")]
+
+
+#: 実績の形式(LS4LOT 以外の名前)で、外径と検入数に要る列
+BOX_COIL = ("ﾛｯﾄ番号", "BOX実績_作業開始_日付", "BOX実績_ｺｲﾙ内径", "BOX実績_ｺｲﾙ肉厚", "BOX実績_枚本数")
+
+
+def material_tables() -> dict:
+    """表の名前 → (取り込み元の列, 行)"""
+    if not MADE:
+        sys.path.insert(0, str(ROOT))
+        with mock.patch.dict(os.environ):       # この部品は置き場所の環境変数を書き換える。試験の世界へ漏らさない
+            import rust_golden
+        from modules.packing_material_calculation.coil_tool import import_specs
+        conn = rust_golden.material_db()
+        for name, spec in {**import_specs.MASTER_IMPORT_SPECS, **import_specs.LOT_IMPORT_SPECS}.items():
+            rows = conn.execute(f"SELECT {', '.join(chr(34) + c[0] + chr(34) for c in spec)} FROM {name} ORDER BY rowid").fetchall()
+            MADE[name] = ([c[1] for c in spec], STAFF if name == "班員名簿" else [tuple(r) for r in rows])
+        conn.close()
+    return MADE
+
+
+def material_master(path, *, without=(), change=None, mtime=MTIME) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.unlink(missing_ok=True)
+    conn = sqlite3.connect(path)
+    for name in ("包装仕様", "パレット", "リプラサイズ", "班員名簿"):
+        columns, rows = material_tables()[name]
+        if name in without:
+            continue
+        kind = lambda c: "REAL" if name in ("パレット", "リプラサイズ") and c not in ("種類", "新記号", "長さ") else "TEXT"        # noqa: E731
+        conn.execute(f'CREATE TABLE "{name}" ("ID" INTEGER PRIMARY KEY, {", ".join(f"{chr(34)}{c}{chr(34)} {kind(c)}" for c in columns)})')
+        conn.executemany(f'INSERT INTO "{name}" VALUES (NULL, {", ".join("?" * len(columns))})', rows)
+    for sql in change or ():
+        conn.execute(sql)
+    conn.commit()
+    conn.close()
+    os.utime(path, (mtime, mtime))
+
+
+def material_lots(folder, *, hiki=None, odr=None, mtime=MTIME) -> None:
+    for name, file, rows in (("仕掛引当", "SIKAHIKI", hiki), ("仕掛受注", "SIKAODR", odr)):
+        columns, given = material_tables()[name]
+        source(folder / f"{file}.sqlite3", columns, given if rows is None else rows, mtime=mtime)
+
+
+def material_start(world) -> None:
+    material_master(world / "material" / "master" / "梱包資材マスタ.sqlite3")
+    material_lots(world / "material" / "lot")
+
+
+MASTER_FILE = Path("material") / "master" / "梱包資材マスタ.sqlite3"
+LOT_FOLDER = Path("material") / "lot"
+
+
+def material_sql(world, sql, *params, path=MASTER_FILE) -> None:
+    conn = sqlite3.connect(world / path, timeout=30)
+    with conn:
+        conn.execute(sql, params)
+    conn.close()
+
+
+def material_steps() -> list:
+    api, out = "/material/api/", []
+
+    def do(path, body=None, part="資2", **kw):
+        out.append(post(part, api + path, {} if body is None else body, **kw))
+
+    def see(path, part="資2", **kw):
+        out.append(get(part, api + path, **kw))
+
+    def pages(**kw):
+        for name in ("calc", "checklist", "order", "settings"):
+            out.append(get("資2", "/material/" + name, live=True, **kw))
+            kw = {}
+    lots, orders = material_tables()["仕掛引当"][1], material_tables()["仕掛受注"][1]
+    want = {"LOT": lots[0][0]}
+
+    # 画面の受付(合言葉は要らない)
+    for body in ({}, {"screen": ""}, {"screen": APP_SCREEN}, {"screen": APP_SCREEN}, {"screen": "other"}, {"screen": "other", "takeover": True}, {"screen": APP_SCREEN, "takeover": 1}):
+        do("screen/claim", body, live=True)
+    see("screen", live=True)
+    see("screen", query={"screen": APP_SCREEN}, live=True)
+    see("screen", query={"screen": "other"}, live=True)
+    for headers in ({"X-App-Screen": "other"}, {"X-App-Screen": ""}, NO, BAD, CROSS):
+        do("calc/lot", want, headers=headers, live=True)
+        see("calc", headers=headers, live=True)
+        see("settings", headers=headers, live=True, part="資4")
+        out.append(get("資3", "/material/report/checklist", headers=headers, live=True))
+    do("screen/release", {"screen": "other"}, live=True)
+    for body in ({"screen": APP_SCREEN}, {"screen": APP_SCREEN, "hidden": True}, {"screen": APP_SCREEN, "hidden": False}, {"screen": "other"}, {}):
+        out.append(post("資2", api + "alive", body, live=True, ours=False))
+    out += [get("資2", p, live=True, ours=False) for p in ("/material/", "/material/無い", api + "無い", "/material/calc/")]
+    out += [Step("資2", "GET", api + p, live=True, ours=False) for p in ("calc/lot", "checklist/add")]
+    pages()
+
+    # 計算: 名簿に無い・形の違う入力から
+    see("calc")
+    for body in ({}, {"LOT": ""}, {"LOT": "無いロット"}, {"LOT": 5}, {"LOT": None}, {"LOT": f"　{want['LOT'].lower()} "}, want):
+        do("calc/lot", body)
+    for body in ({}, {"受注番号": ""}, {"受注番号": "無い"}, {"受注番号": f" {lots[0][1]} "}):
+        do("calc/order", body)
+    do("calc/run")
+    for body in ({"検入数": "x"}, {"検入数": "2.5"}, {"検入数": "0"}, {"検入数": "-3"}, {"検入数": " 12 "}, {"検入数": 12}, {"外径": "980"}, {"外径": "980.000"}, {"外径": "１００"}, {"外径": ""},
+                 {"外径": "900.5", "積数": "3"}, {"積数": "2.5"}, {"積数": "x"}, {"積数": ""}, {"検入数": "1e2"}, {"検入数": None}, {"検入数": True}, {}):
+        do("calc/input", body)
+    do("calc/weight")
+    do("calc/clear")
+    do("calc/weight")
+    do("calc/run")
+    do("calc/restack")
+    do("calc/burr", {"上本数": "1", "下本数": "2"})
+    # 全部の受注を、いくつかの検入数・外径・積数で
+    for n, (lot_no, order_no, *_) in enumerate(lots):
+        order = next(o for o in orders if o[0] == order_no) if any(o[0] == order_no for o in orders) else None
+        do("calc/lot", {"LOT": lot_no})
+        do("calc/order", {"受注番号": order_no})
+        do("calc/run")
+        for count, outer in (("1", ""), ("7", "950"), ("24", str(order[13] if order else 900)), ("61", "1100.25"), ("3", "2500"))[: 5 if n % 3 == 0 else 3]:
+            do("calc/input", {"検入数": count, "外径": outer} if outer else {"検入数": count})
+            do("calc/run")
+            do("calc/weight")
+            for stack in ("2", "5")[: 1 + n % 2]:
+                do("calc/input", {"積数": stack})
+                do("calc/restack")
+            do("calc/burr", {"上本数": "1", "下本数": "2"})
+            do("calc/burr/transfer", {"上本数": 2, "下本数": "2"})
+        do("calc/input", {"検入数": "8"})                         # 計算の結果が消える
+
+    # チェックリスト
+    def add(body=None, **kw):
+        do("checklist/add", body, part="資3", live=True, **kw)
+
+    def one(n, count="24", outer="980"):
+        do("calc/lot", {"LOT": lots[n][0]})
+        do("calc/order", {"受注番号": lots[n][1]})
+        do("calc/input", {"検入数": count, "外径": outer})
+        do("calc/run")
+    see("checklist", part="資3")
+    add()
+    one(3)
+    add()                                                          # 担当者が決まっていない
+    do("order/build", part="資3")
+    for body in ({"worker": "無い人"}, {"worker": "試四"}, {"line": "無い"}, {"worker": "試一"}, {"line": "LS4"}, {"auto_import": False}, {"auto_import": 1}, {}, {"無い": 1}, {"line": None}, {"worker": None}, {"worker": "試二"}):
+        do("settings", body, part="資4", live=True)
+    for body in ({"行番号": "x"}, {"行番号": 0}, {"行番号": 16}, {"行番号": "3"}, {"行番号": None, "サイズ確定": True}, {}, {"行番号": 3, "サイズ確定": "1"}):
+        add(body)
+    for n in range(4, 20):
+        one(n, "13" if n % 2 else "48", "1010" if n % 3 else "860")
+        add({"サイズ確定": n % 4 == 0})
+    see("checklist", part="資3", live=True)
+    pages()
+    report = lambda name, **kw: out.append(get("資3", f"/material/report/{name}", live=True, **kw))        # noqa: E731
+    report("checklist")
+    report("order")
+    see("order", part="資3", live=True)
+    do("order/commit", part="資3", live=True)
+    for body in ({}, {"LOTで分ける": True}, {"確認済み": True}, {"LOTで分ける": False}, {"確認済み": 1, "LOTで分ける": "x"}):
+        do("order/build", body, part="資3", live=True)
+        report("order")
+    do("order/commit", part="資3", live=True)
+    do("order/commit", part="資3", live=True)
+    see("order", part="資3", live=True)
+    see("order/history", part="資3", live=True)
+    for body in ({}, {"確認済み": True}):                           # 2週間以内の重なり
+        do("order/build", body, part="資3", live=True)
+    for body in ({}, {"行番号": "x"}, {"行番号": 3}, {"行番号": "5"}, {"行番号": 99}):
+        do("checklist/clear-row", body, part="資3", live=True)
+    report("order")
+    do("order/build", part="資3", live=True)
+    out.append(get("資3", "/material/report/order", live=True, before=lambda w: material_sql(w, "DELETE FROM 発注チェックリスト WHERE 行番号 = 1", path=Path("material") / "coil_tool.db")))
+    see("order", part="資3", live=True)
+    do("order/build", part="資3", live=True)
+    out.append(post("資3", api + "order/commit", {}, live=True, before=lambda w: material_sql(w, "DELETE FROM 発注チェックリスト WHERE 行番号 = 2", path=Path("material") / "coil_tool.db")))
+    add()
+    do("checklist/clear", part="資3", live=True)
+    see("checklist", part="資3")
+    do("order/build", part="資3", live=True)
+    report("checklist")
+    pages()
+
+    # 取り込み元が変わる: 小さい表はその場で取り込み直す・台帳は知らせるだけ・計算のあとに変わったら積まない
+    one(3)
+    see("ribbon", part="資4", live=True, before=lambda w: material_master(w / MASTER_FILE, change=["UPDATE 包装仕様 SET 緩衝材 = ''", "UPDATE 班員名簿 SET 担当ライン = '機側' WHERE ID = 4"], mtime=MTIME + 1))
+    add()
+    do("calc/run", live=True)
+    add()
+    out.append(post("資2", api + "calc/run", {}, live=True, before=lambda w: material_lots(w / LOT_FOLDER, hiki=lots[:20], odr=[o for o in orders if o[0] != lots[3][1]], mtime=MTIME + 2)))
+    see("ribbon", part="資4", live=True)
+    pages()
+    do("ribbon/import-lot", part="資4", live=True)
+    do("calc/run", live=True)                                      # 受注が無くなった
+    do("calc/order", {"受注番号": lots[3][1]}, live=True)
+    see("ribbon", part="資4", live=True)
+    do("calc/lot", {"LOT": lots[25][0]}, live=True)
+    out.append(post("資4", api + "ribbon/import-lot", {}, live=True, before=lambda w: material_lots(w / LOT_FOLDER, odr=[(o[0], *o[1:3], 3.5, *o[4:]) for o in orders], mtime=MTIME + 3)))
+    one(5)
+    out.append(post("資2", api + "calc/run", {}, live=True, before=lambda w: (material_lots(w / LOT_FOLDER, mtime=MTIME + 4), time.sleep(0.1))))
+    do("ribbon/import-lot", part="資4", live=True)
+    do("calc/run", live=True)
+
+    # 設定: 見る・確かめる・置き場所
+    def put(path, body=None, **kw):
+        do("settings" + path, body, part="資4", live=True, **kw)
+    see("settings", part="資4", live=True)
+    path_keys = ("master_db_dir", "lot_db_dir", "lot_db_dir_2", "lot_db2_file_hiki", "lot_db2_file_odr", "konpo_db_dir", "konpo_db_file", "lot_db2_file_ls4")
+    put("/probe")
+    for value in ("", "<W>/material/master", "<W>/material/lot", "<W>/無い", "<W>/material/master/梱包資材マスタ.sqlite3", "SIKAHIKI", "a/b", "名前?.db", "LS4LOT", "実績_LS4", "data", "<W>/local", None, 5):
+        put("/probe", {k: value for k in path_keys})
+    put("/probe", {"lot_db_dir_2": "<W>/material/lot", "lot_db2_file_hiki": "SIKAHIKI", "lot_db2_file_odr": "SIKAHIKI.sqlite3", "lot_db2_file_ls4": "SIKAODR"})
+    for path, body in (("", {"master_db_dir": "x"}), ("/group", {"group": "master"}), ("/group", {"group": "無い"}), ("/group", {}), ("/group/reset", {"group": "lot"}), ("/group/reset", {}), ("/reset", {"key": "lot_db_dir"}),
+                       ("/reset", {"key": "line"}), ("/distribution/export", {"items": []}), ("/distribution/reapply", {}), ("/distribution/remove", {}), ("/group", {"group": "lot", "values": [1]})):
+        put(path, body)                                            # 認証の前
+
+    # マスタ管理の認証
+    def master(path, body=None, **kw):
+        do("master/" + path, body, part="資4", live=True, **kw)
+
+    def browse(**query):
+        see("master/browse", part="資4", live=True, query=query)
+    see("master/auth/state", part="資4", live=True)
+    browse(table="包装仕様")
+    master("row/save", {"table": "包装仕様", "key": 1, "values": {"緩衝材": "HB"}})
+    for body in ({}, {"password": "違う"}, {"password": PW}, {"close": True}, {"password": PW}):
+        master("auth", body)
+    browse()
+    for table in ("包装仕様", "パレット", "リプラサイズ", "班員名簿", "パレット種類_外径条件", "無い表"):
+        browse(table=table)
+        browse(table=table, q="1", sort="ID", sort_dir="desc")
+        browse(table=table, sort="種類", sort_dir="asc")
+    browse(table="包装仕様", q="1C1%")
+    browse(table="包装仕様", q="ｲｽﾞ", sort="無い列")
+    spec, pallet, sizes, cond = "包装仕様", "パレット", "リプラサイズ", "パレット種類_外径条件"
+    for body in ({"table": spec, "key": 1, "values": {"緩衝材": "HB", "包装仕様NO": "1C0113"}}, {"table": spec, "key": 1, "values": {}}, {"table": spec, "key": 9999, "values": {"緩衝材": "HB"}},
+                 {"table": spec, "key": 1, "values": {"包装仕様NO": ""}}, {"table": spec, "key": 1, "values": {"無い列": "x"}}, {"table": pallet, "key": 2, "values": {"巾下限": "x"}},
+                 {"table": pallet, "key": 2, "values": {"巾下限": "1,234.5", "巾上限": " 9 "}}, {"table": pallet, "key": "2", "values": {"巾下限": ""}}, {"table": "無い", "key": 1, "values": {"a": 1}},
+                 {"table": spec, "values": {"緩衝材": "HB"}}, {"table": "班員名簿", "key": 1, "values": {"苗字": "x"}}, {"table": spec, "key": 3, "values": {"緩衝材": "同じ"}, "q": "1C01", "sort": "包装仕様NO", "sort_dir": "desc"},
+                 {"table": spec, "key": 2, "values": {"梱包単位_重量": "abc", "下本数": 3, "緩衝材": None}}):
+        master("row/save", body)
+    for body in ({"table": spec, "values": {"包装仕様NO": "9Z0001", "パレット": "スカシ"}}, {"table": spec, "values": {"包装仕様NO": "9Z0001"}}, {"table": spec, "values": {}}, {"table": spec},
+                 {"table": sizes, "values": {"リプラ長さ": "1234", "長さ": "1234"}}, {"table": sizes, "values": {"リプラ長さ": ""}}, {"table": pallet, "values": {"種類": "スカシ", "巾下限": 1, "巾上限": 2, "丈下限": 3, "丈上限": 4, "新記号": "Z", "Ｗ": 5}},
+                 {"table": "無い", "values": {"a": "1"}}, {"table": cond, "values": {"包装仕様No": "x"}}):
+        master("row/add", body)
+    for body in ({"table": sizes, "key": 9}, {"table": sizes, "key": 9}, {"table": sizes}, {"table": "無い", "key": 1}, {"table": spec, "key": "x"}):
+        master("row/delete", body)
+    for table in (spec, "無い", cond, cond):
+        master("table/create", {"table": table})
+    browse(table=cond)
+    for body in ({"包装仕様No": "1C1103", "順番": "1", "外径_以上": "", "外径_以下": "900", "パレット種類": "スカシ"}, {"包装仕様No": "1C1103", "順番": "1.5", "パレット種類": "スカシ"},
+                 {"包装仕様No": "1C1103", "順番": "2", "外径_以上": "900", "外径_以下": "800", "パレット種類": "スカシ"}, {"包装仕様No": "1C1103", "順番": "9", "パレット種類": "無い種類"}, {"包装仕様No": "", "順番": "9"}):
+        master("row/add", {"table": cond, "values": body})
+        master("row/save", {"table": cond, "key": 1, "values": body})
+    pages()
+    for n in (3, 5, 14):
+        one(n)
+    see("ribbon", part="資4", live=True)
+    # 取り込み元を開けない・表が足りない・無い
+    here, off = (lambda w: w / MASTER_FILE), (lambda w: w / "material" / "よけた.sqlite3")
+    out.append(get("資4", api + "master/browse", query={"table": sizes}, live=True, before=lambda w: move(here(w), off(w))))
+    master("row/save", {"table": spec, "key": 1, "values": {"緩衝材": "HB"}})
+    master("table/create", {"table": cond})
+    do("calc/run", live=True)
+    pages(before=lambda w: material_master(here(w), without=("班員名簿", "パレット"), mtime=MTIME + 7))
+    browse(table=pallet)
+    master("row/add", {"table": pallet, "values": {"種類": "x"}})
+    put("/import")
+    put("/group", {"group": "master"}, before=lambda w: (here(w).write_bytes(b"x" * 5000), os.utime(here(w), (MTIME + 8, MTIME + 8))))
+    out.append(post("資4", api + "settings/group", {"group": "master", "values": {"master_db_dir": ""}}, live=True, before=lambda w: (here(w).unlink(), move(off(w), here(w)))))
+
+    # 置き場所を変える・第2パス・実績の形式
+    def second(world):
+        material_lots(world / "第2資材", hiki=[("X0000X1", lots[0][1], "2026-01-02"), (lots[0][0], "上書きしない", "")], odr=[("X-1", *orders[0][1:]), orders[1]])
+        (world / "第2資材" / "別の引当.sqlite3").write_bytes((world / "第2資材" / "SIKAHIKI.sqlite3").read_bytes())
+        source(world / "第2資材" / "実績_LS4.sqlite3", BOX_COIL, [("X0000X1", "2026-10-21 00:01:56", "508", "221.5", "17"), (lots[3][0], "2026-10-20 00:00:00", "508", "200", "9")], table="実績")
+        source(world / "梱包課資材" / "実績_A.sqlite3", BOX_COIL, [(lots[4][0], "2026-10-20 00:00:00", "508", "190.25", "11"), (lots[4][0], "2026-10-21 00:00:00", "508", "x", "12"), (lots[5][0], "読めない", None, "150", "")], table="実績")
+    for path, body in (("/group", {"group": "second", "values": {"lot_db_dir_2": "<W>/第2資材", "lot_db2_file_hiki": "a/b"}}), ("/group", {"group": "second", "values": {"lot_db_dir_2": "<W>/第2資材", "lot_db2_file_hiki": "別の引当", "lot_db2_file_ls4": "実績_LS4"}}),
+                       ("/probe", {"lot_db_dir_2": "<W>/第2資材", "lot_db2_file_ls4": "実績_LS4", "konpo_db_dir": "<W>/梱包課資材", "konpo_db_file": "実績_A"}), ("/group", {"group": "konpo", "values": {"konpo_db_dir": "<W>/梱包課資材", "konpo_db_file": "実績_A"}}),
+                       ("/group", {"group": "lot", "values": {"lot_db_dir": " <W>/material/lot "}}), ("", {"lot_db_dir": "<W>/無い", "lot_db2_file_odr": "x?y"}), ("", {"master_db_dir": "<W>/material/master", "line": "LS4"})):
+        put(path, body, before=second if path == "/group" and "a/b" in str(body) else None)
+        see("settings", part="資4", live=True)
+        see("ribbon", part="資4", live=True)
+    do("calc/lot", {"LOT": "X0000X1"}, live=True)
+    do("calc/order", {"受注番号": lots[0][1]}, live=True)
+    do("calc/run", live=True)
+    for n in (0, 3, 4, 5):
+        one(n, "", "")
+    put("/import")
+    put("/import")
+    # 第1パスに届かない → 第2パスで入れ替えない。無い → 第2パスへ移る
+    put("/import", before=lambda w: (w / LOT_FOLDER).rename(w / "切れた資材"))
+    see("ribbon", part="資4", live=True)
+    put("/import", before=lambda w: ((w / "切れた資材").rename(w / LOT_FOLDER), (w / LOT_FOLDER / "SIKAODR.sqlite3").unlink()))
+    see("settings", part="資4", live=True)
+    pages()
+    put("/import", before=lambda w: source(w / LOT_FOLDER / "SIKAODR.sqlite3", material_tables()["仕掛受注"][0][:8], [o[:8] for o in orders], mtime=MTIME + 9))
+    put("/import", before=lambda w: source(w / LOT_FOLDER / "SIKAODR.sqlite3", material_tables()["仕掛受注"][0][1:], [o[1:] for o in orders], mtime=MTIME + 10))
+    for group in ("second", "konpo", "lot"):
+        put("/group/reset", {"group": group})
+    put("/reset", {"key": "master_db_dir"})
+
+    # 共有のマスタをほかのプログラムが掴んでいるあいだは、直せないと断る。離れたら同じ頼みが通る
+    held: dict = {}
+
+    def hold(world):
+        held[world] = sqlite3.connect(here(world), timeout=30, isolation_level=None)
+        held[world].execute("BEGIN IMMEDIATE")
+    edit = {"table": spec, "key": 1, "values": {"緩衝材": "待ち"}}
+    master("row/save", edit, before=hold)
+    master("row/save", edit, before=lambda w: held.pop(w).close())
+
+    # 配布設定
+    for path, body in (("export", {"items": "x"}), ("export", {"items": []}), ("export", {"items": ["無い"]}), ("export", {"items": ["master_db_dir", "line", "lot_db_dir"]}), ("reapply", {}), ("export", {}), ("remove", {}), ("reapply", {}), ("remove", {})):
+        put("/distribution/" + path, body)
+        see("settings", part="資4", live=True)
+
+    # パスワードを変える(全ライン)。変えたら閉まる
+    for body in ({}, {"current": "違う", "new": "abcd", "confirm": "abcd"}, {"current": PW, "new": "ab", "confirm": "ab"}, {"current": PW, "new": "abcdef", "confirm": "x"}, {"current": PW, "new": PW, "confirm": PW}, {"current": PW, "new": "新しいのA1", "confirm": "新しいのA1"}):
+        master("password", body)
+    see("master/auth/state", part="資4", live=True)
+    master("auth", {"password": PW})
+    master("auth", {"password": "新しいのA1"})
+    master("password", {"current": "新しいのA1", "new": PW, "confirm": PW})
+    do("calc/clear", live=True)
+    do("alive", {"screen": APP_SCREEN, "closing": True}, live=True, ours=False)
+    see("screen", query={"screen": APP_SCREEN}, live=True)
+    do("screen/claim", {"screen": "other"}, live=True)
+    pages()
+    return out
+
+
 def dump_safe(path) -> str:
     try:
         conn = sqlite3.connect(f"file:{urllib.parse.quote(str(path))}?mode=ro", uri=True, timeout=5)
@@ -1164,6 +1500,14 @@ def dump(world) -> str:
         elif sql.startswith("CREATE TABLE"):
             out += [repr(r) for r in conn.execute(f'SELECT rowid, * FROM "{name}" ORDER BY rowid')]
     conn.close()
+    # 資2〜資4 が書くもの: 手元DB の全部の表と、梱包資材マスタ(設定・配布設定は下でまとめて)
+    for path in (world / "material" / "coil_tool.db", world / MASTER_FILE):
+        conn = sqlite3.connect(path)
+        for name, sql in conn.execute("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name").fetchall():
+            out.append(f"{path.name} {name}: {' '.join(sql.split())}")
+            if sql.startswith("CREATE TABLE"):
+                out += [repr(r) for r in conn.execute(f'SELECT rowid, * FROM "{name}" ORDER BY rowid')]
+        conn.close()
     # 明5 が書くもの: 共有のマスタの2つの表・控え・この PC の設定・記録
     master = world / "details" / "share" / "梱包資材マスタ.sqlite3"
     conn = sqlite3.connect(master)
@@ -1194,11 +1538,14 @@ class Side:
         self.world = Path(tempfile.mkdtemp(prefix="cpt-routes-")).resolve()
         (self.world / "local").mkdir()
         (self.world / "local" / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
-        self.env = dict(isolated_env(self.world),
+        self.env = dict(isolated_env(self.world),        # この PC のローカル領域も世界ごとに分ける(作業の記録の控えなど)
+                        LOCALAPPDATA=str(self.world / "localappdata"), XDG_DATA_HOME=str(self.world / "localappdata"),
                         PACKING_DETAILS_EXPORT_DIR=str(self.world / "export"),
                         PACKING_DETAILS_LOT_DB_DIR=str(self.world / "lot"), PACKING_DETAILS_KONPO_DB_DIR=str(self.world / "konpo"),
                         PACKING_DETAILS_ADMIN_PASSWORD=PW)
         master_db(self.world / "details" / "share")
+        material_start(self.world)
+        self.env["COIL_TOOL_KONPO_DB_DIR"] = str(self.world / "material" / "konpo")
         self.env["PPL_MATERIAL_DB"] = str(pena_db(self.world))
         self.run = None
         self.answers: dict = {}
@@ -1224,6 +1571,8 @@ class Side:
         text = re.sub(r"pbkdf2\$\d+\$[\w+/=]+\$[\w+/=]+", "<撹拌>", text)
         # JSON の読み取りの理由は、言語ごとの部品の英語の文(意味は同じ)
         text = re.sub(r"Expecting [\w ]+: line \d+ column \d+ \(char \d+\)|key must be a string at line \d+ column \d+", "<JSON の理由>", text)
+        # いま書いたファイルの更新時刻(作り物の時刻は決まった値なので残る)
+        text = re.sub(r"(?<=\d:)(?:179|18\d|19\d)\d{16}(?=\|)", "<時刻>", text)
         text = re.sub(r"時計確認_\w+", "<時計>", text)
         text = re.sub(rf"(?<!\d){urllib.parse.urlsplit(self.run.url).port}(?!\d)", "<ポート>", text)
         text = re.sub(r'("uptimeSec":)[\d.]+', r"\1<秒>", text)
@@ -1235,7 +1584,7 @@ class Side:
         return re.sub(r"E\d{8}-\d{6}-\w+", "<番号>", text)
 
     def send(self, step: Step) -> dict:
-        headers = {"X-Tool-Token": self.token, "X-Tool-Screen": SCREEN, "Content-Type": "application/json", **step.headers}
+        headers = {"X-Tool-Token": self.token, "X-Tool-Screen": SCREEN, "X-App-Screen": APP_SCREEN, "Content-Type": "application/json", **step.headers}
         data = self.rows(json.dumps(step.body)).encode() if step.method == "POST" else None
         req = urllib.request.Request(self.run.url.rstrip("/") + step.path, data=data, method=step.method,
                                      headers={k: v for k, v in headers.items() if v})
@@ -1357,6 +1706,90 @@ def together_pena() -> list:
     return said
 
 
+def together_material() -> list:
+    """2台(Python の版と Rust の版)が、1つの梱包資材マスタへ同時に書く(資4)。どの変更も残り、同じ行を2度足しても壊れない"""
+    sides = [Side("Python", {"python_features": ["all"]}), Side("Rust", {})]
+    sides[1].env["COIL_TOOL_MASTER_DB_DIR"] = sides[0].env["COIL_TOOL_MASTER_DB_DIR"]
+    said: list = []
+    gate = threading.Barrier(2)
+
+    def work(side, row):
+        try:
+            side.run = exe_shell.Running(side.env, side.world)
+            if side.run.wait_for("ready", "error").get("event") != "ready":
+                raise RuntimeError(f"起動できません: {side.run.events}")
+            side.token = exe_shell.page_token(side.run.url)
+            side.send(post("資4", "/material/api/screen/claim", {"screen": APP_SCREEN}))
+            side.send(post("資4", "/material/api/master/auth", {"password": PW}))
+            gate.wait(timeout=90)
+            for i in range(10):
+                for path, body in (("save", {"key": row, "values": {"緩衝材": f"{side.label}-{i}"}}), ("add", {"values": {"包装仕様NO": f"{side.label}-{i}"}})):
+                    got = side.send(post("資4", f"/material/api/master/row/{path}", {"table": "包装仕様", **body}))
+                    if got["status"] != 200:
+                        said.append(f"{side.label} {i}回目 {path}: {got['status']} {json.loads(got['body']).get('error')}")
+        except Exception as exc:                    # noqa: BLE001
+            said.append(f"{side.label}: {type(exc).__name__}: {exc}")
+        finally:
+            exe_shell.call(side.env, side.world, "--stop", "--force")
+            side.run.proc.wait(timeout=60)
+    threads = [threading.Thread(target=work, args=(side, i)) for i, side in enumerate(sides, 1)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    conn = sqlite3.connect(sides[0].world / MASTER_FILE)
+    names = [r[0] for r in conn.execute("SELECT 包装仕様NO FROM 包装仕様")]
+    last = [r[0] for r in conn.execute("SELECT 緩衝材 FROM 包装仕様 WHERE rowid IN (1, 2) ORDER BY rowid")]
+    fine = conn.execute("PRAGMA integrity_check").fetchone()[0]
+    conn.close()
+    want = [f"{side.label}-{i}" for side in sides for i in range(10)]
+    if any(names.count(n) != 1 for n in want) or last != ["Python-9", "Rust-9"] or fine != "ok":
+        said.append(f"足した行 {[names.count(n) for n in want]}・直した行 {last}・{fine}")
+    for side in sides:
+        shutil.rmtree(side.world, ignore_errors=True)
+    return said
+
+
+def material_kept() -> list:
+    """作業の途中で強制に止める → 次に起こすと、作業がそのまま戻る(資2。作業の持ち主は Rust、控えを書くのは Python)"""
+    said: list = []
+    side = Side("Rust", {})
+    lots = material_tables()["仕掛引当"][1]
+
+    def up():
+        side.run = exe_shell.Running(side.env, side.world)
+        if side.run.wait_for("ready", "error").get("event") != "ready":
+            raise RuntimeError(f"起動できません: {side.run.events}")
+        side.token = exe_shell.page_token(side.run.url)
+        side.send(post("資2", "/material/api/screen/claim", {"screen": APP_SCREEN}))
+
+    def view():
+        return json.loads(side.send(get("資2", "/material/api/calc"))["body"])["view"]
+    try:
+        up()
+        for path, body in (("lot", {"LOT": lots[3][0]}), ("order", {"受注番号": lots[3][1]}), ("input", {"検入数": "24", "外径": "980"}), ("run", {})):
+            side.send(post("資2", "/material/api/calc/" + path, body))
+        before = view()
+        # 控えを書くのは、管理者以外停止モードのときだけ
+        asked = side.world / "material" / "master" / "管理者以外停止" / "コイル梱包ツール" / "お願い.json"
+        asked.parent.mkdir(parents=True, exist_ok=True)
+        for again in (False, True):                 # 戻した控えは外れる(2度目は、また止めたときの控え)
+            asked.write_text(json.dumps({"active": True, "id": "試験", "pc": "試験", "created_at": time.time(), "expires_at": time.time() + 600}), encoding="utf-8")
+            exe_shell.call(side.env, side.world, "--stop", "--force")
+            side.run.proc.wait(timeout=60)
+            asked.unlink(missing_ok=True)
+            up()
+            if view() != before or not before["result"]["台数"]:
+                said.append(f"作業が戻らない({'2度目' if again else '1度目'}): {view()['input']} / {before['input']}")
+    except Exception as exc:                        # noqa: BLE001
+        said.append(f"{type(exc).__name__}: {exc}")
+    finally:
+        exe_shell.call(side.env, side.world, "--stop", "--force")
+        side.run.proc.wait(timeout=60)
+        shutil.rmtree(side.world, ignore_errors=True)
+    return said
+
+
 def together() -> list:
     """2台(Python の版と Rust の版)が、1つの共有へ同時に書く。どちらの変更も失われず、控えとマスタが同じ値で終わる"""
     sides = [Side("Python", {"python_features": ["all"]}), Side("Rust", {})]
@@ -1428,7 +1861,7 @@ def pinned(answer: dict) -> dict:
 
 def log_shape(log: str) -> list:
     """道の行(要求1件ごとの行・断り)の形。時刻・印・掛かった時間を除く。"""
-    rows = re.findall(r"\| (coil_packing_tools\.app|meisai\.\S+|modules\.packing_pena_label\.server|modules\.packing_pena_label\.app\.services\.master_admin) \| (\w+) \| (.*?)(?: \[要求 R-\w+\])?$", log, re.M)
+    rows = re.findall(r"\| (coil_packing_tools\.app|meisai\.\S+|modules\.packing_pena_label\.server|modules\.packing_pena_label\.app\.services\.master_admin|coil_tool\.\S+) \| (\w+) \| (.*?)(?: \[要求 R-\w+\])?$", log, re.M)
     keep = [r for r in rows if r[0] in ("meisai.data_sync", "meisai.import_specs") or re.search(r"^\"|^断り・失敗|^明細の履歴|^共有の履歴|^履歴から|^\[記録\]|^マスタ管理|^画面の色|拒否", r[2]) and "/api/health" not in r[2]]
     return sorted(re.sub(r"[\d.]+(ms|秒\))$|\d{8}-\d{6}", "#", f"{a} {b} {c}") for a, b, c in keep)
 
@@ -1440,7 +1873,8 @@ def main() -> int:
     parser.add_argument("--keep", default="", help="Rust の側でも Python に戻しておく区切り(カンマ区切り。混ざった形の確かめ)")
     parser.add_argument("--show", type=int, default=20, help="違いを何件まで出すか")
     args = parser.parse_args()
-    plan = [s for s in steps() if args.only in ("", s.part) or s.part == "準備"]
+    only = {"": None, "資": ("資2", "資3", "資4")}.get(args.only, (args.only,))        # 資材計算は3つで1つの流れ
+    plan = [s for s in steps() if only is None or s.part in only or s.part == "準備"]
     sides = [Side("Python", {"python_features": ["all"]}), Side("Rust", {"python_features": args.keep.split(",")} if args.keep else {})]
     threads = [threading.Thread(target=side.go, args=(plan,)) for side in sides]
     for t in threads:
@@ -1481,7 +1915,7 @@ def main() -> int:
             bad = "\n     ".join([f"{n}: {first_difference(text(a), text(b))}" for (n, a), (_, b) in zip(old, rows) if a != b][:5]) or "件数が違う"
             print(f"  NG {part} 置いてある見本と Python の答えが違う(計算や画面を直したなら --write): {bad}")
             wrong += 1
-    if args.only in ("", "明2", "明3", "明4", "明5", "ペ1", "ペ3", "ペ4"):
+    if args.only in ("", "明2", "明3", "明4", "明5", "ペ1", "ペ3", "ペ4", "資"):
         if python.dump != rust.dump:
             wrong += 1
             print("  NG 共有・手元の履歴の中身が違う: " + first_difference(python.dump, rust.dump))
@@ -1497,6 +1931,13 @@ def main() -> int:
         for why in together_pena() if os.name == "nt" else []:
             wrong += 1
             print(f"  NG 2台が同時に資材マスタを直す: {why}")
+    if args.only in ("", "資") and not args.keep:
+        for why in material_kept():
+            wrong += 1
+            print(f"  NG 強制で止めたあとに、資材計算の作業が戻る: {why}")
+        for why in together_material():
+            wrong += 1
+            print(f"  NG 2台が同時に梱包資材マスタを直す: {why}")
     a, b = log_shape(python.log), log_shape(rust.log)
     if a != b:
         wrong += 1

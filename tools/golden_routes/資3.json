@@ -1,0 +1,74 @@
+[
+[
+"GET /material/api/checklist",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"ok": true,
+"view": {
+"line": "LS4",
+"max_rows": 15,
+"next_free": 1,
+"rows": [],
+"title": "LS4資材発注管理チェックリスト",
+"used": []
+}
+}
+}
+],
+[
+"POST /material/api/order/build",
+{
+"status": 422,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"message": "担当者を選んでください(帯の担当者欄)",
+"ok": false,
+"reason": "no_worker"
+}
+}
+],
+[
+"GET /material/api/checklist",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"ok": true,
+"view": {
+"line": "LS4",
+"max_rows": 15,
+"next_free": 1,
+"rows": [],
+"title": "LS4資材発注管理チェックリスト",
+"used": []
+}
+}
+}
+]
+]

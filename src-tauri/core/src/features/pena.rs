@@ -1,7 +1,7 @@
 //! ペナラベルの画面とボタンの口(ペ3・ペ4。元: `modules/packing_pena_label/server.py`)。
 //!
 //! 画面と計算は `coil_biz::pena`。ここは受け渡しだけ。状態DB・この端末の設定・配布設定に書くのは、ここだけになる。
-//! まだ Python に聞くのは、資材計算の仕掛パス(資の区切りまで)・ログの場所・配布用フォルダを作ること・止めること
+//! まだ Python に聞くのは、ログの場所・配布用フォルダを作ること・止めること
 
 use std::path::Path;
 use std::sync::{Arc, Mutex, Weak};
@@ -14,7 +14,7 @@ use coil_biz::pena::{html_escape, master_admin};
 use coil_biz::pynum::{digit, strip};
 use serde_json::{json, Map, Value};
 
-use super::{details_import, details_settings, html_reply, json_reply, ours, Reply, Req};
+use super::{details_import, details_settings, html_reply, json_reply, material, ours, Reply, Req};
 use crate::bridge::Bridge;
 
 const LOG: &str = "modules.packing_pena_label.server";
@@ -94,9 +94,12 @@ fn open(bridge: &Arc<Bridge>, facts: &Value) -> Result<Pena, String> {
     let lots = move || {
         let bridge = owner.upgrade().ok_or("止まるところです")?;
         let facts = bridge.facts().ok_or("起動しています")?;
-        let said = bridge.ask_owner("pena.results", &json!({}))?;
-        let place = |v: &Value| (text(&v[0]).into(), text(&v[1]));
-        Ok((details_import::sources(&facts), Results { first: place(&said["first"]), second: said["second"].is_array().then(|| place(&said["second"])), keep: KEEP }))
+        let (first, second) = if ours(&facts, "資4") { material::results(&bridge, &facts) } else {
+            let said = bridge.ask_owner("pena.results", &json!({}))?;
+            let place = |v: &Value| (text(&v[0]).into(), text(&v[1]));
+            (place(&said["first"]), said["second"].is_array().then(|| place(&said["second"])))
+        };
+        Ok((details_import::sources(&facts), Results { first, second, keep: KEEP }))
     };
     Pena::open(place, site, Box::new(Owner(Arc::downgrade(bridge))), Box::new(lots))
 }
