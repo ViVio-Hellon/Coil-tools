@@ -733,7 +733,19 @@ def setting_steps(setting) -> list:
     do("/qa-mark", {"value": "QA-7", "password": new}, before=lambda w: held.pop(w).close())
     hidden = lambda w: w / "details" / "しまった控え"                                 # noqa: E731
     do("/qa-mark", {"value": "控えが無い", "password": new}, before=lambda w: move(control(w), hidden(w)))
-    out.append(get("明5", api + "/share", live=True, before=lambda w: patient(control(w).write_text, "{壊れ", encoding="utf-8")))
+
+    def mirrored(world):
+        """控えをマスタに合わせる仕事は裏で続く。終わる前に次の手を打つと、どちらが後に書くかで結果が変わる"""
+        end = time.monotonic() + 15
+        while time.monotonic() < end:
+            try:
+                if not lock(world).exists() and json.loads(control(world).read_text(encoding="utf-8")).get("qa_mark") == "QA-7":
+                    return
+            except (OSError, ValueError):
+                pass
+            time.sleep(0.05)
+        raise RuntimeError("控えがマスタに合わない")
+    out.append(get("明5", api + "/share", live=True, before=lambda w: (mirrored(w), patient(control(w).write_text, "{壊れ", encoding="utf-8"))))
     do("/qa-mark", {"value": "控えが壊れ", "password": new})
     refuse("/admin-password", {"reset": True, "current": PW}, live=True)
     out.append(get("明5", api + "/share", live=True, before=lambda w: move(hidden(w), control(w))))
