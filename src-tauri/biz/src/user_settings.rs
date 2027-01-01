@@ -12,7 +12,7 @@ use serde_json::{Map, Value as J};
 
 use crate::log;
 use crate::pyjson::{dumps_indent, py_str};
-use crate::pyos::{is_held, read_text, reason, replace_text, write_text};
+use crate::pyos::{is_held, os_error, read_text, replace_text, write_text};
 use crate::source_copy::with_suffix;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,7 +46,7 @@ impl UserSettings {
         let text = match patient(|| read_text(&self.path)) {
             Ok(t) => t,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Map::new()),
-            Err(e) if e.kind() != io::ErrorKind::InvalidData => return Err(format!("設定ファイルを読めません: {}", reason(&e))),
+            Err(e) if e.kind() != io::ErrorKind::InvalidData => return Err(format!("設定ファイルを読めません: {}", os_error(&e, &self.path))),
             Err(_) => "壊れている".into(),              // UTF-8 ではない
         };
         if let Ok(J::Object(o)) = serde_json::from_str(&text) {
@@ -56,8 +56,8 @@ impl UserSettings {
             return Err(format!("設定ファイルを読めません: {}", self.path.display()));
         }
         let aside = with_suffix(&self.path, &format!(".壊れていた_{}", chrono::Local::now().format("%Y%m%d_%H%M%S")));
-        std::fs::rename(&self.path, &aside)
-            .map_err(|e| format!("設定ファイルが壊れていて、退けることもできません: {}", reason(&e)))?;
+        crate::pyos::rename(&self.path, &aside)
+            .map_err(|e| format!("設定ファイルが壊れていて、退けることもできません: {}", os_error(&e, &self.path)))?;
         log::warn(self.name(), &format!("設定ファイルが壊れていたので退けました: {}", aside.display()));
         Ok(Map::new())
     }
@@ -66,7 +66,7 @@ impl UserSettings {
     pub fn load(&self) -> Map<String, J> {
         match patient(|| read_text(&self.path)) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Map::new(),
-            Err(e) => self.unread(&reason(&e)),
+            Err(e) => self.unread(&os_error(&e, &self.path)),
             Ok(text) => match serde_json::from_str(&text) {
                 Ok(J::Object(o)) => o,
                 Ok(_) => Map::new(),
@@ -121,9 +121,9 @@ impl UserSettings {
             let done = if self.kind == Kind::Details {
                 patient(|| replace_text(&self.path, &text))
             } else {
-                self.path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| write_text(&self.path, &text))
+                self.path.parent().map_or(Ok(()), crate::pyos::make_dirs).and_then(|_| write_text(&self.path, &text))
             };
-            done.map_err(|e| format!("書けませんでした: {}", reason(&e)))
+            done.map_err(|e| format!("書けませんでした: {}", os_error(&e, &self.path)))
         };
         run().map_err(|why| log::warn(self.name(), &format!("設定を保存しませんでした: {why}"))).is_ok()
     }

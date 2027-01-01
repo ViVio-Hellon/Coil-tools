@@ -11,7 +11,7 @@ use serde_json::{Map, Value as J};
 use crate::log;
 use crate::pynum::{digit, is_space};
 use crate::pyjson::dumps_indent;
-use crate::pyos::{read_text, reason, replace_text};
+use crate::pyos::{os_error, read_text, replace_text};
 
 pub const KEY_LOG_DIR: &str = "log_dir";
 pub const KEY_LOG_KEEP_DAYS: &str = "log_keep_days";
@@ -29,7 +29,7 @@ pub fn load_strict(path: &Path) -> Result<Settings, String> {
     let text = match read_text(path) {
         Ok(t) => t,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Settings::new()),
-        Err(e) => return Err(fail(reason(&e))),
+        Err(e) => return Err(fail(os_error(&e, path))),
     };
     match serde_json::from_str(&text) {
         Ok(J::Object(o)) => Ok(o),
@@ -55,7 +55,7 @@ pub fn save(path: &Path, key: &str, value: J) -> Result<(), String> {
     } else {
         data.insert(key.into(), value);
     }
-    replace_text(path, &dumps_indent(&J::Object(data), 2)).map_err(|e| reason(&e))
+    replace_text(path, &dumps_indent(&J::Object(data), 2)).map_err(|e| os_error(&e, path))
 }
 
 /// Python の `int(値)`。数にならなければ None

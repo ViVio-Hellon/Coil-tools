@@ -89,7 +89,7 @@ fn applied_at(cfg: &Config) -> String {
 fn mark_applied(cfg: &Config) {
     let path = cfg.local_config_dir().join(APPLIED_NAME);
     let text = crate::pyjson::dumps(&json!({"at": now_db_string()}));
-    if let Err(e) = std::fs::create_dir_all(cfg.local_config_dir()).and_then(|()| write_text(&path, &text)) {
+    if let Err(e) = crate::pyos::makedirs(&cfg.local_config_dir()).and_then(|()| write_text(&path, &text)) {
         log::warn(LOG, &format!("配布設定の読み込み日時を残せません: {}", os_error(&e, &path)));
     }
 }
@@ -157,7 +157,7 @@ pub fn export(cfg: &Config, allowed: bool, keys: &[String]) -> Outcome {
     let readme = readme(&settings, &at, &cfg.place.node);
     // メモ帳でも崩れないよう、行の終わりはいつも CRLF
     let readme = if cfg!(windows) { readme } else { readme.replace('\n', "\r\n") };
-    if let Err(why) = swap_folder(dir, &settings, &at, &cfg.place.node, &readme, os_error) {
+    if let Err(why) = swap_folder(dir, &settings, &at, &cfg.place.node, &readme) {
         return Outcome::no(format!("{} に書けませんでした: {why}", dir.display()), FAILED);
     }
     mark_applied(cfg);
@@ -186,7 +186,7 @@ pub fn remove(cfg: &Config, allowed: bool) -> Outcome {
         return Outcome::no("配布設定を消すには合言葉が要ります。", NEED_PASSWORD);
     }
     let dir = &cfg.place.distribution;
-    if let Err(e) = if dir.exists() { std::fs::remove_dir_all(dir) } else { Ok(()) } {
+    if let Err(e) = if dir.exists() { crate::pyos::remove_tree(dir) } else { Ok(()) } {
         return Outcome::no(format!("消せませんでした: {}", os_error(&e, dir)), FAILED);
     }
     log::info(LOG, "配布設定を消しました");

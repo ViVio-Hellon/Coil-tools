@@ -804,6 +804,9 @@ def setting_steps(setting) -> list:
                    lambda d: d.update(format=2), lambda d: d.update(format=1, settings=[1]), lambda d: d.update(settings={"lot_db_dir": 1})):
         do("/distribution/reapply", {"password": new}, before=lambda w, change=change: edit(w, change))
         out.append(get("明5", api, live=True))
+    out += held_open("明5", api + "/distribution/remove", {"password": new}, ("details", "dist"))
+    if os.name == "nt":
+        do("/distribution/export", {"items": everything, "password": new}, live=True)
     do("/distribution/remove", {"password": new})
     do("/distribution/remove", {"password": new})
     # 既定に戻す
@@ -1125,6 +1128,12 @@ def pena_setting_steps() -> list:
         look()
     for body in ({}, {"password": "違う"}, {"password": PW, "out": "相対/場所"}, {"password": PW, "out": "<アプリ>/dist"}):
         do("settings/distribution/build", body)
+    do("settings/distribution/export", {"password": PW, "items": ["material_db_file", "record_format"]})
+    out += held_open("ペ4", top + "settings/distribution/remove", {"password": PW}, ("pena", "dist"))
+    # 記録の保存先の途中がファイル(作れない)。作業は止めず、理由だけを出す
+    save({"record_dir": "<W>/pena/master.sqlite3/下"})
+    do("label/align", {"mode": "nudge", "dx": 0.5, "password": PW, "screenId": "pa"})
+    look()
     save({"line_name": "消える"})
     do("settings/reset", {"password": PW, "screenId": "pa"})
     look()
@@ -1450,6 +1459,9 @@ def material_steps() -> list:
     for path, body in (("export", {"items": "x"}), ("export", {"items": []}), ("export", {"items": ["無い"]}), ("export", {"items": ["master_db_dir", "line", "lot_db_dir"]}), ("reapply", {}), ("export", {}), ("remove", {}), ("reapply", {}), ("remove", {})):
         put("/distribution/" + path, body)
         see("settings", part="資4", live=True)
+    put("/distribution/export", {"items": ["master_db_dir", "line", "lot_db_dir"]})
+    out += held_open("資4", api + "settings/distribution/remove", {}, ("material", "dist"), headers={"X-App-Screen": APP_SCREEN})
+    put("/distribution/remove")
 
     # パスワードを変える(全ライン)。変えたら閉まる
     for body in ({}, {"current": "違う", "new": "abcd", "confirm": "abcd"}, {"current": PW, "new": "ab", "confirm": "ab"}, {"current": PW, "new": "abcdef", "confirm": "x"}, {"current": PW, "new": PW, "confirm": PW}, {"current": PW, "new": "新しいのA1", "confirm": "新しいのA1"}):
@@ -1551,6 +1563,7 @@ def shell_steps() -> list:
     dist = here("dist", "common", "設定.json")
     out.append(get("統2", "/api/log/distribution", live=True, before=lambda w: broken_dist(w)))
     do("/api/log/distribution", {"action": "reapply", "password": PW}, live=True)
+    out += held_open("統2", "/api/log/distribution", {"action": "remove", "password": PW}, ("dist", "common"))
     do("/api/log/distribution", {"action": "remove", "password": PW}, live=True)
     do("/api/log/distribution", {"action": "remove", "password": PW}, live=True)
     see("/api/log/distribution", live=True)
@@ -1587,6 +1600,18 @@ def shell_steps() -> list:
 def broken_dist(world) -> None:
     for path in world.rglob("common/設定.json"):
         path.write_text("{", encoding="utf-8")
+
+
+def held_open(part, path, body, folder, headers=None) -> list:
+    """Windows だけ: 中のファイルを誰かが開いているあいだに消す(「[WinError 32] …」)→ 閉じたら消せる。Linux は開いていても消せる"""
+    if os.name != "nt":
+        return []
+    held: dict = {}
+
+    def hold(world):
+        held[world] = open(world.joinpath(*folder, "設定.json"), encoding="utf-8")            # noqa: SIM115
+    return [post(part, path, body, headers=headers, live=True, before=hold),
+            post(part, path, body, headers=headers, live=True, before=lambda w: held.pop(w).close())]
 
 
 def no_incidents(world) -> None:

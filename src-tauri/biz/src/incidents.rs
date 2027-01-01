@@ -16,7 +16,7 @@ use crate::log;
 use crate::logs::{distinct, names_in, sweep, Logs, OLD_TOOL_NAME};
 use crate::pyjson::{dumps_indent, py_str};
 use crate::pynum::strip;
-use crate::pyos::{os_text, read_text, reason, write_text};
+use crate::pyos::{os_error, os_text, read_text, write_text};
 
 const NAME: &str = "coil_packing_tools.incidents";
 const FOLDER: &str = "incidents";
@@ -276,10 +276,10 @@ impl Incidents {
         }
         let path = self.folder().join(self.file_name(&eid));
         let text = render(&eid, r, Local::now(), &self.logs.place.pc_name, &self.logs.recent(TRAIL_LINES), env);
-        let done = std::fs::create_dir_all(self.folder()).and_then(|_| write_text(&path, &text));
+        let done = crate::pyos::make_dirs(&self.folder()).and_then(|_| write_text(&path, &text));
         log::error(NAME, &match done {
             Ok(()) => format!("エラーの記録 {eid}: {} ── {}", r.title, path.display()),
-            Err(e) => format!("エラーの記録 {eid} を書けませんでした({}): {}", reason(&e), r.title),
+            Err(e) => format!("エラーの記録 {eid} を書けませんでした({}): {}", os_error(&e, &path), r.title),
         });
         eid
     }

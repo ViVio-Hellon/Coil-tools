@@ -200,7 +200,7 @@ const MAGIC: &[u8; 16] = b"SQLite format 3\0";
 fn looks_like_sqlite(path: &Path) -> io::Result<bool> {
     use io::Read;
     let mut head = Vec::new();
-    std::fs::File::open(path)?.take(16).read_to_end(&mut head)?;
+    crate::pyos::opened(std::fs::File::open(path), path)?.take(16).read_to_end(&mut head)?;
     Ok(head == MAGIC)
 }
 
@@ -339,7 +339,7 @@ pub fn probe(path: &Path) -> Probe {
     if !out.exists {
         return out;
     }
-    match std::fs::metadata(path).and_then(|m| Ok((m.len(), looks_like_sqlite(path)?))) {
+    match crate::pyos::metadata(path).and_then(|m| Ok((m.len(), looks_like_sqlite(path)?))) {
         Ok((size, ok)) => (out.size, out.is_sqlite) = (size, ok),
         Err(e) => {
             out.error = e.to_string();

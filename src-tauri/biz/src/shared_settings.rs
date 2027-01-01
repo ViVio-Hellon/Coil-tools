@@ -12,7 +12,7 @@ use serde_json::{json, Map, Value as J};
 
 use crate::pyjson::py_str;
 use crate::pynum::{py_float, strip, Value};
-use crate::pyos::{is_held, read_text, reason};
+use crate::pyos::{is_held, os_error, read_text};
 use crate::source_db;
 
 pub const FILE_NAME: &str = "梱包明細打ち出し.json";
@@ -68,8 +68,8 @@ pub(crate) fn read_json(path: &Path) -> Result<Option<Map<String, J>>, String> {
     for _ in 0..3 {
         match read_text(path) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(e) if is_held(&e) => last = reason(&e),          // ほかの端末が置き換え中
-            Err(e) => return Err(format!("共有の設定(JSON)を読めません: {}", reason(&e))),
+            Err(e) if is_held(&e) => last = os_error(&e, path),          // ほかの端末が置き換え中
+            Err(e) => return Err(format!("共有の設定(JSON)を読めません: {}", os_error(&e, path))),
             Ok(text) => match serde_json::from_str(&text) {
                 Ok(J::Object(o)) => return Ok(Some(o)),
                 Ok(_) => return Err(format!("共有の設定(JSON)の形が違います: {}", path.display())),
@@ -85,7 +85,7 @@ pub(crate) fn read_json(path: &Path) -> Result<Option<Map<String, J>>, String> {
 pub(crate) fn read_master(folder: &Path) -> Master {
     let broken = |path: Option<PathBuf>, table: bool, problem: String| Master { path, table, problem, ..Master::default() };
     let path = match source_db::find_strict(folder, &[MASTER_DB_NAME]) {
-        Err(e) => return broken(None, false, format!("梱包資材マスタのフォルダに届きません: {}", reason(&e))),
+        Err(e) => return broken(None, false, format!("梱包資材マスタのフォルダに届きません: {}", os_error(&e, folder))),
         Ok(None) if !source_db::folder_reachable(folder) =>
             return broken(None, false, format!("梱包資材マスタのフォルダに届きません: {}", folder.display())),
         Ok(None) => return Master::default(),

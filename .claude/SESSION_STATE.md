@@ -45,61 +45,47 @@
 
 <!-- AUTO:GIT START (圧縮のたびに hook が書き換える。手で書かない) -->
 ## 自動記録(最後の圧縮の直前)
-- 日時: 2027-01-01 03:01:58 / 圧縮: auto / ブランチ: claude/pensive-keller-gkodmu
+- 日時: 2027-01-01 04:19:54 / 圧縮: auto / ブランチ: claude/pensive-keller-gkodmu
 
 未コミットの変更:
 ```
-M .claude/SESSION_STATE.md
- M .github/workflows/desktop-windows.yml
+M .github/workflows/desktop-windows.yml
  M .github/workflows/e2e-linux.yml
- M README.md
- M bridge.py
- M common/control_state.py
- M common/rust_link.py
- M config/app.json
- M "docs/4M\345\244\211\345\214\226\347\202\271_VBA\347\247\273\350\241\214\345\257\276\345\277\234.md"
- M "docs/Rust\347\247\273\350\241\214\345\217\260\345\270\263.md"
- M "docs/\343\203\204\343\203\274\343\203\253\346\226\207\346\233\270/00_\346\226\207\346\233\270\344\270\200\350\246\247.md"
- M "docs/\343\203\204\343\203\274\343\203\253\346\226\207\346\233\270/01_\347\265\261\345\220\210\343\203\204\343\203\274\343\203\253_\344\273\225\346\247\230.md"
- M "docs/\343\203\204\343\203\274\343\203\253\346\226\207\346\233\270/02_\347\265\261\345\220\210\343\203\204\343\203\274\343\203\253_\346\223\215\344\275\234\350\252\254\346\230\216.md"
- M "docs/\343\203\204\343\203\274\343\203\253\346\226\207\346\233\270/03_\347\265\261\345\220\210\343\203\204\343\203\274\343\203\253_\346\200\235\346\203\263\343\201\250\343\203\242\343\203\274\343\203\211.md"
- M "docs/\343\203\204\343\203\274\343\203\253\346\226\207\346\233\270/11_\346\242\261\345\214\205\346\230\216\347\264\260_\344\273\225\346\247\230.md"
- M "docs/\343\203\204\343\203\274\343\203\253\346\226\207\346\233\270/12_\346\242\261\345\214\205\346\230\216\347\264\260_\346\223\215\344\275\234\350\252\254\346\230\216.md"
- M "docs/\343\203\204\343\203\274\343\203\253\346\226\207\346\233\270/13_\346\242\261\345\214\205\346\230\216\347\264\260_\346\200\235\346\203\263\343\201\250\343\203\242\343\203\274\343\203\211.md"
- M "docs/\343\203\204\343\203\274\343\203\253\346\226\207\346\233\270/21_\343\203\232\343\203\212\343\203\251\343\203\231\343\203\253_\344\273\225\346\247\230.md"
- M "docs/\343\203\204\343\203\274\343\203\253\346\226\207\346\233\270/22_\343\203\232\343\203\212\343\203\251\343\203\231\343\203\253_\346\223\215\344\275\234\350\252\254\346\230\216.md"
- M "docs/\343\203\204\343\203\274\343\203\253\346\226\207\346\233\270/23_\343\203\232\343\203\212\343\203\251\343\203\231\343\203\253_\346\200\235\346\203\263\343\201\250\343\203\242\343\203\274\343\203\211.md"
- M "docs/\343\203\204\343\203\274\343\203\253\346\226\207\346\233\270/31_\350\263\207\346\235\220\350\250\210\347\256\227_\344\273\225\346\247\230.md"
- M "docs/\343\203\204\343\203\274\343\203\253\346\226\207\346\233\270/32_\350\263\207\346\235\220\350\250\210\347\256\227_\346\223\215\344\275\234\350\252\254\346\230\216.md"
- M "docs/\343\203\204\343\203\274\343\203\253\346\226\207\346\233\270/33_\350\263\207\346\235\220\350\250\210\347\256\227_\346\200\235\346\203\263\343\201\250\343\203\242\343\203\274\343\203\211.md"
- M "docs/\345\244\211\346\233\264\345\261\245\346\255\264.md"
- M src-tauri/Cargo.lock
- M src-tauri/Cargo.toml
- M src-tauri/biz/Cargo.toml
- M src-tauri/biz/src/lib.rs
+ M src-tauri/biz/src/distribution.rs
+ M src-tauri/biz/src/incidents.rs
  M src-tauri/biz/src/local_settings.rs
  M src-tauri/biz/src/log_distribution.rs
  M src-tauri/biz/src/logs.rs
- M src-tauri/biz/src/material/api.rs
+ M src-tauri/biz/src/material/distribution.rs
+ M src-tauri/biz/src/material/jobs.rs
+ M src-tauri/biz/src/material/settings.rs
+ M src-tauri/biz/src/pena/config.rs
+ M src-tauri/biz/src/pena/distribution.rs
+ M src-tauri/biz/src/pena/store.rs
+ M src-tauri/biz/src/pyos.rs
  M src-tauri/biz/src/shared_lock.rs
- M src-tauri/core/Cargo.toml
- M src-tauri/core/src/bridge.rs
- M src-tauri/core/src/cli.rs
- M src-tauri/core/src/features/details_page.rs
- M src-tauri/core/src/features/manual.rs
- M src-tauri/core/src/features/material.rs
- M src-tauri/core/src/features/mod.rs
-... ほか 15 件
+ M src-tauri/biz/src/shared_settings.rs
+ M src-tauri/biz/src/shared_store.rs
+ M src-tauri/biz/src/shell/remote_stop.rs
+ M src-tauri/biz/src/shell/stop_keep.rs
+ M src-tauri/biz/src/slip_history.rs
+ M src-tauri/biz/src/source_copy.rs
+ M src-tauri/biz/src/source_db.rs
+ M src-tauri/biz/src/user_settings.rs
+ M src-tauri/core/src/features/details_settings.rs
+ M tools/rust_routes.py
+?? src-tauri/biz/tests/os_words.rs
+?? "tools/trial/\346\211\213\351\240\206.md"
 ```
 直近のコミット:
 ```
+c926d23 直し: Windows で資材計算の帳票の改行と、記録の保存先の理由の文を Python と同じにする。並べ比べの残り秒のずれと、共有が切れる試験の競り合いを無くす
+da29206 1.4.6 統2・統3・土4 を Rust へ切り替え(統合画面・自動終了・止めてよいかの判断・打ちかけの控え・ログの画面・管理者以外停止)。画面とボタンの道は全部 Rust が答える。設定で Python に戻せる
 e87c298 直し: Windows の書き込み先の確かめと理由の文を Python と同じにする。並べ比べの時刻の変わり目のずれを無くす
 ca43b49 1.4.5 資2・資3・資4 を Rust へ切り替え(資材計算の全部: 取り込み・計算・チェックリスト・発注票・帳票・マスタ管理・設定)。これで3機能の業務の処理は全部 Rust が答える。設定で Python に戻せる
 029d5e9 直し: Windows でフォルダを作れないときの理由の文を Python と同じにする(明5 の書き出し先・記録の保存先)
 abcc458 1.4.4 ペ3・ペ4 を Rust へ切り替え(ペナラベルの画面・計算・ラベル・印刷・設定)。ペナラベルは全部 Rust が答える。設定で Python に戻せる
 81439c6 試験の直し: Windows がファイルを離す前に名前を変えて断られる件を、少し待って繰り返す
 139c8a7 1.4.3 ペ1 を Rust へ切り替え(ペナラベルの資材重量のマスタ管理)。計算とラベルの部品(ペ2)も作った。設定で Python に戻せる
-a95f282 1.4.2 明5 を Rust へ切り替え(設定の画面・右上の文字・管理者パスワードの変更・配布設定・作業の記録を書く)。梱包明細は全部 Rust が答える。設定で Python に戻せる
-bd1bf25 1.4.1 明2・明3・明4 を Rust へ切り替え(出力履歴と作業の記録・取り込み・ロットから明細表と帳票まで)。設定で Python に戻せる
 ```
 <!-- AUTO:GIT END -->

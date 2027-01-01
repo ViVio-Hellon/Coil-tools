@@ -8,7 +8,7 @@ use super::config::Config;
 use crate::log;
 use crate::log_distribution::{swap_folder, SETTINGS_NAME};
 use crate::pyjson::py_str;
-use crate::pyos::{os_error, read_text, reason};
+use crate::pyos::{os_error, read_text};
 use crate::sqlite_toolkit::now_db_string;
 
 const NAME: &str = "coil_tool.distribution";
@@ -73,7 +73,7 @@ impl Distribution<'_> {
         if !path.is_file() {
             return None;
         }
-        let text = read_text(&path).map_err(|e| reason(&e));
+        let text = read_text(&path).map_err(|e| os_error(&e, &path));
         let data = text.and_then(|t| serde_json::from_str::<J>(t.trim_start_matches('\u{feff}')).map_err(|e| e.to_string()));
         let data = data.inspect_err(|why| log::warn(NAME, &format!("配布設定を読めませんでした: {why}"))).ok()?;
         let raw = match &data["settings"] {
@@ -131,7 +131,7 @@ impl Distribution<'_> {
             return Err(bad(format!("書き出せる設定がありません({defaults} はこの端末で変えていないため既定のままです)。")));
         }
         let (k, at) = (&self.0.known, now_db_string());
-        swap_folder(&k.distribution, &settings, &at, &k.node, &readme(&settings, &at, &k.node), os_error)
+        swap_folder(&k.distribution, &settings, &at, &k.node, &readme(&settings, &at, &k.node))
             .map_err(|why| failed(format!("{} に書けませんでした: {why}", k.distribution.display())))?;
         self.mark();
         let names: Vec<&str> = settings.keys().map(|k| label(k)).collect();
@@ -145,7 +145,7 @@ impl Distribution<'_> {
     pub fn remove(&self) -> Result<String, No> {
         let dir = &self.0.known.distribution;
         if dir.exists() {
-            std::fs::remove_dir_all(dir).map_err(|e| failed(format!("消せませんでした: {}", os_error(&e, dir))))?;
+            crate::pyos::remove_tree(dir).map_err(|e| failed(format!("消せませんでした: {}", os_error(&e, dir))))?;
         }
         log::info(NAME, "配布設定を消しました");
         Ok("配布設定を消しました。この端末の設定はそのままです。".into())

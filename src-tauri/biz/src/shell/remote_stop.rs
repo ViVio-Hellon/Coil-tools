@@ -19,7 +19,7 @@ use crate::logs::names_in;
 use crate::pena::truthy;
 use crate::pyjson::{dumps_indent, py_str};
 use crate::pynum::{is_space, py_float, strip, Value};
-use crate::pyos::{os_error, os_text};
+use crate::pyos::os_error;
 use crate::shared_lock;
 use crate::source_db;
 use crate::sqlite_toolkit::Row;
@@ -160,9 +160,9 @@ pub fn write_json(path: &Path, data: &J) -> Result<(), String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let tmp = path.with_file_name(format!("{name}.{}.tmp", std::process::id()));
     let run = || -> std::io::Result<()> {
-        std::fs::create_dir_all(path.parent().unwrap_or(Path::new("")))?;
-        std::fs::write(&tmp, os_text(&dumps_indent(data, 2)))?;
-        std::fs::rename(&tmp, path)
+        crate::pyos::make_dirs(path.parent().unwrap_or(Path::new("")))?;
+        crate::pyos::write_text(&tmp, &dumps_indent(data, 2))?;
+        crate::pyos::rename(&tmp, path)
     };
     run().map_err(|e| {
         let _ = std::fs::remove_file(&tmp);

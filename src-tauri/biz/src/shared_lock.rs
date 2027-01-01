@@ -42,7 +42,7 @@ pub fn clock(folder: &Path) -> Option<SystemTime> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let mark = epoch(SystemTime::now()).to_bits() ^ NEXT.fetch_add(1, Ordering::Relaxed);
     let probe = folder.join(format!(".時計確認_{}_{:08x}.tmp", std::process::id(), mark as u32));
-    let seen = std::fs::write(&probe, b"").and_then(|()| std::fs::metadata(&probe)?.modified());
+    let seen = std::fs::write(&probe, b"").and_then(|()| crate::pyos::metadata(&probe)?.modified());
     let _ = std::fs::remove_file(&probe);
     seen.map_err(|e| {
         log::warn("coil_packing_tools.shared_clock",
@@ -84,7 +84,7 @@ pub fn lock(folder: &Path, name: &str, who: &str) -> Result<Lock, String> {
             }
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
                 let ahead = *ahead.get_or_insert_with(|| offset(folder));
-                let age = match std::fs::metadata(&path).and_then(|m| m.modified()) {
+                let age = match crate::pyos::metadata(&path).and_then(|m| m.modified()) {
                     Ok(at) => epoch(SystemTime::now()) + ahead - epoch(at),
                     Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
                     Err(e) => return Err(format!("共有の鍵を確かめられません: {}", os_error(&e, &path))),

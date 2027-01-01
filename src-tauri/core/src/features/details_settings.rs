@@ -14,7 +14,7 @@ use coil_biz::distribution::{self, file_name_problem, Distribution};
 use coil_biz::log;
 use coil_biz::pyjson::py_str;
 use coil_biz::pynum::strip;
-use coil_biz::pyos::{inside, make_dirs, os_error, resolve_dir, tidy};
+use coil_biz::pyos::{inside, make_dirs, remove_file, resolve_dir, write_text, tidy};
 use coil_biz::qa_mark;
 use coil_biz::record_file::Format;
 use coil_biz::shared_settings::{Snapshot, FILE_NAME, MASTER_TABLE};
@@ -338,7 +338,7 @@ fn unwritable(folder: &Path) -> String {
     }
     let probe = folder.join(".write-test");
     let tried = make_dirs(folder)
-        .and_then(|()| std::fs::write(&probe, "ok").and_then(|()| std::fs::remove_file(&probe)).map_err(|e| os_error(&e, &probe)));
+        .and_then(|()| write_text(&probe, "ok")).and_then(|()| remove_file(&probe)).map_err(|e| e.to_string());
     tried.err().map_or(String::new(), |why| format!("そのフォルダには書けません: {}({why})", folder.display()))
 }
 

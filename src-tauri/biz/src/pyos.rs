@@ -5,9 +5,96 @@ use std::path::{Path, PathBuf};
 
 use crate::source_copy::{abspath, with_suffix};
 
+/// Python が投げる `OSError` と同じ文を持ったエラー(`told` が作る)。`{e}` で `str(OSError)` になる
+#[derive(Debug)]
+struct Told {
+    strerror: String,
+    text: String,
+}
+impl std::fmt::Display for Told {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+impl std::error::Error for Told {}
+
+fn of_told(e: &io::Error) -> Option<&Told> {
+    e.get_ref()?.downcast_ref()
+}
+
+/// Windows の番号 → C の実行時の番号と文。Python の `open()` の失敗はこちらで出る(表は UCRT の `_dosmaperr`)
+fn crt(raw: i32) -> (i32, &'static str) {
+    match raw {
+        2 | 3 | 15 | 18 | 53 | 67 | 161 | 206 => (2, "No such file or directory"),
+        4 => (24, "Too many open files"),
+        5 | 16 | 19..=36 | 65 | 82 | 83 | 108 | 132 | 158 | 167 => (13, "Permission denied"),
+        6 | 114 | 130 => (9, "Bad file descriptor"),
+        7..=9 | 1816 => (12, "Not enough space"),
+        17 => (18, "Improper link"),
+        80 | 183 => (17, "File exists"),
+        109 => (32, "Broken pipe"),
+        112 => (28, "No space left on device"),
+        145 => (41, "Directory not empty"),
+        _ => (22, "Invalid argument"),
+    }
+}
+
 /// 開かれていて書けない(Windows の共有違反 32・33 も。Python はどちらも PermissionError にする)
 pub fn is_held(e: &io::Error) -> bool {
-    e.kind() == io::ErrorKind::PermissionDenied || (cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33)))
+    e.kind() == io::ErrorKind::PermissionDenied || (cfg!(windows) && e.raw_os_error().is_some_and(|n| crt(n).0 == 13))
+}
+
+/// OS が断った理由を、Python の文にして持たせる。`win32` は、Python が Windows の口をじかに呼ぶもの
+/// (フォルダを作る・消す・名前を変える・大きさと日時を見る・一覧)。番号が WinError になり、文も OS のもの。
+/// `open()` で開くもの(読む・書く)は C の実行時の番号と文になる
+fn told(e: io::Error, win32: bool, path: &Path, to: Option<&Path>) -> io::Error {
+    let Some(raw) = e.raw_os_error() else { return e };
+    let (code, strerror) = match (cfg!(windows), win32) {
+        (true, true) => (format!("WinError {raw}"), system_text(&e)),
+        (true, false) => (format!("Errno {}", crt(raw).0), crt(raw).1.into()),
+        _ => (format!("Errno {raw}"), system_text(&e)),
+    };
+    let quoted = |p: &Path| format!("'{}'", p.display().to_string().replace('\\', "\\\\"));
+    let to = to.map_or(String::new(), |t| format!(" -> {}", quoted(t)));
+    let kind = if is_held(&e) { io::ErrorKind::PermissionDenied } else { e.kind() };
+    io::Error::new(kind, Told { text: format!("[{code}] {strerror}: {}{to}", quoted(path)), strerror })
+}
+/// 開く・読む・書く
+pub fn opened<T>(done: io::Result<T>, path: &Path) -> io::Result<T> {
+    done.map_err(|e| told(e, false, path, None))
+}
+/// フォルダを作る・消す・大きさと日時・一覧
+pub fn called<T>(done: io::Result<T>, path: &Path) -> io::Result<T> {
+    done.map_err(|e| told(e, true, path, None))
+}
+/// 名前を変える(`os.replace` `Path.rename`)
+pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    std::fs::rename(from, to).map_err(|e| told(e, true, from, Some(to)))
+}
+pub fn remove_file(path: &Path) -> io::Result<()> {
+    called(std::fs::remove_file(path), path)
+}
+pub fn metadata(path: &Path) -> io::Result<std::fs::Metadata> {
+    called(std::fs::metadata(path), path)
+}
+/// 丸ごと消す(`shutil.rmtree`)。消せなければ、**引っかかったその1つ**の道が理由に入る
+pub fn remove_tree(path: &Path) -> io::Result<()> {
+    fn gone(done: io::Result<()>) -> io::Result<()> {
+        done.or_else(|e| if e.kind() == io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
+    }
+    fn empty(dir: &Path) -> io::Result<()> {
+        let (dirs, files): (Vec<_>, Vec<_>) = called(std::fs::read_dir(dir), dir)?.flatten()
+            .partition(|e| e.file_type().is_ok_and(|t| t.is_dir()));
+        for sub in &dirs {
+            gone(empty(&sub.path()))?;
+        }
+        for sub in &dirs {
+            gone(called(std::fs::remove_dir(sub.path()), &sub.path()))?;
+        }
+        files.iter().try_for_each(|f| gone(remove_file(&f.path())))
+    }
+    empty(path)?;
+    called(std::fs::remove_dir(path), path)
 }
 
 /// 書けるか。Python の `os.access(path, os.W_OK)`。Windows は読み取り専用の印だけを見て、フォルダはいつも書けるとする
@@ -28,13 +115,13 @@ pub fn writable(path: &Path) -> bool {
 
 /// 書けなかった理由の文。Python の `exc.strerror` に合わせる(英語のまま・番号は付けない)
 pub fn reason(e: &io::Error) -> String {
-    if is_held(e) {
-        return "Permission denied".into();
+    match (of_told(e), e.raw_os_error()) {
+        (Some(t), _) => t.strerror.clone(),
+        (_, Some(raw)) if cfg!(windows) => crt(raw).1.into(),
+        _ if is_held(e) => "Permission denied".into(),
+        _ if e.kind() == io::ErrorKind::NotFound => "No such file or directory".into(),
+        _ => system_text(e),
     }
-    if e.kind() == io::ErrorKind::NotFound {
-        return "No such file or directory".into();
-    }
-    system_text(e)
 }
 /// OS の文そのもの。終わりの点は、Python と同じく落とす
 fn system_text(e: &io::Error) -> String {
@@ -42,9 +129,13 @@ fn system_text(e: &io::Error) -> String {
     text.split(" (os error").next().unwrap_or(&text).trim_end_matches(|c: char| c <= ' ' || c == '.').into()
 }
 
-/// Python の `str(OSError)`(番号と、どのファイルか)
+/// Python の `str(OSError)`(番号と、どのファイルか)。`path` は、道をまだ持っていないエラー(開く・読む・書く)に付ける
 pub fn os_error(e: &io::Error, path: &Path) -> String {
+    if let Some(t) = of_told(e) {
+        return t.text.clone();
+    }
     let code = match e.kind() {
+        _ if cfg!(windows) && e.raw_os_error().is_some() => crt(e.raw_os_error().unwrap_or(0)).0,
         _ if is_held(e) => 13,
         io::ErrorKind::NotFound => 2,
         io::ErrorKind::AlreadyExists => 17,
@@ -54,39 +145,27 @@ pub fn os_error(e: &io::Error, path: &Path) -> String {
     format!("[Errno {code}] {}: '{quoted}'", reason(e))
 }
 
-/// フォルダを作る(Python の `Path.mkdir(parents=True, exist_ok=True)`)。だめなら `str(OSError)` と同じ文 ──
-/// Windows では番号が WinError になり、途中のフォルダを作れなければ、その途中の道が入る
-pub fn make_dirs(path: &Path) -> Result<(), String> {
-    fn go(path: &Path) -> Result<(), (io::Error, &Path)> {
-        match std::fs::create_dir(path) {
-            Ok(()) => Ok(()),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {
-                let parent = path.parent().filter(|p| !p.as_os_str().is_empty() && *p != path);
-                let Some(parent) = parent else { return Err((e, path)) };
-                go(parent)?;
-                match std::fs::create_dir(path) {
-                    Err(e) if !path.is_dir() => Err((e, path)),
-                    _ => Ok(()),
-                }
+/// フォルダを作る(Python の `Path.mkdir(parents=True, exist_ok=True)`)。途中のフォルダを作れなければ、その途中の道が理由に入る
+pub fn make_dirs(path: &Path) -> io::Result<()> {
+    match std::fs::create_dir(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            match path.parent().filter(|p| !p.as_os_str().is_empty() && *p != path) {
+                Some(parent) => make_dirs(parent)?,
+                None => return called(Err(e), path),
             }
-            Err(_) if path.is_dir() => Ok(()),
-            Err(e) => Err((e, path)),
+            called(std::fs::create_dir(path), path).or_else(|e| if path.is_dir() { Ok(()) } else { Err(e) })
         }
+        Err(_) if path.is_dir() => Ok(()),
+        done => called(done, path),
     }
-    go(path).map_err(|(e, at)| if cfg!(windows) { win_error(&e, at) } else { os_error(&e, at) })
 }
-/// Python の `os.makedirs(path, exist_ok=True)`。途中がファイルのとき、最後のフォルダを作ろうとして断られた理由を返す
-/// (`create_dir_all` は途中のファイルのほうの理由を返すので、Windows で画面の文が変わる)
+/// Python の `os.makedirs(path, exist_ok=True)`。途中がファイルのとき、最後のフォルダを作ろうとして断られた理由になる
+/// (`make_dirs` は途中のファイルのほうの理由)
 pub fn makedirs(path: &Path) -> io::Result<()> {
     if let Some(head) = path.parent().filter(|p| !p.as_os_str().is_empty() && !p.exists()) {
         makedirs(head).or_else(|e| if e.kind() == io::ErrorKind::AlreadyExists { Ok(()) } else { Err(e) })?;
     }
-    std::fs::create_dir(path).or_else(|e| if path.is_dir() { Ok(()) } else { Err(e) })
-}
-
-/// Windows の口(フォルダを作る・消す・名前を変える)が断ったときの `str(OSError)`
-fn win_error(e: &io::Error, path: &Path) -> String {
-    format!("[WinError {}] {}: '{}'", e.raw_os_error().unwrap_or(5), system_text(e), path.display().to_string().replace('\\', "\\\\"))
+    called(std::fs::create_dir(path), path).or_else(|e| if path.is_dir() { Ok(()) } else { Err(e) })
 }
 
 /// 打たれた道を、Python の `Path(文字)` と同じ形にする(余計な区切りと `.` を除く。`..` は残す)
@@ -112,7 +191,7 @@ pub fn resolve_dir(text: &str, app_root: &Path) -> Option<PathBuf> {
 
 /// Python の `write_text`(行の終わりはその PC の形。Windows は CRLF)
 pub fn write_text(path: &Path, text: &str) -> io::Result<()> {
-    std::fs::write(path, os_text(text))
+    opened(std::fs::write(path, os_text(text)), path)
 }
 
 pub fn os_text(text: &str) -> String {
@@ -121,17 +200,17 @@ pub fn os_text(text: &str) -> String {
 
 /// Python の `read_text`(行の終わりを \n にそろえる)
 pub fn read_text(path: &Path) -> io::Result<String> {
-    Ok(std::fs::read_to_string(path)?.replace("\r\n", "\n").replace('\r', "\n"))
+    Ok(opened(std::fs::read_to_string(path), path)?.replace("\r\n", "\n").replace('\r', "\n"))
 }
 
 /// 別名で書いてから置き換える(途中で落ちても書きかけを残さない)
 pub fn replace_text(path: &Path, text: &str) -> io::Result<()> {
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
+        make_dirs(dir)?;
     }
     let tmp = with_suffix(path, ".tmp");
     write_text(&tmp, text)?;
-    std::fs::rename(tmp, path)
+    rename(&tmp, path)
 }
 
 /// リンク・割り当てたドライブをたどった道。まだ無い所は、ある所までたどる

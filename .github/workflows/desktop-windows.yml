@@ -1,7 +1,8 @@
 # デスクトップ版(Windows)を作って確かめる(python-web-tools の同名のものを移した)
 #
-# 作るもの: CoilPackingTools.exe(成果物 "CoilPackingTools-windows" から取れる)と、
-# 展開して「試しに起動.bat」をダブルクリックするだけの一式(成果物 "CoilPackingTools-trial")。
+# 作るもの: CoilPackingTools.exe(成果物 "CoilPackingTools-windows")と、
+# 展開して「試しに起動.bat」をダブルクリックするだけの一式(成果物 "CoilPackingTools-trial"。手順.md 入り)。
+# **一式は、ほかのジョブが全部合格したときだけ作る。** 出したあとにもう一度取り出して、中身が欠けていないかを確かめる。
 # 配るときは、アプリのフォルダの直下(Start.vbs と同じ所)に置いてから
 # scripts\make_dist.py を流す(make_dist が「コイル梱包ツール.exe」の名前で入れる)。
 #
@@ -24,50 +25,50 @@ on:
   push:
   workflow_dispatch:
 
+env:
+  PYTHONIOENCODING: utf-8
+  PYTHONDONTWRITEBYTECODE: "1"
+
 jobs:
-  build:
+  python:
+    name: Python の試験(${{ matrix.name }})
     runs-on: windows-latest
-    timeout-minutes: 90
-    env:
-      PYTHONIOENCODING: utf-8
-      PYTHONDONTWRITEBYTECODE: "1"
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 統合アプリ, run: "python -m pytest -q -p no:cacheprovider tests" }
+          - { name: 資材計算, run: "python -m pytest -q -p no:cacheprovider modules/packing_material_calculation/tests" }
+          - { name: 梱包明細, run: "python -m unittest discover -s modules/packing_details/tests -t ." }
+          - { name: ペナラベル, run: "python -m unittest discover -s modules/packing_pena_label/tests -t ." }
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: python -m pip install -r requirements.txt pytest
+      - name: 試験
+        run: ${{ matrix.run }}
 
-      - name: Python の部品を入れる
-        run: python -m pip install -r requirements.txt pytest
-
-      - name: Python の試験(統合アプリ)
-        run: python -m pytest -q -p no:cacheprovider tests
-
-      - name: Python の試験(資材計算)
-        if: success() || failure()
-        run: python -m pytest -q -p no:cacheprovider modules/packing_material_calculation/tests
-
-      - name: Python の試験(梱包明細)
-        if: success() || failure()
-        run: python -m unittest discover -s modules/packing_details/tests -t .
-
-      - name: Python の試験(ペナラベル)
-        if: success() || failure()
-        run: python -m unittest discover -s modules/packing_pena_label/tests -t .
-
+  build:
+    name: Rust の試験と exe
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
       - uses: dtolnay/rust-toolchain@stable
-        if: success() || failure()
-
       - uses: Swatinem/rust-cache@v2
-        if: success() || failure()
         with:
           workspaces: src-tauri
 
       - name: Rust の試験
-        if: success() || failure()
         working-directory: src-tauri
-        run: cargo test --release --workspace
+        run: cargo test --release --workspace --no-fail-fast
 
       - name: exe を作る
         id: build
@@ -86,15 +87,58 @@ jobs:
           path: src-tauri/target/release/CoilPackingTools.exe
           if-no-files-found: error
 
-      # ---- 連携契約 v1(-Modes は省く。既定でデスクトップ版とブラウザ版の両方)
-      - name: 配る形と試しの一式を作る
-        id: trial
-        if: (success() || failure()) && steps.build.outcome == 'success'
-        run: python tools/make_trial.py --exe src-tauri/target/release/CoilPackingTools.exe --out trial
+  # Rust に切り替えた画面の道が、Python に戻した形と同じ答え・同じログか。画面だけ Python に戻した、混ざった形でも
+  routes:
+    name: 並べ比べ(${{ matrix.name }})
+    needs: build
+    if: success() || failure()
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 全部, args: "" }
+          - { name: ペ1 だけ Rust, args: "--only ペ1 --keep ペ3" }
+          - { name: 資と明5, args: "--only 資 --keep 明5" }
+          - { name: 統2とほか, args: '--only 統2 --keep "資2,明2,ペ3"' }
+          - { name: 資と統2, args: "--only 資 --keep 統2" }
+    env:
+      COIL_PACKING_TOOLS_TEST_EXE: ${{ github.workspace }}\src-tauri\target\release\CoilPackingTools.exe
+      COIL_PACKING_TOOLS_QUIET: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: CoilPackingTools-windows
+          path: src-tauri/target/release
+      - name: 並べ比べ(rust_routes)
+        run: python tools/rust_routes.py ${{ matrix.args }}
+
+  # 連携契約 v1(-Modes は省く。既定でデスクトップ版とブラウザ版の両方)と、いまのランチャーの手順
+  contract:
+    name: 連携契約と配る形
+    needs: build
+    if: success() || failure()
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: CoilPackingTools-windows
+          path: src-tauri/target/release
 
       # run: の中は英数字だけ(Actions の一時スクリプトは BOM が無く、日本語が化ける)
       - name: 標準出力がパイプと bat で取れる(契約 2・8)
-        if: (success() || failure()) && steps.build.outcome == 'success'
         shell: powershell
         env:
           COIL_PACKING_TOOLS_QUIET: "1"
@@ -107,7 +151,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: 連携契約 v1 の確認(デスクトップ版・ブラウザ版、-Strict)
-        if: (success() || failure()) && steps.build.outcome == 'success'
+        if: success() || failure()
         shell: powershell
         env:
           COIL_PACKING_TOOLS_QUIET: "1"
@@ -117,40 +161,31 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File contract/contract_check.ps1 -Exe src-tauri/target/release/CoilPackingTools.exe -AppId nlm.coil-packing-tools -Strict
           exit $LASTEXITCODE
 
+      - name: 配る形と試しの一式を作る
+        if: success() || failure()
+        run: python tools/make_trial.py --exe src-tauri/target/release/CoilPackingTools.exe --out trial
+
       - name: いまのランチャーの手順と「試しに起動.bat」
-        if: (success() || failure()) && steps.trial.outcome == 'success'
+        if: success() || failure()
         run: python tools/check_windows.py --trial trial
 
-      - uses: actions/upload-artifact@v4
-        if: (success() || failure()) && steps.trial.outcome == 'success'
+  screen:
+    name: 画面の操作(ブラウザ版・WebView2 の窓)
+    needs: build
+    if: success() || failure()
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          name: CoilPackingTools-trial
-          path: trial
-          if-no-files-found: error
-
-      # Rust に切り替えた画面の道が、Python に戻した形と同じ答え・同じログか
-      - name: Python と Rust の応答の並べ比べ(rust_routes)
-        if: (success() || failure()) && steps.build.outcome == 'success'
-        env:
-          COIL_PACKING_TOOLS_TEST_EXE: ${{ github.workspace }}\src-tauri\target\release\CoilPackingTools.exe
-          COIL_PACKING_TOOLS_QUIET: "1"
-        run: python tools/rust_routes.py
-
-      - name: Python と Rust の応答の並べ比べ(画面だけ Python に戻した、混ざった形)
-        if: (success() || failure()) && steps.build.outcome == 'success'
-        env:
-          COIL_PACKING_TOOLS_TEST_EXE: ${{ github.workspace }}\src-tauri\target\release\CoilPackingTools.exe
-          COIL_PACKING_TOOLS_QUIET: "1"
-        run: |
-          $bad = 0
-          foreach ($pair in @(@('ペ1', 'ペ3'), @('資', '明5'), @('統2', '資2,明2,ペ3'), @('資', '統2'))) {
-            python tools/rust_routes.py --only $pair[0] --keep $pair[1]
-            if ($LASTEXITCODE -ne 0) { $bad = 1 }
-          }
-          exit $bad
-
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: CoilPackingTools-windows
+          path: src-tauri/target/release
       - name: ブラウザ版の画面の確かめ(本物の exe と Chromium)
-        if: (success() || failure()) && steps.build.outcome == 'success'
         env:
           COIL_PACKING_TOOLS_TEST_EXE: ${{ github.workspace }}\src-tauri\target\release\CoilPackingTools.exe
           COIL_PACKING_TOOLS_QUIET: "1"
@@ -163,8 +198,7 @@ jobs:
       # 確かめの窓(confirm)が本当に出て「キャンセル」で止まること・印刷プレビューが別の窓で開くこと・
       # 窓の × ・2つ目の起動 など、Linux の WebKitGTK では分からないことを Windows の窓で確かめる
       - name: 窓の試験の道具を入れる(tauri-driver・WebView2 と同じ版の msedgedriver)
-        id: wdtools
-        if: (success() || failure()) && steps.build.outcome == 'success'
+        if: success() || failure()
         shell: pwsh
         run: |
           if (-not (Get-Command tauri-driver -ErrorAction SilentlyContinue)) { cargo install tauri-driver --locked }
@@ -185,12 +219,57 @@ jobs:
           "MSEDGEDRIVER=$driver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: 窓の通し試験(WebView2)
-        if: (success() || failure()) && steps.wdtools.outcome == 'success'
+        if: success() || failure()
         run: python tools/desktop_e2e.py --exe src-tauri/target/release/CoilPackingTools.exe --shots desktop-e2e-shots
 
       - uses: actions/upload-artifact@v4
-        if: failure() && steps.wdtools.outcome == 'success'
+        if: failure()
         with:
           name: desktop-e2e-shots
           path: desktop-e2e-shots
           if-no-files-found: ignore
+
+  trial:
+    name: 現場で試す zip
+    needs: [python, build, routes, contract, screen]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: CoilPackingTools-windows
+          path: src-tauri/target/release
+      - name: 一式を作って、中身を確かめる
+        run: |
+          python tools/make_trial.py --exe src-tauri/target/release/CoilPackingTools.exe --out trial
+          python tools/check_trial.py trial
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CoilPackingTools-trial
+          path: trial
+          include-hidden-files: true
+          if-no-files-found: error
+
+  trial-check:
+    name: 出した zip の中身が欠けていないか
+    needs: trial
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: CoilPackingTools-trial
+          path: taken
+      - run: python tools/check_trial.py taken
+      - name: 取り出したものが動く
+        run: python tools/check_windows.py --trial taken

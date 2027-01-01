@@ -8,7 +8,7 @@ use serde_json::{json, Map, Value as J};
 
 use crate::log;
 use crate::pyjson::dumps_indent;
-use crate::pyos::{read_text, reason, replace_text};
+use crate::pyos::{os_error, read_text, replace_text};
 
 const NAME: &str = "coil_tool.jobs";
 const MAX_RECENT: usize = 20;
@@ -66,7 +66,7 @@ impl Jobs {
     fn keep(&self, held: &Held) {
         let all = json!({"running": held.running.as_ref().map(|r| J::from(r.2.clone())), "recent": held.recent});
         if let Err(e) = replace_text(&self.path, &dumps_indent(&all, 1)) {
-            log::warn(NAME, &format!("進捗の保存に失敗: {}", reason(&e)));
+            log::warn(NAME, &format!("進捗の保存に失敗: {}", os_error(&e, &self.path)));
         }
     }
 

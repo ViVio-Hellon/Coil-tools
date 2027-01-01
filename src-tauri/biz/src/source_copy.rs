@@ -57,7 +57,7 @@ fn key_of(path: &Path) -> String {
 pub fn stamp(path: &Path) -> io::Result<Option<Stamp>> {
     let mut parts = Stamp::new();
     for extra in ["", SIDECARS[0], SIDECARS[1]] {
-        match std::fs::metadata(with_suffix(path, extra)) {
+        match crate::pyos::metadata(&with_suffix(path, extra)) {
             Ok(m) => parts.push(Some((m.len(), m.modified()?))),
             Err(e) if e.kind() == io::ErrorKind::NotFound => parts.push(None),
             Err(e) => return Err(e),
@@ -212,5 +212,6 @@ fn copy_set(src: &Path, dest: &Path) -> io::Result<()> {
 
 /// 中身だけを写す(読み取り専用などの属性は写さない。写しを消せなくなるため)
 fn copy_bytes(src: &Path, dest: &Path) -> io::Result<()> {
-    io::copy(&mut std::fs::File::open(src)?, &mut std::fs::File::create(dest)?).map(|_| ())
+    let (mut from, mut to) = (crate::pyos::opened(std::fs::File::open(src), src)?, crate::pyos::opened(std::fs::File::create(dest), dest)?);
+    crate::pyos::opened(io::copy(&mut from, &mut to), src).map(drop)
 }

@@ -288,7 +288,7 @@ fn open_shared(place: &Place, create: bool) -> Out<Connection> {
 
 /// 無ければ None、確かめられなければ断る
 fn stamp(path: &Path) -> Out<Option<Stamp>> {
-    match std::fs::metadata(path).and_then(|m| Ok((m.modified()?, m.len()))) {
+    match crate::pyos::metadata(path).and_then(|m| Ok((m.modified()?, m.len()))) {
         Ok(s) => Ok(Some(s)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => say(format!("共有の履歴を確かめられません: {} ({})", path.display(), os_error(&e, path))),

@@ -156,7 +156,7 @@ impl Distribution {
         }
         let names: Vec<&str> = settings.keys().map(|k| label(k)).collect();
         let at = now_db_string();
-        swap_folder(&self.dir, &settings, &at, &self.node, &self.readme(&settings, &at), os_error).map_err(|why| {
+        swap_folder(&self.dir, &settings, &at, &self.node, &self.readme(&settings, &at)).map_err(|why| {
             No::new(FAILED, format!("{} に書けませんでした（前の配布設定はそのままです）: {why}", self.dir.display()))
         })?;
         mark(d);
@@ -182,7 +182,7 @@ impl Distribution {
     pub fn remove(&self, d: &Details, password: &str) -> Result<String, No> {
         self.gate(d, password, "消す")?;
         if self.dir.exists() {
-            std::fs::remove_dir_all(&self.dir)
+            crate::pyos::remove_tree(&self.dir)
                 .map_err(|e| No::new(FAILED, format!("消せませんでした: {}", os_error(&e, &self.dir))))?;
         }
         log::info(NAME, "配布設定を消しました");

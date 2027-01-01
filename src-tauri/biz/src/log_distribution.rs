@@ -11,7 +11,7 @@ use serde_json::{json, Map, Value as J};
 use crate::local_settings::{self as ls, KEY_LOG_DIR, KEY_LOG_KEEP_DAYS, LOG_KEEP_DAYS_MAX, LOG_KEEP_DAYS_MIN};
 use crate::pyjson::{dumps_indent, py_str};
 use crate::pynum::strip;
-use crate::pyos::{os_text, realpath, reason, write_text};
+use crate::pyos::{os_error, os_text, realpath, write_text};
 use crate::source_copy::with_suffix;
 
 pub const SETTINGS_NAME: &str = "設定.json";
@@ -124,7 +124,7 @@ pub(crate) fn read_bundle(dir: &Path, button: &str, check: &dyn Fn(&str, &J) -> 
         return Ok(None);
     }
     let unread = |why: String| format!("{SETTINGS_NAME} を読めません（{why}）。{again}");
-    let text = std::fs::read_to_string(&path).map_err(|e| unread(reason(&e)))?;
+    let text = std::fs::read_to_string(&path).map_err(|e| unread(os_error(&e, &path)))?;
     let data: J = serde_json::from_str(text.strip_prefix('\u{feff}').unwrap_or(&text)).map_err(|e| unread(e.to_string()))?;
     let format = data.get("format");
     if !(format.and_then(J::as_f64) == Some(FORMAT as f64) || format == Some(&J::Bool(true))) {
@@ -157,33 +157,30 @@ pub(crate) fn read_bundle(dir: &Path, button: &str, check: &dyn Fn(&str, &J) -> 
     Ok(Some(out))
 }
 
-/// 書けなかった理由の文の作り方
-type Why = fn(&io::Error, &Path) -> String;
-
 /// 入れ替える。作ってから、前のものをよけ、新しいものを置き、よけたものを消す。**失敗しても前のものを壊さない**
-pub(crate) fn swap_folder(dir: &Path, settings: &Map<String, J>, at: &str, node: &str, readme: &str, why: Why) -> Result<(), String> {
+pub(crate) fn swap_folder(dir: &Path, settings: &Map<String, J>, at: &str, node: &str, readme: &str) -> Result<(), String> {
     let (staging, previous) = (with_suffix(dir, ".作成中"), previous(dir));
-    let said = |e: io::Error| why(&e, dir);
+    let said = |e: io::Error| e.to_string();
     if !dir.exists() && previous.exists() {
-        std::fs::rename(&previous, dir).map_err(said)?;   // 前回ここで止まっていたら、まず戻す
+        crate::pyos::rename(&previous, dir).map_err(said)?;   // 前回ここで止まっていたら、まず戻す
     }
     let _ = std::fs::remove_dir_all(&staging);
     let run = || -> Result<(), String> {
-        std::fs::create_dir_all(&staging).map_err(said)?;
+        crate::pyos::make_dirs(&staging).map_err(said)?;
         let meta = json!({"format": FORMAT, "created_at": at, "created_on": node, "settings": settings});
         write_text(&staging.join(SETTINGS_NAME), &dumps_indent(&meta, 2)).map_err(said)?;
         let readme = format!("\u{feff}{}", os_text(readme));
-        std::fs::write(staging.join(README_NAME), readme).map_err(said)?;
+        crate::pyos::opened(std::fs::write(staging.join(README_NAME), readme), &staging.join(README_NAME)).map_err(said)?;
         let _ = std::fs::remove_dir_all(&previous);
         let moved = dir.exists();
         if moved {
-            std::fs::rename(dir, &previous).map_err(said)?;
+            crate::pyos::rename(dir, &previous).map_err(said)?;
         }
-        std::fs::rename(&staging, dir).map_err(|e| {
-            let text = why(&e, dir);
-            match moved.then(|| std::fs::rename(&previous, dir)) {
+        crate::pyos::rename(&staging, dir).map_err(|e| {
+            let text = e.to_string();
+            match moved.then(|| crate::pyos::rename(&previous, dir)) {
                 Some(Err(again)) => format!("{text}。前の配布設定は {} に残っています（戻せませんでした: {}）",
-                                            previous.display(), why(&again, &previous)),
+                                            previous.display(), again),
                 _ => text,
             }
         })
@@ -249,7 +246,7 @@ impl Distribution {
         }
         let at = now();
         let names: Vec<String> = settings.keys().map(|k| label(k).to_string()).collect();
-        if let Err(why) = swap_folder(&self.dir, &settings, &at, &self.node, &self.readme(&settings, &at), |e, _| reason(e)) {
+        if let Err(why) = swap_folder(&self.dir, &settings, &at, &self.node, &self.readme(&settings, &at)) {
             return Outcome::no(format!("{} に書けませんでした（前の配布設定はそのままです）: {why}", self.dir.display()), "failed");
         }
         self.mark();
@@ -282,8 +279,8 @@ impl Distribution {
     }
 
     pub fn remove(&self) -> Outcome {
-        match std::fs::remove_dir_all(&self.dir) {
-            Err(e) if e.kind() != io::ErrorKind::NotFound => Outcome::no(format!("消せませんでした: {}", reason(&e)), "failed"),
+        match crate::pyos::remove_tree(&self.dir) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Outcome::no(format!("消せませんでした: {e}"), "failed"),
             _ => Outcome { ok: true, message: "配布設定（共通）を消しました。このPCの設定はそのままです。".into(), ..Outcome::default() },
         }
     }

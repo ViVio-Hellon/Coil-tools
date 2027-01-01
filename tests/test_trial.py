@@ -140,5 +140,48 @@ class TrialTest(unittest.TestCase):
         self.assertIn("trial.py", text)
 
 
+class PackageTest(unittest.TestCase):
+    """現場へ渡す一式(tools/make_trial.py)と、その確かめ(tools/check_trial.py)"""
+
+    def test_欠けや違いがあれば見つける(self):
+        base = Path(tempfile.mkdtemp(prefix="trial_pack_"))
+        self.addCleanup(shutil.rmtree, base, True)
+        (base / "x.exe").write_bytes(b"MZ" + b"x" * 1_000_000)
+        made = subprocess.run([sys.executable, str(ROOT / "tools" / "make_trial.py"), "--exe", str(base / "x.exe"), "--out", str(base / "一式")],
+                              capture_output=True, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        self.assertEqual(made.returncode, 0, made.stderr.decode("utf-8", "replace"))
+        spec = importlib.util.spec_from_file_location("cpt_check_trial", ROOT / "tools" / "check_trial.py")
+        check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(check)
+        top = base / "一式"
+        self.assertEqual(check.problems(top), [])
+        guide = (top / "手順.md").read_text(encoding="utf-8-sig")
+        self.assertNotIn("{版}", guide)
+        gone = top / "機側ツール" / "bridge.py"
+        kept = gone.read_bytes()
+        gone.unlink()
+        self.assertEqual(len(check.problems(top)), 2, "一覧との突き合わせと、配るものとの突き合わせの両方で分かる")
+        gone.write_bytes(kept + b"#")
+        self.assertEqual(check.problems(top), ["中身が違います: 機側ツール/bridge.py"])
+        gone.write_bytes(kept)
+        (top / "余計.txt").write_text("x")
+        self.assertEqual(len(check.problems(top)), 1)
+
+    def test_手順の戻し方は_全部の区切りを_そのまま貼れる形で書く(self):
+        import re
+        from common import rust_link
+        text = (SRC / "手順.md").read_text(encoding="utf-8")
+        rows = re.findall(r"^\| [^|]+ \| `(\"python_features\": \[[^`]*\],)` \|$", text, re.M)
+        parts = re.search(r"pub const PARTS: &\[&str\] = &\[([^\]]*)\]", (ROOT / "src-tauri/core/src/features/mod.rs").read_text(encoding="utf-8"))[1]
+        parts = set(re.findall(r'"([^"]+)"', parts))
+        back = set()
+        for row in rows:
+            names = json.loads("{" + row + ' "theme": "auto"}')["python_features"]
+            self.assertTrue(set(names) <= parts | {"all"}, row)
+            with mock.patch("common.local_settings.get", return_value=names):
+                back |= set(rust_link.kept())
+        self.assertEqual(back - {"all"}, parts)
+
+
 if __name__ == "__main__":
     unittest.main()

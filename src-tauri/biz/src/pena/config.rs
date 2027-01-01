@@ -9,7 +9,7 @@ use super::material_repo::{Places, ACCDB_NAME};
 use super::{py_float_of, to_value, truthy};
 use crate::pyjson::{dumps_indent, py_str};
 use crate::pynum::{strip, Value};
-use crate::pyos::{os_error, os_text, read_text, write_text};
+use crate::pyos::{os_error, read_text, write_text};
 use crate::source_copy::with_suffix;
 use crate::{log, record_file::Format};
 
@@ -257,7 +257,7 @@ impl Config {
     pub fn save_overrides(&self, values: &Map<String, J>) -> Result<PathBuf, String> {
         let path = self.local_config_path();
         let said = |e: std::io::Error| os_error(&e, &path);
-        std::fs::create_dir_all(self.local_config_dir()).map_err(said)?;
+        crate::pyos::makedirs(&self.local_config_dir()).map_err(said)?;
         read_json(&path)?;
         if path.exists() {
             if let Err(e) = read_text(&path).and_then(|t| write_text(&with_suffix(&path, ".bak"), &t)) {
@@ -271,8 +271,8 @@ impl Config {
         ]))]);
         all.extend(values.clone());
         let tmp = with_suffix(&path, ".tmp");
-        std::fs::write(&tmp, os_text(&(dumps_indent(&J::Object(all), 2) + "\n"))).map_err(said)?;
-        std::fs::rename(&tmp, &path).map_err(said)?;
+        write_text(&tmp, &(dumps_indent(&J::Object(all), 2) + "\n")).map_err(said)?;
+        crate::pyos::rename(&tmp, &path).map_err(said)?;
         Ok(path)
     }
 
@@ -282,7 +282,7 @@ impl Config {
         if !path.exists() {
             return Ok(false);
         }
-        std::fs::rename(&path, with_suffix(&path, ".bak")).or_else(|_| std::fs::remove_file(&path)).map_err(|e| os_error(&e, &path))?;
+        crate::pyos::rename(&path, &with_suffix(&path, ".bak")).or_else(|_| crate::pyos::remove_file(&path)).map_err(|e| os_error(&e, &path))?;
         Ok(true)
     }
 

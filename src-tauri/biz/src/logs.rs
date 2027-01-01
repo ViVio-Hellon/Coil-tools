@@ -100,7 +100,7 @@ impl Place {
                             ツールのフォルダの外を指定してください: {}", folder.display());
         }
         let probe = folder.join(format!(".write_test_{}_{:?}", std::process::id(), std::thread::current().id()));
-        let run = || std::fs::create_dir_all(folder).and_then(|_| std::fs::write(&probe, "")).and_then(|_| std::fs::remove_file(&probe));
+        let run = || crate::pyos::make_dirs(folder).and_then(|_| crate::pyos::write_text(&probe, "")).and_then(|_| crate::pyos::remove_file(&probe));
         run().map_or_else(|e| format!("{} に書けません({})", folder.display(), reason(&e)), |_| String::new())
     }
     /// (書く場所, 設定どおりに書けない理由)。環境変数 > 設定 > この PC の既定

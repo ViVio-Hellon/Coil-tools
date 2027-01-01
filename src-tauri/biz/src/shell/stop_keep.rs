@@ -89,7 +89,7 @@ impl StopKeep {
     fn done(&self, path: &Path) {
         let dir = self.dir.join("戻した");
         let to = dir.join(path.file_name().unwrap_or_default());
-        if let Err(e) = std::fs::create_dir_all(&dir).and_then(|()| std::fs::rename(path, &to)) {
+        if let Err(e) = crate::pyos::make_dirs(&dir).and_then(|()| crate::pyos::rename(path, &to)) {
             log::warn(LOG, &format!("知らせた控えを移せませんでした(次の起動でもう一度知らせます): {}", os_error(&e, path)));
         }
     }

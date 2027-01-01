@@ -123,7 +123,7 @@ impl Store {
     /// 開いて表を整える。壊れていたら横へ退けて作り直す
     pub fn open(path: &Path, idle_sec: u64, busy_ms: u64) -> Result<Arc<Self>, String> {
         if let Some(dir) = abspath(path).parent() {
-            std::fs::create_dir_all(dir).map_err(|e| crate::pyos::os_error(&e, dir))?;
+            crate::pyos::makedirs(dir).map_err(|e| crate::pyos::os_error(&e, dir))?;
         }
         if is_network_path(&path.display().to_string()) {
             log::warn(LOG, &format!("状態DB がネットワーク上にあります: {} / SQLite を共有フォルダーで複数 PC から使う運用は想定していません。\

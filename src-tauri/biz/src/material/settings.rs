@@ -15,7 +15,7 @@ use crate::ls4_source::is_results_name;
 use crate::pena::truthy;
 use crate::pyjson::py_str;
 use crate::pynum::strip;
-use crate::pyos::{reason, resolve_dir};
+use crate::pyos::resolve_dir;
 use crate::source_db::{find_named, stem_of};
 use crate::storage_places::{place, table};
 
@@ -230,8 +230,8 @@ impl Material {
             return seen(false, at, "フォルダではなくファイルを指しています");
         }
         // 期待するファイルが在るかまで見る(フォルダだけ在って中身が無い、がいちばん多い)
-        if let Err(e) = std::fs::read_dir(&path) {
-            return seen(false, at, format!("フォルダを見られません: {}", reason(&e)));
+        if let Err(e) = crate::pyos::called(std::fs::read_dir(&path), &path) {
+            return seen(false, at, format!("フォルダを見られません: {e}"));
         }
         let files: Vec<String> = crate::source_db::list_source_files(&path).iter().map(|p| crate::source_copy::file_name(p)).collect();
         if files.is_empty() {

@@ -260,7 +260,7 @@ fn ensure_folder(folder: &Path) -> Result<(), String> {
     if !folder.parent().is_some_and(Path::is_dir) {
         return Err(format!("共有フォルダに届きません: {}", folder.display()));
     }
-    match std::fs::create_dir(folder) {                          // 最初に変えたとき、1段だけ作る
+    match crate::pyos::called(std::fs::create_dir(folder), folder) {                          // 最初に変えたとき、1段だけ作る
         Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists =>
             Err(format!("共有フォルダを作れません: {} ({})", folder.display(), os_error(&e, folder))),
         _ => {
@@ -279,7 +279,7 @@ fn write_json(folder: &Path, data: Map<String, J>) -> Result<(), String> {
             .map_err(|e| format!("共有フォルダに書けません: {}", os_error(&e, &tmp)))?;
         let mut last = String::new();
         for _ in 0..20 {
-            match std::fs::rename(&tmp, &path) {
+            match crate::pyos::rename(&tmp, &path) {
                 Ok(()) => return Ok(()),
                 Err(e) if is_held(&e) => last = os_error(&e, &path),
                 Err(e) => return Err(format!("共有フォルダに書けません: {}", os_error(&e, &path))),
