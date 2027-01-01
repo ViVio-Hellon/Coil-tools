@@ -1,7 +1,6 @@
 //! 仕掛台帳の取り込み(明3。元: `app/routes/meisai.py` の取り込み・`__init__.py` の起動時・`common/auto_refresh.py` の梱包明細)。
 //!
 //! 手元DB の台帳の表と `取り込み記録` に書くのはここだけ。作業の表は `details_work`。
-//! 明4 を Python に戻すと、1つの DB に2つのプロセスが書く(表は重ならず、待ち時間も同じ)。
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};

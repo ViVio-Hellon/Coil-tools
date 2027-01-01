@@ -1721,6 +1721,14 @@ def exe_of(tree: Path) -> str:
     return str(max(found, key=lambda p: p.stat().st_mtime))
 
 
+#: Python が要らなくなったので書き換えた、説明書(統合画面)の2か所
+REWRITTEN = [
+    ('<tr><td class="msg">「Python が見つかりません(または起動できません)」</td><td>窓かブラウザに出ます。このPCに Python が入っていません。窓に出ている入れ方のとおりに入れてから、もう一度開いてください。</td></tr>',
+     '<tr><td class="msg">「○○: 作業用フォルダを作れません」「作業用フォルダに書き込めません」</td><td>窓かブラウザに出ます。この PC の %LOCALAPPDATA% の下に、記録やデータを書けません。出ている場所を控えて伝えてください。</td></tr>'),
+    ("タスクマネージャーで python を確かめて", "タスクマネージャーでコイル梱包ツール.exe を確かめて"),
+]
+
+
 class Side:
     def __init__(self, label: str, settings: dict) -> None:
         self.label = label
@@ -1755,7 +1763,6 @@ class Side:
             text = re.sub(r'(\\*)"python\1":\1"[^"]*",\1"python_exe\1":\1"[^"]*",', "", text)
             text = re.sub(r"<tr><th>Python</th>.*?</tr>", "", text)
         text = re.sub(r"(<tr><th>OS</th><td>)[^<]*", r"\1<OS>", text)
-        text = text.replace(self.version, "<統合の版>")                       # この版は 2.0.0(前の版と区別するため)
         root = str(self.root)
         for form in (root.replace("\\", "\\\\"), root):
             text = text.replace(form, "<アプリ>")
@@ -1769,6 +1776,9 @@ class Side:
         text = re.sub(r"(serverPid: |\"pid\":)\d+", r"\1<番号>", text)
         text = re.sub(r'("idle_sec":)\d+', r"\g<1>0", text)
         text = re.sub(r"\?v=\d+\.\d+\.\d+-", "?v=<版>-", text)      # 版を上げるたびに見本が変わらないように
+        text = text.replace(self.version, "<統合の版>")                       # この版は 2.0.0(前の版と区別するため)
+        for old, new in REWRITTEN:                                      # 説明書で、わざと書き換えた文(ここに挙げたものだけ)
+            text = text.replace(old, new) if self.label == "Python" else text
         text = re.sub(r'("elapsed":)[\d.]+', r"\1<秒>", text)
         text = re.sub(r"pbkdf2\$\d+\$[\w+/=]+\$[\w+/=]+", "<撹拌>", text)
         # JSON の読み取りの理由は、言語ごとの部品の英語の文(意味は同じ)

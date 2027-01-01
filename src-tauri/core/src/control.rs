@@ -136,7 +136,7 @@ impl Answer {
     }
 }
 
-/// 止めてよいかを決めるもの(引数は `--force` か)。Python に訊く
+/// 止めてよいかを決めるもの(引数は `--force` か)
 type Judge = Box<dyn Fn(bool) -> Answer + Send + Sync>;
 /// 終わり方(窓を閉じる・待ち受けを止める)。引数は終了コード
 type ExitHook = Box<dyn Fn(i32) + Send + Sync>;
@@ -159,7 +159,7 @@ struct Live {
     stopping: bool,
     /// Python が知らせた、処理中のもの・保存していない入力
     left: Vec<String>,
-    /// 管理者以外停止モード中(Python が答えないときの判断に使う)
+    /// 管理者以外停止モード中(動いている側が答えないときの判断に使う)
     admin_stop: bool,
     test_busy: bool,
     last_written: String,

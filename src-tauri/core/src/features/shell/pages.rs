@@ -59,7 +59,7 @@ pub fn favicon(_: &Req) -> Reply {
 }
 
 // ------------------------------------------------------------------ 起動の確かめ
-/// 変わらない値は Python が組み立てたもの。様子だけを足す
+/// 変わらない値は起動のときに組み立てたもの。様子だけを足す
 pub fn health(req: &Req) -> Reply {
     let module = req.path.trim_start_matches('/').split('/').next().unwrap_or("");
     let (key, up) = match module {

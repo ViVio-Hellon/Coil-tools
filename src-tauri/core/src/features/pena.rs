@@ -1,7 +1,7 @@
 //! ペナラベルの画面とボタンの口(ペ3・ペ4。元: `modules/packing_pena_label/server.py`)。
 //!
 //! 画面と計算は `coil_biz::pena`。ここは受け渡しだけ。状態DB・この端末の設定・配布設定に書くのは、ここだけになる。
-//! まだ Python に聞くのは、ログの場所・配布用フォルダを作ること・止めること
+//! ログの場所・配布用フォルダを作ること・止めることは、共通の部品(`owner` `dist_folder` `shell`)に頼む
 
 use std::path::Path;
 use std::sync::{Arc, Mutex, Weak};
@@ -117,7 +117,7 @@ pub fn close() {
     }
 }
 
-/// 起動のとき: 配布設定を読み、編集履歴の仕掛けを入れ、資材マスタを一度読んでおく。終わったら Python に知らせる
+/// 起動のとき: 配布設定を読み、編集履歴の仕掛けを入れ、資材マスタを一度読んでおく。終わったら起動の段に知らせる
 pub fn boot(bridge: &Weak<Bridge>) {
     let bridge = bridge.clone();
     std::thread::spawn(move || {
