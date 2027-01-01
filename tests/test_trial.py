@@ -47,7 +47,8 @@ class TrialTest(unittest.TestCase):
         plain.update(LOCALAPPDATA=str(local), XDG_DATA_HOME=str(local), COIL_PACKING_TOOLS_ROOT=str(self.top / "機側ツール"), COIL_PACKING_TOOLS_QUIET="1")
         call = lambda *a: subprocess.run([exe_shell.find(), "--trial", *a], env=plain, capture_output=True, timeout=120)  # noqa: E731
         try:
-            done = call("--browser")
+            # ランチャーからの起こし方 = ブラウザは開かない(開いた Edge が試し用データの中に自分のファイルを置き、片付けられなくなる)
+            done = call("--browser", "--launcher-protocol", "1")
             self.assertEqual(done.returncode, 0, done.stdout.decode("utf-8"))
             return done.stdout.decode("utf-8").splitlines()
         finally:
