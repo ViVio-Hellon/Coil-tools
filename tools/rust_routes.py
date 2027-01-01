@@ -846,6 +846,9 @@ def pena_steps() -> list:
 
     def write(path, table, row, values=None, **kw):
         more = {} if values is None else {"values": values}
+        if path == "save" and table == "資材重量":
+            # 「更新日時」の履歴は、前の保存と秒が違うときだけ残る。速さで変わらないよう、いつも次の秒にする
+            kw.setdefault("before", lambda w: time.sleep(1.02 - time.time() % 1))
         do(path, {"table": table, "rowId": row, "password": PW, "screenId": "pa", **more}, **kw)
     out += [Step("準備", "POST", "/pena/api/screen/claim", {"screenId": "pa"}), get("ペ1", top + "tables"), get("ペ1", top + "tables/"),
             get("ペ1", top + "rows", query={"table": "資材重量"}), get("ペ1", top + "save"), get("ペ1", top + "無い")]
@@ -1577,6 +1580,7 @@ class Side:
         text = re.sub(rf"(?<!\d){urllib.parse.urlsplit(self.run.url).port}(?!\d)", "<ポート>", text)
         text = re.sub(r'("uptimeSec":)[\d.]+', r"\1<秒>", text)
         text = re.sub(r'("heldSince":")\d\d:\d\d:\d\d', r"\1<いま>", text)
+        text = re.sub(r"(・確かめた )\d\d:\d\d(?!:)", r"\1<いま>", text)
         text = re.sub(r"(>稼働 )\d+時間\d+分\d+秒", r"\1<長さ>", text)
         text = re.sub(r"((?:経過|最終応答) |<th>状態DB 無操作</th><td>)[\d.]+ 秒", r"\1<長さ> 秒", text)
         text = re.sub(r'("idleSec":)[\d.]+', r"\1<秒>", text)
@@ -1635,6 +1639,8 @@ class Side:
             if self.run.wait_for("ready", "error").get("event") != "ready":
                 raise RuntimeError(f"起動できません: {self.run.events}")
             self.token = exe_shell.page_token(self.run.url)
+            # 裏に回った画面が1枚ある形にする(心拍が3分途切れると自動で終わり、遅い計算機では途中で居なくなった)
+            self.send(Step("準備", "POST", "/api/alive", {"client": "routes", "state": "hidden"}))
             for i, step in enumerate(plan):
                 if i == 1:
                     self.settle()

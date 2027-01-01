@@ -1417,7 +1417,8 @@ def pena_settings(rng, many):
     values = {"": ["", None, " ", "x", 1, True, 2.5, [], "<W>/無い", "a" * 5], "bool": [True, False, "on", "TRUE", " 1 ", "0", 0, 1, None, "はい"],
               "int": [0, 1, "12", " 30 ", "1.9", "-3", "99999999", "1e2", "nan", "abc", "", None, True, 7.5, "１２", 1000, 120],
               "float": [0, "0.5", "-1.25", 100, 99, 99.0, "101", "1e400", "", None, "50", 1000, -30, "x"], "choice": ["csv", "both", " jsonl ", "x", "", None, 0],
-              "dir": ["<W>/共有", "<W>/共有/", "<W>/べつ", "<W>/無い", "<W>/app/中", "<W>/app", "<W>/べつ/読む.txt", "", " ", None, "C:\\", "/", "///", "x", 5],
+              "dir": ["<W>/共有", "<W>/共有/", "<W>/べつ", "<W>/無い", "<W>/app/中", "<W>/app", "<W>/べつ/読む.txt", "", " ", None, "x", 5, *(["C:\\", "/", "///"] if many else [])],     # 根の道は OS で答えが違うので、置いておく見本には入れない
+             
               "file": ["<W>/共有/a.csv", "<W>/べつ/読む.txt", "<W>/べつ", "<W>/無い.csv", '"<W>/共有/a.csv"', "", None]}
     specs = {s.key: s for s in S.SETTINGS}
 
@@ -1454,7 +1455,7 @@ def pena_settings(rng, many):
         with mock.patch.object(C, "ROOT_DIR", str(w / "pena")), mock.patch.object(C, "local_app_dir", lambda *_: str(w / "local" / PENA_LOCAL)), \
                 mock.patch.object(app_config, "APP_ROOT", w / "app"), mock.patch.object(dist_settings, "APP_ROOT", w / "app"), mock.patch.object(D, "DIR", w / "app" / "配布設定" / "packing_pena_label"), \
                 mock.patch.object(D, "_default_out", lambda: "<既定>"), mock.patch("platform.node", return_value="PC-A"), mock.patch.object(S, "password_ok", lambda p: p == "合"), \
-                mock.patch.dict(os.environ, {k: v for k, v in os.environ.items() if not k.startswith("PPL_")}, clear=True), mock.patch.object(sys, "stderr", open(os.devnull, "w")):  # noqa: SIM115
+                mock.patch.dict(os.environ, {k: v for k, v in os.environ.items() if not k.startswith("PPL_")}, clear=True), mock.patch.object(sys, "stderr", open(os.devnull, "w", encoding="utf-8")):  # noqa: SIM115
             for op in ops:
                 cfg = C.load_config()
                 cfg.url_prefix = "/pena"

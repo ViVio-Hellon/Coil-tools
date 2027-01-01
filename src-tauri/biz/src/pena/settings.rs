@@ -90,10 +90,6 @@ fn said(ok: bool, level: &'static str, message: impl Into<String>) -> Check {
     Check { ok, level, message: message.into() }
 }
 
-fn writable(dir: &Path) -> bool {
-    cfg!(windows) || std::fs::metadata(dir).is_ok_and(|m| !m.permissions().readonly())
-}
-
 pub fn check_path(spec: &Spec, value: &str, app_root: &Path) -> Check {
     let v = strip(value);
     if v.is_empty() {
@@ -117,7 +113,7 @@ pub fn check_path(spec: &Spec, value: &str, app_root: &Path) -> Check {
         if !spec.must_contain.is_empty() && !path.join(&spec.must_contain).exists() {
             return said(false, "error", format!("このフォルダーに {} がありません", spec.must_contain));
         }
-        if spec.need_write && !writable(path) {
+        if spec.need_write && !crate::pyos::writable(path) {
             return said(false, "warn", "書込できません（読取のみ）");
         }
         return said(true, "ok", "フォルダーを確認しました");

@@ -115,15 +115,6 @@ fn managed(table: &str) -> Out<&'static Managed> {
 }
 
 // ------------------------------------------------------------------ 書き先
-/// 書けるか。Python の `os.access(path, os.W_OK)`(Windows は読み取り専用の印だけを見る)
-fn writable(path: &Path) -> bool {
-    let Ok(meta) = std::fs::metadata(path) else { return false };
-    if cfg!(windows) {
-        return meta.is_dir() || !meta.permissions().readonly();
-    }
-    meta.is_dir() || std::fs::OpenOptions::new().append(true).open(path).is_ok()
-}
-
 /// 直せない理由。直せるなら空
 pub fn why_not(path: &str) -> String {
     if path.is_empty() {
@@ -132,7 +123,7 @@ pub fn why_not(path: &str) -> String {
     if !Path::new(path).exists() {
         return format!("資材マスタが見つかりません: {path}");
     }
-    if !writable(Path::new(path)) {
+    if !crate::pyos::writable(Path::new(path)) {
         return format!("資材マスタが読み取り専用です: {path}\n共有フォルダーの権限を確認してください。");
     }
     String::new()

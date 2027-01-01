@@ -10,6 +10,22 @@ pub fn is_held(e: &io::Error) -> bool {
     e.kind() == io::ErrorKind::PermissionDenied || (cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33)))
 }
 
+/// 書けるか。Python の `os.access(path, os.W_OK)`。Windows は読み取り専用の印だけを見て、フォルダはいつも書けるとする
+pub fn writable(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        extern "C" {
+            fn access(path: *const std::ffi::c_char, mode: i32) -> i32;
+        }
+        const W_OK: i32 = 2;
+        // SAFETY: 終わりの 0 まで入った文字を渡して、答えを聞くだけ
+        std::ffi::CString::new(path.as_os_str().as_bytes()).is_ok_and(|p| unsafe { access(p.as_ptr(), W_OK) } == 0)
+    }
+    #[cfg(not(unix))]
+    std::fs::metadata(path).is_ok_and(|m| m.is_dir() || !m.permissions().readonly())
+}
+
 /// 書けなかった理由の文。Python の `exc.strerror` に合わせる(英語のまま・番号は付けない)
 pub fn reason(e: &io::Error) -> String {
     if is_held(e) {
