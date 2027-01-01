@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """通しの動作確認(手動)── 起動から停止までを本物の経路で通す
 
-自動テスト(`python -m pytest tests modules/*/tests`)は中身の正しさを見るもので、
-外枠(`coil-headless`)→ `bridge.py` → ブラウザ → 3つの iframe → 心拍 → 停止 を
+Rust の試験(`cargo test`)は中身の正しさを見るもので、
+本体(`coil-headless`)→ ブラウザ → 3つの iframe → 心拍 → 停止 を
 本物の道筋で通すことはしない。配布前に一度これを流す。
 
     python tools/smoke_shell.py            # Chromium(playwright)があれば画面も確かめる
@@ -52,6 +52,66 @@ def check(name, ok, detail=""):
     print("  %s %-44s %s" % ("OK " if ok else "NG ", name, detail))
 
 
+def files_of(top: Path) -> list:
+    return [str(p.relative_to(top)) for p in top.rglob("*")]
+
+
+class Legacy:
+    """1.2.83 以前のブラウザ版の代わり。起動の印(main.lock)を置き、ポートで待ち受けて、様子と停止の頼みに答える"""
+
+    CODE = """
+import http.server, json, os, sys, threading, time
+busy, lock, app_id = sys.argv[1] == "1", sys.argv[2], "nlm.coil-packing-tools"
+class H(http.server.BaseHTTPRequestHandler):
+    def say(self, code, body):
+        data = json.dumps(body).encode()
+        self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(data)))
+        self.end_headers(); self.wfile.write(data)
+    def do_GET(self):
+        self.say(200, {"app_id": app_id, "mode": "main", "version": "1.2.83", "pid": os.getpid(), "ready": True})
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if self.path != "/api/shutdown" or self.headers.get("X-Tool-Token") != "t":
+            return self.say(401, {})
+        if busy:
+            return self.say(409, {"reason": "busy", "running": ["取り込み"]})
+        self.say(200, {"ok": True})
+        threading.Timer(0.3, lambda: os._exit(0)).start()
+    def log_message(self, *a): pass
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+port = srv.server_address[1]
+open(lock, "w", encoding="utf-8").write(json.dumps({"pid": os.getpid(), "port": port, "url": "http://127.0.0.1:%d/" % port, "token": "t", "started_at": time.time()}))
+srv.serve_forever()
+"""
+
+    def __init__(self, home: Path, lock: Path, busy: bool = False) -> None:
+        self.lock = lock
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        lock.unlink(missing_ok=True)
+        self.proc = subprocess.Popen([sys.executable, "-c", self.CODE, "1" if busy else "0", str(lock)], cwd=str(home))
+        for _ in range(100):
+            try:
+                self.url = json.loads(lock.read_text(encoding="utf-8"))["url"]
+                break
+            except (OSError, ValueError):
+                time.sleep(0.1)
+
+    def ended(self) -> bool:
+        try:
+            return self.proc.wait(timeout=10) == 0
+        except subprocess.TimeoutExpired:
+            return False
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        if self.proc.poll() is None:
+            self.proc.kill()
+        self.proc.wait(timeout=10)
+        self.lock.unlink(missing_ok=True)
+
+
 def main(argv=None) -> int:
     no_browser = "--no-browser" in (argv or sys.argv[1:])
     home = Path(tempfile.mkdtemp(prefix="cpt-smoke-"))
@@ -74,9 +134,6 @@ def main(argv=None) -> int:
                PACKING_DETAILS_LOT_DB_DIR=str(home / "lot"), PACKING_DETAILS_KONPO_DB_DIR=str(home / "konpo"),
                COIL_TOOL_MASTER_DB_DIR=str(home / "master"), COIL_TOOL_LOT_DB_DIR=str(home / "lot"),
                PPL_PREFER_ACCESS="0", PPL_MATERIAL_CSV=pena_material_csv(home))
-    # 本番と同じく .pyc を書かせる(書き先は start_app が決める。アプリのフォルダには作らない)
-    for name in ("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX"):
-        env.pop(name, None)
     base = "http://127.0.0.1:%d" % port
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -336,6 +393,7 @@ def main(argv=None) -> int:
     shutil.copytree(str(ROOT), str(copy), ignore=shutil.ignore_patterns(
         ".git", "__pycache__", ".pytest_cache", "配布設定", "export", "target", "node_modules"))
     env_copy = dict(env, COIL_PACKING_TOOLS_ROOT=str(copy))
+    before = set(files_of(copy))
 
     def health_of(r):
         nonlocal base
@@ -374,39 +432,30 @@ def main(argv=None) -> int:
     check("ログに何の版を入れ替えたかが残る", "を立て直します: 0" in log_text)
 
     print("■ 1.2.83 以前のブラウザ版(Python がポートで待ち受ける)が動いているとき")
-    with socket.socket() as s4:
-        s4.bind(("127.0.0.1", 0)); port = s4.getsockname()[1]
-    data = json.loads(conf.read_text(encoding="utf-8"))
-    data["server"]["roles"]["main"]["port"] = port
-    conf.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    legacy = subprocess.Popen([sys.executable, str(ROOT / "start_app.py"), "--no-browser"], cwd=str(home),
-                              env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    base = "http://127.0.0.1:%d" % port
-    for _ in range(300):
-        try:
-            if json.loads(get("/api/health")[1]).get("ready"):
-                break
-        except Exception:
-            pass
-        time.sleep(0.2)
-    joined = exe_shell.Running(env, home)
-    joined.proc.wait(timeout=60)
-    check("合流する(その URL で ready・reused)", joined.proc.returncode == 0
-          and joined.wait_for("ready", timeout=5).get("reused") is True and joined.url == base + "/", joined.url)
-    code, line = exe_shell.call(env, home, "--stop")
-    try:
-        legacy.wait(timeout=20)
-    except subprocess.TimeoutExpired:
-        legacy.kill(); code = -1
-    check("--stop で止められる", code == 0, line)
+    lock = local / "runtime" / "main.lock"
+    with Legacy(home, lock, busy=True) as old_one:
+        joined = exe_shell.Running(env, home)
+        joined.proc.wait(timeout=60)
+        check("前の版が取り込みの途中なら、止めずにその画面へ合流する(その URL で ready・reused)", joined.proc.returncode == 0
+              and joined.wait_for("ready", timeout=5).get("reused") is True and joined.url == old_one.url, joined.url)
+        code, line = exe_shell.call(env, home, "--stop")
+        check("--stop も断る(3)", code == 3 and old_one.proc.poll() is None, line)
+    with Legacy(home, lock) as old_one:
+        new = exe_shell.Running(env, home)
+        got = new.wait_for("ready")
+        check("前の版が空いていれば、先に終わってもらってから起動する", got.get("reused") is False and old_one.ended() and not lock.exists(), got)
+        code, line = exe_shell.call(env, home, "--stop", "--force")
+        check("そのあと止まる", code == 0 and new.proc.wait(timeout=30) == 0, line)
+    with Legacy(home, lock) as old_one:
+        code, line = exe_shell.call(env, home, "--stop")
+        check("--stop で前の版を止められる", code == 0 and old_one.ended() and not lock.exists(), line)
     check("ログに起動した版の一覧が残る", "版: コイル梱包ツール" in log_text and "梱包明細 9.9.9" in log_text)
     check("参照パスと手元の写しの見比べ(15 分おき)が始まる(統合 1.2.77)",
           "参照パスと手元の写しの見比べを 15 分おきに行います" in log_text)
     check("ログに3機能の手元の領域と手元DBが残る",
           all(("%s: 手元の領域" % k) in log_text for k in ("梱包明細", "ペナラベル", "資材計算")))
-    made = sorted(str(p.relative_to(copy)) for p in copy.rglob("__pycache__"))
-    check("アプリのフォルダに __pycache__ を作らない(ローカル領域の pycache へ)",
-          not made and any((local / "pycache").rglob("*.pyc")), ", ".join(made[:3]))
+    made = sorted(set(files_of(copy)) - before)
+    check("アプリのフォルダに何も書かない", not made, ", ".join(made[:3]))
 
     print("=" * 76)
     ng = [r for r in results if not r[1]]

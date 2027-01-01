@@ -10,27 +10,26 @@
 //! --status [--text]   状態。0 = 使える / 2 = 準備中 / 1 = 動いていない
 //! --stop [--force]    停止。0 = 止めた / 3 = 処理中・未保存なので止めない / 1 = 止められない
 //! --check             実行環境の確認だけして終わる(start.bat --check)
+//! --trial             写しだけを使って起こす(試しに起動.bat)
+//! --make-dist         配布用フォルダを作る(--out 場所・--exe 道・--zip・--force・--no-settings)
 //! --can-ask           人が答えられる窓から呼ばれたか(0 = はい。stop.bat が質問の前に使う)
 //! ```
 
 use std::fs::File;
-use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use serde_json::json;
-
 use crate::bridge::{self, Bridge, Event, Phase, Shell};
 use crate::control::{self, Answer};
 use crate::router::{self, Shared, Via};
-use crate::{config, features, instance, logs, process, web};
+use crate::{config, dist_folder, features, instance, logs, old_version, places, process, trial, web};
 
 /// 同じものを2つ起こしたとき、動いている方の準備を待つ上限(取り込みを待つ 150 秒より長く)
 const REUSE_WAIT: Duration = Duration::from_secs(180);
 /// 起動できなかった理由の画面が、だれにも見られなくなってから終わるまで
 const FAILED_QUIET_SECS: u64 = 120;
-/// Python に「止めてよいか」を訊いて待つ上限
+/// 「止めてよいか」の答えを待つ上限
 const JUDGE_WAIT: Duration = Duration::from_secs(10);
 
 /// 窓の動かし方(Tauri の側が持つ)
@@ -52,7 +51,7 @@ pub fn run(args: &[String], desktop: Option<Desktop>) -> i32 {
     if has("--can-ask") {
         return i32::from(!process::can_ask());
     }
-    if ["--status", "--stop", "--check", "--console"].iter().any(|f| has(f)) {
+    if ["--status", "--stop", "--check", "--console", "--make-dist", "--trial", "--trial-places"].iter().any(|f| has(f)) {
         process::attach_console();
     }
     control::set_console(has("--console"));
@@ -68,6 +67,22 @@ pub fn run(args: &[String], desktop: Option<Desktop>) -> i32 {
     }
     if has("--check") {
         return check();
+    }
+    if has("--trial-places") {
+        return trial::say_places();
+    }
+    if has("--trial") {
+        return trial::run(&args.iter().filter(|a| *a != "--trial").cloned().collect::<Vec<_>>());
+    }
+    if has("--make-dist") {
+        let path = |flag: &str| after(flag).map(|p| std::path::absolute(p).unwrap_or_else(|_| p.into()));
+        let order = dist_folder::Order { out: path("--out"), with_settings: !has("--no-settings"), force: has("--force"), zip: has("--zip"), exe: path("--exe") };
+        let (text, code) = match dist_folder::build(&places::facts(0), config::app_root(), &order) {
+            Ok(made) => (made.lines.join("\n"), 0),
+            Err(why) => (why, 1),
+        };
+        control::out_line(&text);
+        return code;
     }
     if has("--browser") {
         return run_browser(has("--diagnostic"));
@@ -204,26 +219,22 @@ fn begin(mode: &'static str, port: u16, diagnostic: bool) -> Arc<Bridge> {
     bridge
 }
 
-/// 止めてよいか。決めるのは `features::shell`(起動の途中と、設定で戻したときは Python の `common/control_state.py`)
+/// 止めてよいか。決めるのは `features::shell`
 fn may_stop(bridge: &Arc<Bridge>, force: bool) -> Answer {
     let go = || Answer::new(0, "終了します");
     if bridge.phase() != Phase::Started {
-        return go(); // まだ始まっていない・もう居ない。失うものが無い
+        return go(); // まだ始まっていない。失うものが無い
     }
-    let said = features::shell::judge(bridge, force, JUDGE_WAIT).unwrap_or_else(|| {
-        let v = bridge.ask("/api/control/stop", &json!({"force": force}), JUDGE_WAIT)?;
-        Ok((Answer::new(v["code"].as_i64().unwrap_or(1) as i32, v["message"].as_str().unwrap_or("")), v["pages"].as_u64().unwrap_or(0) as usize))
-    });
-    match said {
-        Ok((answer, pages)) => {
+    match features::shell::judge(bridge, force, JUDGE_WAIT) {
+        None => go(),
+        Some(Ok((answer, pages))) => {
             if answer.code == 0 && pages > 0 {
                 // 開いている画面が「終了しました」に替わるのを少し待つ(画面は毎秒たずねている)
                 thread::sleep(Duration::from_millis(1300));
             }
             answer
         }
-        Err(e) if e == "HTTP 503" => go(), // 本体を組み立てている途中(待機画面が答えている)
-        Err(e) => {
+        Some(Err(e)) => {
             logs::info(&format!("止めてよいかを確かめられませんでした: {e}"));
             if !force {
                 Answer::new(1, "処理が答えないので、止めてよいか確かめられません。少し待ってからもう一度止めてください")
@@ -236,23 +247,18 @@ fn may_stop(bridge: &Arc<Bridge>, force: bool) -> Answer {
     }
 }
 
-/// Python の知らせを受ける。`lost` は、動いていた Python が居なくなったときの画面の出し方
-fn listen(mode: &'static str, bridge: &Arc<Bridge>, lost: impl Fn() + Send + Sync + 'static) {
+/// 起動の準備からの知らせを受ける
+fn listen(mode: &'static str, bridge: &Arc<Bridge>) {
     let ready = Arc::downgrade(bridge);
     bridge.set_on_event(move |event| match event {
         Event::Stage(text) => control::set_stage(&text),
         Event::Ready => {
-            // 残っているものを Python に聞くことがある。ここは Python の声を受け取る糸なので、待つのは別の糸で
-            let ready = ready.clone();
-            thread::spawn(move || {
-                if let Some(b) = ready.upgrade() {
-                    features::shell::before_ready(&b);
-                }
-                control::console_line("使えるようになりました");
-                control::set_prepared();
-            });
+            if let Some(b) = ready.upgrade() {
+                features::shell::before_ready(&b);
+            }
+            control::console_line("使えるようになりました");
+            control::set_prepared();
         }
-        Event::Left(left, admin_stop) => control::set_left(left, admin_stop),
         Event::Failed(f) => {
             let text = if f.hint.is_empty() { f.message.clone() } else { format!("{}\n{}", f.message, f.hint) };
             control::console_line(&format!("起動できませんでした: {text}"));
@@ -265,7 +271,7 @@ fn listen(mode: &'static str, bridge: &Arc<Bridge>, lost: impl Fn() + Send + Syn
             }
         }
         Event::Existing(url, pid) => {
-            // 1.2.83 以前のブラウザ版(ポートで待ち受ける Python)が使用中。そちらを使う
+            // 1.2.83 以前のブラウザ版が使用中。そちらを使う
             let url = url.split('?').next().unwrap_or("").to_string();
             if control::launcher() {
                 control::emit_ready(mode, pid, &url, true);
@@ -273,13 +279,6 @@ fn listen(mode: &'static str, bridge: &Arc<Bridge>, lost: impl Fn() + Send + Syn
                 open_browser(&url);
             }
             control::request_exit(0);
-        }
-        Event::Quit => control::request_exit(0),
-        Event::Lost if control::exiting() => {}
-        Event::Lost => {
-            logs::info("Python が途中で居なくなりました");
-            control::set_failed("処理が途中で止まりました。開き直してください");
-            lost();
         }
     });
 }
@@ -313,8 +312,7 @@ fn run_browser(diagnostic: bool) -> i32 {
     control::set_exit_hook(move |_| {
         let _ = tell_stop.send(true);
     });
-    // 居なくなったら、ブラウザ版は終わる(画面には「通信できません」が出る。残ると次の起動の邪魔になる)
-    listen("browser", &bridge, || control::request_exit(1));
+    listen("browser", &bridge);
     let starter = bridge.clone();
     thread::spawn(move || starter.start());
 
@@ -337,7 +335,7 @@ fn run_browser(diagnostic: bool) -> i32 {
     }
     rt.shutdown_timeout(Duration::from_millis(500));
     features::shell::leave();
-    bridge.shutdown(Duration::from_secs(8));
+    bridge.shutdown();
     control::finish();
     control::exit_code()
 }
@@ -357,9 +355,9 @@ fn run_desktop(diagnostic: bool, window: Desktop) -> i32 {
     window(DesktopStart { bridge, router, second })
 }
 
-/// 窓の側から呼ぶ: 知らせの受け方を登録して、Python を起こす
-pub fn start_python(bridge: &Arc<Bridge>, lost: impl Fn() + Send + Sync + 'static) {
-    listen("desktop", bridge, lost);
+/// 窓の側から呼ぶ: 知らせの受け方を登録して、起動の準備を始める
+pub fn start_work(bridge: &Arc<Bridge>) {
+    listen("desktop", bridge);
     let starter = bridge.clone();
     thread::spawn(move || starter.start());
 }
@@ -367,8 +365,7 @@ pub fn start_python(bridge: &Arc<Bridge>, lost: impl Fn() + Send + Sync + 'stati
 /// 窓の側から呼ぶ: 終わるときの片付け
 pub fn close(bridge: &Bridge) -> i32 {
     features::shell::leave();
-    // 標準入力を閉じて Python に終わってもらう。終わらなければ止める
-    bridge.shutdown(Duration::from_secs(8));
+    bridge.shutdown();
     control::finish();
     control::exit_code()
 }
@@ -377,75 +374,44 @@ pub fn close(bridge: &Bridge) -> i32 {
 // 停止・診断
 // ------------------------------------------------------------------
 fn stop(force: bool) -> (String, i32) {
-    let before = control::seen();
-    if before.state == "stopped" && config::runtime_dir().join("main.lock").is_file() {
-        // 入れ替える前の版(1.2.83 まで。Python がポートで待ち受ける)が残っているかもしれない。
-        // 止め方はその版の決まり(process_manager.py)に任せる
-        let args: &[&str] = if force { &["--force"] } else { &[] };
-        if let Some((text, code)) = python("process_manager.py", args, Duration::from_secs(40)) {
-            let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("止めました").to_string();
-            return (line, code);
+    if control::seen().state == "stopped" {
+        // 入れ替える前の版(1.2.83 まで。Python がポートで待ち受ける)が残っているかもしれない
+        if let Some(done) = old_version::stop(force) {
+            return done;
         }
     }
     control::stop(force)
 }
 
+/// 実行環境の確認(サポートに電話で読み上げてもらう)。書き込めるかまで見る
 fn check() -> i32 {
-    control::out_line(&format!("外枠: {} {}", config::display_name(), config::version()));
-    control::out_line(&format!("本体: {}", config::app_root().display()));
-    match python("start_app.py", &["--check", "--no-page"], Duration::from_secs(120)) {
-        Some((text, code)) => {
-            control::out_line(text.trim_end());
-            code
-        }
-        None => {
-            control::out_line("[エラー] Python が見つかりません(または起動できません)。");
-            control::out_line("https://www.python.org/downloads/ から入れ、最初の画面で「Add python.exe to PATH」に必ずチェックを入れてください。");
-            1
+    let root = config::app_root();
+    let facts = places::facts(0);
+    let text = |v: &serde_json::Value| v.as_str().unwrap_or("").to_string();
+    let mut lines = vec![format!("外枠: {} {}", config::display_name(), config::version()), format!("本体: {}", root.display())];
+    let mut bad = vec![];
+    if !config::is_app_root(root) {
+        bad.push("アプリ一式が見つかりません。exe は Start.vbs と同じフォルダに置いてください".to_string());
+    }
+    lines.push(format!("版: {}", places::versions_line(&facts)));
+    for (label, dir, _) in places::areas(&facts) {
+        let label = if label.is_empty() { "統合ツール" } else { label };
+        let probe = dir.join(format!(".write-test-{}", std::process::id()));
+        let wrote = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&probe, "ok")).and_then(|()| std::fs::remove_file(&probe));
+        lines.push(format!("手元の領域({label}): {}", dir.display()));
+        if let Err(e) = wrote {
+            bad.push(format!("{label}の手元の領域に書き込めません: {e}"));
         }
     }
-}
-
-/// アプリの Python を1つ動かして、出力と終了コードを受け取る。Python が無ければ `None`
-fn python(script: &str, args: &[&str], limit: Duration) -> Option<(String, i32)> {
-    use std::io::Read;
-    for (program, first) in bridge::python_candidates() {
-        let mut command = Command::new(&program);
-        command
-            .args(first)
-            .arg(config::app_root().join(script))
-            .args(args)
-            .current_dir(std::env::temp_dir())
-            .env("PYTHONIOENCODING", "utf-8")
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        #[cfg(windows)]
-        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // 窓を出さない
-        let Ok(mut child) = command.spawn() else { continue };
-        let mut out = child.stdout.take()?;
-        let reader = thread::spawn(move || {
-            let mut bytes = Vec::new();
-            let _ = out.read_to_end(&mut bytes);
-            String::from_utf8_lossy(&bytes).replace('\r', "")
-        });
-        let end = Instant::now() + limit;
-        let code = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status.code().unwrap_or(1),
-                _ if Instant::now() > end => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Some((format!("{script} が終わりません"), 1));
-                }
-                _ => thread::sleep(Duration::from_millis(50)),
-            }
-        };
-        let text = reader.join().unwrap_or_default();
-        if text.trim().is_empty() && code != 0 {
-            continue; // Microsoft Store へ案内するだけの代役(何も言わずに終わる)
-        }
-        return Some((text, code));
+    for (label, v) in [("仕掛台帳", &facts["details"]["lot_dir"]), ("梱包課共有", &facts["details"]["konpo_dir"]), ("梱包資材マスタ", &facts["details"]["shared_dir"])] {
+        lines.push(format!("既定の取り込み元({label}): {}", text(v)));
     }
-    None
+    lines.push(format!("動いているもの: {}", control::status(true).0));
+    if bad.is_empty() {
+        lines.push("実行環境の確認: 問題ありません".into());
+    } else {
+        lines.extend(bad.iter().map(|b| format!("[エラー] {b}")));
+    }
+    lines.iter().for_each(|l| control::out_line(l));
+    i32::from(!bad.is_empty())
 }

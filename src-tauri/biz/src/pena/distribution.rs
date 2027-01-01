@@ -26,7 +26,7 @@ pub const NEED_PASSWORD: &str = "need_password";
 const BAD_INPUT: &str = "bad_input";
 const FAILED: &str = "failed";
 
-fn label(key: &str) -> &str {
+pub fn label(key: &str) -> &str {
     spec(key).map_or(key, |s| &s.label)
 }
 

@@ -17,7 +17,7 @@ const COLS: &str = "送信ID, ロット番号, No, 出力日時";
 /// 1台の PC。手元DB は本物の形(schema.sql)
 fn pc(root: &Path, name: &str) -> Place {
     let local = root.join(format!("{name}.db"));
-    let schema = std::fs::read_to_string(repo().join("modules/packing_details/meisai/schema.sql")).unwrap();
+    let schema = std::fs::read_to_string(repo().join("src-tauri/biz/src/details_schema.sql")).unwrap();
     let c = Connection::open(&local).unwrap();
     c.execute_batch(&schema).unwrap();
     std::fs::create_dir_all(root.join("共有")).unwrap();

@@ -28,7 +28,7 @@ pub const ITEMS: [(&str, &str, bool); 11] = [
     ("stock_lengths", "発注票の定尺", true),
     ("line", "ライン(端末ごとに違う)", false),
 ];
-fn label(key: &str) -> &str {
+pub fn label(key: &str) -> &str {
     ITEMS.iter().find(|i| i.0 == key).map_or(key, |i| i.1)
 }
 

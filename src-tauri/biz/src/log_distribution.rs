@@ -57,7 +57,11 @@ pub struct Distribution {
     pub node: String,
 }
 
-fn label(key: &str) -> &str {
+/// 入れる項目の呼び名
+pub fn labels() -> impl Iterator<Item = &'static str> {
+    ITEMS.iter().map(|i| i.1)
+}
+pub fn label(key: &str) -> &str {
     ITEMS.iter().find(|(k, _)| *k == key).map_or(key, |(_, l)| l)
 }
 

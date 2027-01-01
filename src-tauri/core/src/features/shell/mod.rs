@@ -4,9 +4,9 @@
 //! ```text
 //! 画面の心拍 ─▶ idle(自動終了。ブラウザ版だけ)・pages(保存していない入力)・asks(閉じる頼み)
 //! 見張り3つ  ─▶ 2秒: だれも見ていない / 1秒: 残っているものを外枠へ / 5秒: 共有の「お願い」
-//! 止める     ─▶ control::request_exit(外枠が Python も終わらせる)
+//! 止める     ─▶ control::request_exit
 //! ```
-//! 起動の待機画面・起動してよいかの確かめ・ログのファイルを書くことは、まだ Python が持つ(撤1 まで)
+//! 起動の待機画面は `router`、起動してよいかの確かめは `boot`、ログのファイルを書くのは `owner`
 
 pub mod logs;
 pub mod pages;
@@ -25,7 +25,7 @@ use coil_biz::shell::stop_keep::{Restored, StopKeep};
 use coil_biz::log;
 use serde_json::{json, Value};
 
-use super::{details_import, details_screen, json_reply, material, ours, pena, Reply, Req};
+use super::{details_import, details_screen, json_reply, material, pena, Reply, Req};
 use crate::bridge::Bridge;
 use crate::control::{self, Answer};
 
@@ -43,9 +43,6 @@ fn mono() -> f64 {
 }
 fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
-}
-pub fn here(facts: &Value) -> bool {
-    ours(facts, "統2")
 }
 
 struct Owner(Weak<Bridge>);
@@ -98,9 +95,8 @@ pub fn shell(bridge: &Arc<Bridge>, facts: &Value) -> Arc<Shell> {
         })
     }).clone()
 }
-/// 持ち主がこちらなら
 fn mine(bridge: &Arc<Bridge>) -> Option<Arc<Shell>> {
-    let facts = bridge.facts().filter(|f| here(f))?;
+    let facts = bridge.facts()?;
     Some(shell(bridge, &facts))
 }
 
@@ -113,11 +109,7 @@ impl Shell {
     /// いま走っている、途中で止めると困る処理の名前(あるのは資材計算の取り込みだけ)
     fn busy(&self) -> Vec<String> {
         let Some((bridge, facts)) = self.live() else { return vec![] };
-        if ours(&facts, "資4") {
-            return material::running(&bridge, &facts).into_iter().collect();
-        }
-        let said = bridge.ask_owner("shell.busy", &json!({})).unwrap_or_default();
-        said["busy"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect()
+        material::running(&bridge, &facts).into_iter().collect()
     }
     fn unsaved(&self, live_only: bool) -> Vec<String> {
         held(&self.pages).unsaved(live_only, mono())
@@ -132,13 +124,7 @@ impl Shell {
         let (mut names, values) = self.remote.screen_values();
         let (more, more_values) = held(&self.pages).values();
         add_new(&mut names, &more);
-        let material = self.live().ok_or(()).and_then(|(bridge, facts)| {
-            if ours(&facts, "資2") {
-                Ok(Some(material::work_now(&bridge, &facts)))
-            } else {
-                bridge.ask_owner("material.kept_state", &json!({})).map(Some).map_err(|why| log::error(STATE_LOG, &format!("資材計算の作業状態を読めませんでした: {why}")))
-            }
-        });
+        let material = self.live().ok_or(()).map(|(bridge, facts)| Some(material::work_now(&bridge, &facts)));
         self.keep.save(names, if values.is_empty() { more_values } else { values }, material)
     }
 
@@ -261,12 +247,7 @@ impl Shell {
     }
     /// スリープから戻った。画面の空きの猶予も数え直す
     fn on_wake(&self, gap: f64) {
-        let Some((bridge, facts)) = self.live() else { return };
-        if ours(&facts, "明4") {
-            details_screen::note_wake(gap);
-        } else {
-            bridge.tell_owner("shell.wake", &json!({"gap": gap}));
-        }
+        details_screen::note_wake(gap);
     }
     /// 残っているものを、変わるたびに外枠へ(`--status` の busy)
     fn start_report(self: &Arc<Self>) {
@@ -300,15 +281,7 @@ impl Shell {
     }
     fn put_back(&self, state: &Value) -> Restored {
         let Some((bridge, facts)) = self.live() else { return Restored::NotYet };
-        if ours(&facts, "資2") {
-            return if material::put_back(&bridge, &facts, state) { Restored::Done } else { Restored::Busy };
-        }
-        match bridge.ask_owner("shell.put_material", &json!({"state": state})).unwrap_or_default()["done"].as_str() {
-            Some("done") => Restored::Done,
-            Some("busy") => Restored::Busy,
-            Some("broken") => Restored::Broken,
-            _ => Restored::NotYet,
-        }
+        if material::put_back(&bridge, &facts, state) { Restored::Done } else { Restored::Busy }
     }
 }
 
@@ -352,11 +325,18 @@ pub fn on_kick(bridge: &Weak<Bridge>, what: &str) {
                 log::warn(APP, &format!("見張りを始める途中で失敗しました: {what}"));
             }
         }
-        let _ = bridge.ask_owner("done", &json!({"what": what}));
+        bridge.mark_done(&what);
     });
 }
 
-/// 止めてよいか。持ち主が Python のまま(起動の途中・設定で戻した)なら None
+/// 管理者以外停止モード中で、起動してはいけない理由
+pub fn startup_block(bridge: &Arc<Bridge>, show_sec: u64) -> Option<String> {
+    let facts = bridge.facts()?;
+    let s = shell(bridge, &facts);
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.remote.startup_block(show_sec))).unwrap_or(None)
+}
+
+/// 止めてよいか。起動の途中なら None
 pub fn judge(bridge: &Arc<Bridge>, force: bool, limit: Duration) -> Option<Result<(Answer, usize), String>> {
     let s = mine(bridge)?;
     let (tell, said) = std::sync::mpsc::channel();
@@ -364,7 +344,7 @@ pub fn judge(bridge: &Arc<Bridge>, force: bool, limit: Duration) -> Option<Resul
     thread::spawn(move || {
         let started = std::time::Instant::now();
         let (code, message, pages) = s.judge(force);
-        // 外から頼まれたことを、Python が答えていたときと同じ行で残す
+        // 外から頼まれたことを、前の版と同じ行で残す
         log::info(APP, &format!("\"POST /api/control/stop\" 200 {}ms", started.elapsed().as_millis()));
         let _ = tell.send((Answer::new(code, message), pages));
     });
@@ -401,12 +381,6 @@ pub fn stop_from_module() {
 }
 
 /// 起動時の取り込みがまだ続いている機能の名前
-fn importing(bridge: &Arc<Bridge>, facts: &Value) -> Vec<String> {
-    let rust = (ours(facts, "明3"), ours(facts, "資4"));
-    let said: Vec<String> = if rust == (true, true) { vec![] } else {
-        bridge.ask_owner("shell.importing", &json!({})).unwrap_or_default()["labels"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect()
-    };
-    let on = |label: &str, rust: bool, now: bool| if rust { now } else { said.iter().any(|s| s == label) };
-    [("梱包明細", on("梱包明細", rust.0, details_import::booting())), ("資材計算", on("資材計算", rust.1, material::booting()))]
-        .into_iter().filter(|(_, yes)| *yes).map(|(label, _)| label.to_string()).collect()
+fn importing() -> Vec<String> {
+    [("梱包明細", details_import::booting()), ("資材計算", material::booting())].into_iter().filter(|(_, yes)| *yes).map(|(label, _)| label.to_string()).collect()
 }

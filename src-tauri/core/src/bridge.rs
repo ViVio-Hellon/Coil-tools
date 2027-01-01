@@ -1,38 +1,22 @@
-//! Python(`bridge.py`)を子として起動し、標準入出力で要求を渡す。
-//!
-//! やりとりの形は `bridge.py` の説明と同じ:
+//! 動いているツール1つ分の様子。外枠(窓・ブラウザ版)・画面の振り分け・各機能が、ここを通して互いの様子を知る。
 //!
 //! ```text
-//! 要求  {"id": 7, "method": "POST", "path": "/api/x", "query": "", "headers": [[k, v]], "len": 12}\n<本文>
-//! 頼み  {"id": 8, "ask": "details.screen", "len": 20}\n<本文 = JSON>
-//! 応答  {"id": 7, "status": 200, "headers": [[k, v]], "len": 345}\n<本文>
-//! 知らせ {"event": "started" | "static" | "facts" | "stage" | "ready" | "state" | "failed" | "existing" | "quit" | "fatal", ...}\n
+//! boot(起動の準備) ─▶ Bridge ─▶ 知らせ(Event)──▶ cli・窓
+//!                       │└─▶ 様子(phase・stage・ready・facts)──▶ router・features
+//! features ─ ask_owner ─┘(ログ・エラーの記録・置き場所の一覧は owner が答える)
 //! ```
-//!
-//! **Python はポートを開かない**(窓もブラウザ版も同じ)。画面からの要求は外枠が受けて
-//! (窓は独自の宛先 `app://`、ブラウザ版は Axum)、ここから Python へ渡す。
 
-use std::collections::{HashMap, VecDeque};
-use std::io::{BufRead, BufReader, Read, Write};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc;
-use std::sync::{Arc, Condvar, Mutex};
-use std::thread;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
-use serde_json::{json, Value};
+use coil_biz::incidents::Incidents;
+use coil_biz::logs::Logs;
+use serde_json::Value;
 
-/// 標準エラーの末尾を何行覚えておくか(起動に失敗したとき画面に出す)
-const STDERR_LINES: usize = 60;
-/// Python の声を受け取る糸の名前
-const READER: &str = "python-stdout";
-
-/// 1件の応答を待つ上限。取り込みなどの長い処理は背景で走るので、
-/// 1件がこれほど掛かることは無い。止まったまま待たせきりにしないための上限
-const REPLY_TIMEOUT: Duration = Duration::from_secs(600);
-
+/// 画面への答え1件
 pub struct Reply {
     pub status: u16,
     pub headers: Vec<(String, String)>,
@@ -44,31 +28,30 @@ pub struct Reply {
 pub struct Failure {
     pub message: String,
     pub hint: String,
-    pub log_dir: String,
     /// 連携契約の error の code(`internal` / `config_error` / `data_unavailable` ほか)
     pub code: String,
 }
 
-/// Python からの知らせ・Python の生き死に
+impl Failure {
+    pub fn new(code: &str, message: impl Into<String>, hint: impl Into<String>) -> Self {
+        Self { code: code.into(), message: message.into(), hint: hint.into() }
+    }
+}
+
+/// 起動の準備からの知らせ
 #[derive(Clone, Debug)]
 pub enum Event {
     /// 準備の何をしているか
     Stage(String),
     /// 業務画面を開ける
     Ready,
-    /// 残っているもの(処理中・保存していない入力)と、管理者以外停止モードか
-    Left(Vec<String>, bool),
     /// 起動できなかった
     Failed(Failure),
     /// 1.2.83 以前のブラウザ版が動いていて、止められない(url, pid)
     Existing(String, u32),
-    /// 「終了してよい」と言われた
-    Quit,
-    /// 言われもせずに居なくなった
-    Lost,
 }
 
-/// Python に渡す、外枠の種類と身元
+/// 外枠の種類と身元
 #[derive(Clone, Debug)]
 pub struct Shell {
     /// desktop / browser
@@ -79,27 +62,18 @@ pub struct Shell {
     pub diagnostic: bool,
 }
 
-/// 静的ファイルの経路の頭と、そのフォルダ(Python が `static` の知らせで教える)
+/// 静的ファイルの経路の頭と、そのフォルダ
 pub type StaticMap = Vec<(String, PathBuf)>;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Phase {
-    /// まだ Python を起動していない / 起動待ち
+    /// 置き場所を決めている・起動してよいか確かめている(待機画面を出す)
     Starting,
-    /// 要求を受け付けている
+    /// 業務の要求に答えている
     Started,
-    /// 終わった(終了してよいと言われた・落ちた)
+    /// 起動できず、待機画面も出せない(アプリ一式が無いなど)
     Ended,
 }
-
-struct State {
-    phase: Phase,
-    failure: Option<Failure>,
-    /// どの Python で動いているか(画面の診断用)
-    python: String,
-}
-
-type Pending = Arc<Mutex<HashMap<u64, mpsc::Sender<Reply>>>>;
 
 /// 準備の何をしているか(待機画面・`/api/health` に出す)
 #[derive(Clone, Default)]
@@ -110,555 +84,206 @@ pub struct Stage {
     pub error: String,
 }
 
+type OnEvent = Arc<dyn Fn(Event) + Send + Sync>;
+type OnKick = Box<dyn Fn(&str) + Send>;
+
 pub struct Bridge {
     root: PathBuf,
     token: String,
-    state: Mutex<State>,
-    changed: Condvar,
-    stdin: Mutex<Option<ChildStdin>>,
-    child: Mutex<Option<Child>>,
-    pending: Pending,
-    next_id: AtomicU64,
-    stderr: Arc<Mutex<VecDeque<String>>>,
-    on_event: Mutex<Option<Arc<dyn Fn(Event) + Send + Sync>>>,
     shell: Shell,
-    /// 終わり始めた(候補を変えて起こし直さない)
+    born: Instant,
+    state: Mutex<(Phase, Option<Failure>)>,
+    changed: Condvar,
+    on_event: Mutex<Option<OnEvent>>,
+    /// 終わり始めた(準備の続きをしない)
     closing: AtomicBool,
     /// 起動の準備(取り込み・配布設定)が済んだ
     ready: AtomicBool,
-    /// 準備の様子(`/api/health`)
     stage: Mutex<Stage>,
     statics: Mutex<StaticMap>,
-    /// Rust に切り替えた機能が使う、変わらない値(`common/rust_link.facts`)
+    /// 置き場所と版(変わらない値。`places::facts`)
     facts: Mutex<Option<Arc<Value>>>,
     /// 裏の仕事を「いま動かして」と言われたとき(すぐ返ること)
-    on_kick: Mutex<Option<Box<dyn Fn(&str) + Send>>>,
+    on_kick: Mutex<Option<OnKick>>,
+    /// 終わった裏の仕事の名前
+    done: Mutex<HashSet<String>>,
+    done_changed: Condvar,
+    logs: OnceLock<(Arc<Logs>, Incidents)>,
+}
+
+fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 impl Bridge {
     pub fn new(root: PathBuf, token: String, shell: Shell) -> Arc<Self> {
         Arc::new(Self {
-            root,
-            token,
-            state: Mutex::new(State {
-                phase: Phase::Starting,
-                failure: None,
-                python: String::new(),
-            }),
-            changed: Condvar::new(),
-            stdin: Mutex::new(None),
-            child: Mutex::new(None),
-            pending: Arc::new(Mutex::new(HashMap::new())),
-            next_id: AtomicU64::new(1),
-            stderr: Arc::new(Mutex::new(VecDeque::new())),
-            on_event: Mutex::new(None),
-            shell,
-            closing: AtomicBool::new(false),
-            ready: AtomicBool::new(false),
+            root, token, shell, born: Instant::now(), state: Mutex::new((Phase::Starting, None)), changed: Condvar::new(), on_event: Mutex::new(None),
+            closing: AtomicBool::new(false), ready: AtomicBool::new(false),
             stage: Mutex::new(Stage { text: "アプリを準備中".into(), key: "prepare".into(), error: String::new() }),
-            statics: Mutex::new(Vec::new()),
-            facts: Mutex::new(None),
-            on_kick: Mutex::new(None),
+            statics: Mutex::default(), facts: Mutex::default(), on_kick: Mutex::new(None), done: Mutex::default(), done_changed: Condvar::new(), logs: OnceLock::new(),
         })
     }
 
+    // ------------------------------------------------------------------ 変わらないもの
     pub fn root(&self) -> &Path {
         &self.root
     }
-
-    /// Python からの知らせを受けるもの。`start` の前に登録する
-    pub fn set_on_event(&self, f: impl Fn(Event) + Send + Sync + 'static) {
-        *self.on_event.lock().unwrap() = Some(Arc::new(f));
+    pub fn token(&self) -> &str {
+        &self.token
     }
-
-    fn tell(&self, event: Event) {
-        // 錠を離してから呼ぶ(呼んだ先が長くかかっても、ほかを待たせない)
-        let f = self.on_event.lock().unwrap().clone();
-        if let Some(f) = f {
-            f(event);
-        }
-    }
-
-    fn fail(&self, failure: Failure) {
-        self.set_phase(Phase::Ended, Some(failure.clone()));
-        self.tell(Event::Failed(failure));
-    }
-
-    pub fn phase(&self) -> Phase {
-        self.state.lock().unwrap().phase.clone()
-    }
-
-    pub fn failure(&self) -> Option<Failure> {
-        self.state.lock().unwrap().failure.clone()
-    }
-
-    pub fn python(&self) -> String {
-        self.state.lock().unwrap().python.clone()
-    }
-
-    pub fn is_ready(&self) -> bool {
-        self.ready.load(Ordering::SeqCst)
-    }
-
-    pub fn stage(&self) -> Stage {
-        self.stage.lock().unwrap().clone()
-    }
-
     /// 窓(desktop)かブラウザ版(browser)か
     pub fn kind(&self) -> &'static str {
         self.shell.kind
     }
+    pub fn port(&self) -> u16 {
+        self.shell.port
+    }
+    /// 起こしてからの秒
+    pub fn uptime(&self) -> f64 {
+        self.born.elapsed().as_secs_f64()
+    }
 
-    /// 静的ファイルの置き場所(まだ教わっていなければ空 = Python に任せる)
+    // ------------------------------------------------------------------ 起動の様子
+    /// 知らせを受けるもの。`start` の前に登録する
+    pub fn set_on_event(&self, f: impl Fn(Event) + Send + Sync + 'static) {
+        *held(&self.on_event) = Some(Arc::new(f));
+    }
+    pub(crate) fn tell(&self, event: Event) {
+        // 錠を離してから呼ぶ(呼んだ先が長くかかっても、ほかを待たせない)
+        let f = held(&self.on_event).clone();
+        if let Some(f) = f {
+            f(event);
+        }
+    }
+    pub fn phase(&self) -> Phase {
+        held(&self.state).0
+    }
+    pub fn failure(&self) -> Option<Failure> {
+        held(&self.state).1.clone()
+    }
+    pub(crate) fn set_phase(&self, phase: Phase, failure: Option<Failure>) {
+        let mut state = held(&self.state);
+        state.0 = phase;
+        if failure.is_some() {
+            state.1 = failure;
+        }
+        self.changed.notify_all();
+    }
+    /// 起動できなかった。待機画面に理由を出したまま残る(`phase` は Starting のまま)
+    pub(crate) fn fail(&self, failure: Failure) {
+        let text = if failure.hint.is_empty() { failure.message.clone() } else { format!("{}\n{}", failure.message, failure.hint) };
+        self.trouble(&text);
+        self.set_phase(Phase::Starting, Some(failure.clone()));
+        self.tell(Event::Failed(failure));
+    }
+    pub fn is_ready(&self) -> bool {
+        self.ready.load(Ordering::SeqCst)
+    }
+    pub(crate) fn set_ready(&self) {
+        {
+            let mut stage = held(&self.stage);
+            stage.text = "起動完了".into();
+            stage.key = "done".into();
+        }
+        self.ready.store(true, Ordering::SeqCst);
+        self.tell(Event::Ready);
+    }
+    pub fn stage(&self) -> Stage {
+        held(&self.stage).clone()
+    }
+    pub(crate) fn set_stage(&self, text: &str, key: &str) {
+        {
+            let mut stage = held(&self.stage);
+            stage.text = text.into();
+            stage.key = key.into();
+        }
+        self.tell(Event::Stage(text.into()));
+    }
+    /// 準備でつまずいた
+    pub(crate) fn trouble(&self, why: &str) {
+        let mut stage = held(&self.stage);
+        stage.error = why.into();
+        stage.text = "起動に失敗しました".into();
+    }
+    /// 受け付けが始まるか、起動できないと決まるまで待つ。始まっていれば `true`
+    pub fn wait_started(&self, limit: Duration) -> bool {
+        let state = held(&self.state);
+        let waiting = |s: &mut (Phase, Option<Failure>)| s.0 == Phase::Starting && s.1.is_none();
+        self.changed.wait_timeout_while(state, limit, waiting).unwrap_or_else(|e| e.into_inner()).0.0 == Phase::Started
+    }
+
+    // ------------------------------------------------------------------ 置き場所
     pub fn statics(&self) -> StaticMap {
-        self.statics.lock().unwrap().clone()
+        held(&self.statics).clone()
     }
-
-    /// 置き場所と版。まだ教わっていなければ None(Python に任せる)
+    pub(crate) fn set_statics(&self, map: StaticMap) {
+        *held(&self.statics) = map;
+    }
+    /// 置き場所と版。まだ決めていなければ None
     pub fn facts(&self) -> Option<Arc<Value>> {
-        self.facts.lock().unwrap().clone()
+        held(&self.facts).clone()
+    }
+    pub(crate) fn set_facts(&self, facts: Value) {
+        *held(&self.facts) = Some(Arc::new(facts));
     }
 
-    #[cfg(test)]
-    pub fn set_facts(&self, facts: Value) {
-        *self.facts.lock().unwrap() = Some(Arc::new(facts));
-    }
-
+    // ------------------------------------------------------------------ 裏の仕事
     pub fn set_on_kick(&self, f: impl Fn(&str) + Send + 'static) {
-        *self.on_kick.lock().unwrap() = Some(Box::new(f));
+        *held(&self.on_kick) = Some(Box::new(f));
     }
-
     /// 裏の仕事を、いま動かす
     pub fn kick(&self, what: &str) {
-        if let Some(f) = self.on_kick.lock().unwrap().as_ref() {
+        if let Some(f) = held(&self.on_kick).as_ref() {
             f(what);
         }
     }
-
-    pub fn token(&self) -> &str {
-        &self.token
+    pub(crate) fn mark_done(&self, what: &str) {
+        held(&self.done).insert(what.into());
+        self.done_changed.notify_all();
+    }
+    pub(crate) fn is_done(&self, what: &str) -> bool {
+        held(&self.done).contains(what)
+    }
+    /// 裏の仕事が終わるのを待つ。間に合わなければ偽
+    pub(crate) fn wait_done(&self, what: &str, limit: Duration) -> bool {
+        let done = held(&self.done);
+        self.done_changed.wait_timeout_while(done, limit, |d| !d.contains(what)).unwrap_or_else(|e| e.into_inner()).0.contains(what)
     }
 
-    pub fn stderr_tail(&self) -> Vec<String> {
-        self.stderr.lock().unwrap().iter().cloned().collect()
+    // ------------------------------------------------------------------ ログと頼み
+    pub(crate) fn open_logs(&self, place: coil_biz::logs::Place) -> Arc<Logs> {
+        self.logs.get_or_init(|| {
+            let logs = Arc::new(Logs::new(place, self.shell.diagnostic));
+            (logs.clone(), Incidents::new(logs))
+        }).0.clone()
+    }
+    pub fn logs(&self) -> Option<&Arc<Logs>> {
+        self.logs.get().map(|l| &l.0)
+    }
+    pub fn incidents(&self) -> Option<&Incidents> {
+        self.logs.get().map(|l| &l.1)
+    }
+    /// ログ・エラーの記録・置き場所の一覧・配布用フォルダの持ち主に頼む
+    pub fn ask_owner(self: &Arc<Self>, name: &str, body: &Value) -> Result<Value, String> {
+        crate::owner::answer(self, name, body)
     }
 
-    /// 受け付けが始まるか、終わるまで待つ。始まっていれば `true`
-    pub fn wait_started(&self, limit: Duration) -> bool {
-        let deadline = Instant::now() + limit;
-        let mut state = self.state.lock().unwrap();
-        while state.phase == Phase::Starting {
-            let now = Instant::now();
-            if now >= deadline {
-                return false;
-            }
-            state = self.changed.wait_timeout(state, deadline - now).unwrap().0;
-        }
-        state.phase == Phase::Started
-    }
-
-    fn set_phase(&self, phase: Phase, failure: Option<Failure>) {
-        let mut state = self.state.lock().unwrap();
-        // 一度失敗の理由が入ったら、あとの「終わった」で消さない
-        if failure.is_some() || state.failure.is_none() {
-            if failure.is_some() {
-                state.failure = failure;
-            }
-        }
-        state.phase = phase;
-        self.changed.notify_all();
-    }
-
-    /// Python を探して起動する。**見つかるまで候補を順に試す。**
-    ///
-    /// Windows には「Python が入っていないのに `python.exe` がある」状態がある
-    /// (Microsoft Store へ案内するだけの代役)。それは何も話さずにすぐ終わるので、
-    /// 1行も返さずに終わった候補は「使えない」として次へ進む。
+    // ------------------------------------------------------------------ 起こす・終える
     pub fn start(self: &Arc<Self>) {
-        let script = self.root.join("bridge.py");
-        if !script.is_file() {
-            self.fail(Failure {
-                    code: "config_error".into(),
-                    message: format!("bridge.py が見つかりません: {}", script.display()),
-                    hint: "コイル梱包ツール.exe は、アプリ一式が入ったフォルダ(Start.vbs と同じ所)に\
-                           置いてください(ショートカットを作るのは大丈夫です)。"
-                        .into(),
-                    log_dir: String::new(),
-            });
-            return;
-        }
-        let mut tried = Vec::new();
-        for (program, args) in python_candidates() {
-            tried.push(program.clone());
-            match self.spawn(&program, &args, &script) {
-                Ok(()) => {}
-                Err(_) => continue, // 見つからない
-            }
-            // 1行目(started / fatal)か、何も言わずに終わるのを待つ
-            let mut state = self.state.lock().unwrap();
-            while state.phase == Phase::Starting {
-                state = self.changed.wait(state).unwrap();
-            }
-            let spoke = state.phase == Phase::Started || state.failure.is_some();
-            drop(state);
-            if spoke || self.closing.load(Ordering::SeqCst) {
-                return;
-            }
-            // 何も言わずに終わった。次の候補へ
-            let mut state = self.state.lock().unwrap();
-            state.phase = Phase::Starting;
-        }
-        self.fail(Failure {
-                code: "config_error".into(),
-                message: "Python が見つかりません(または起動できません)".into(),
-                hint: format!(
-                    "https://www.python.org/downloads/ から Python 3.9 以上を入れてください。\
-                     インストーラの最初の画面で「Add python.exe to PATH」に必ずチェックを入れます。\n\
-                     入れたあと、コマンドプロンプトでこのフォルダへ移り、次を1度だけ実行してください:\n\
-                     python -m pip install -r requirements.txt\n\n試したもの: {}",
-                    tried.join(" / ")
-                ),
-                log_dir: String::new(),
-        });
+        crate::boot::run(self);
     }
-
-    fn spawn(self: &Arc<Self>, program: &str, args: &[String], script: &Path) -> std::io::Result<()> {
-        // **`-X utf8`(UTF-8 モード)は付けない。** ブラウザ版(Start.vbs)と同じ文字コードの
-        // 動きにそろえる。UTF-8 モードでは Windows のコマンドの日本語の出力(cp932)や、
-        // 文字コードを書いていないファイルの読み書きが変わり、統合 1.2.0 では日本語の
-        // Windows で起動できなかった(tasklist の「情報: …」)。外枠とのやりとりはバイトで、
-        // Python のログ(標準エラー)は PYTHONIOENCODING で UTF-8 にする
-        let mut command = Command::new(program);
-        command
-            .args(args)
-            .arg(script)
-            // カレントはアプリの置き場所にしない(Windows はプロセスのカレントを消せない)
-            .current_dir(std::env::temp_dir())
-            .env("COIL_PACKING_TOOLS_TOKEN", &self.token)
-            .env("COIL_PACKING_TOOLS_KIND", self.shell.kind)
-            // 画面・確認(/api/health)に出す番号は外枠のもの(止める・見張る相手は外枠)
-            .env("COIL_PACKING_TOOLS_SHELL_PID", std::process::id().to_string())
-            .env("COIL_PACKING_TOOLS_SHELL_PORT", self.shell.port.to_string())
-            .env("COIL_PACKING_TOOLS_DIAGNOSTIC", if self.shell.diagnostic { "1" } else { "" })
-            // Rust が答えられる区切り(持ち主を Python と取り違えないため)
-            .env("COIL_PACKING_TOOLS_RUST_PARTS", crate::features::PARTS.join(","))
-            .env("PYTHONIOENCODING", "utf-8")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            // コンソールの窓を出さない
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command.creation_flags(CREATE_NO_WINDOW);
-        }
-        let mut child = command.spawn()?;
-        crate::process::tie_to_me(&child);
-        let stdout = child.stdout.take().expect("stdout");
-        let stderr = child.stderr.take().expect("stderr");
-        *self.stdin.lock().unwrap() = child.stdin.take();
-        *self.child.lock().unwrap() = Some(child);
-        self.state.lock().unwrap().python = program.to_string();
-
-        // 標準エラー: 末尾だけ覚える(Python のログもここに出る)
-        let tail = self.stderr.clone();
-        thread::Builder::new()
-            .name("python-stderr".into())
-            .spawn(move || {
-                // 読めない字(UTF-8 でない行)が混じっても読み続ける(`lines()` はそこで止まる)
-                let mut reader = BufReader::new(stderr);
-                let mut buf = Vec::new();
-                loop {
-                    buf.clear();
-                    match reader.read_until(b'\n', &mut buf) {
-                        Ok(0) | Err(_) => break,
-                        Ok(_) => {}
-                    }
-                    let line = String::from_utf8_lossy(&buf).trim_end_matches(['\r', '\n']).to_string();
-                    let mut tail = tail.lock().unwrap();
-                    if tail.len() >= STDERR_LINES {
-                        tail.pop_front();
-                    }
-                    tail.push_back(line);
-                }
-            })?;
-
-        // 標準出力: 応答と知らせを読む
-        let me = self.clone();
-        thread::Builder::new()
-            .name(READER.into())
-            .spawn(move || me.read_loop(stdout))?;
-        Ok(())
+    pub(crate) fn closing(&self) -> bool {
+        self.closing.load(Ordering::SeqCst)
     }
-
-    fn read_loop(self: Arc<Self>, stdout: impl Read) {
-        let mut reader = BufReader::new(stdout);
-        let mut line = String::new();
-        let mut was_started = false;
-        let mut said_quit = false;
-        loop {
-            line.clear();
-            match reader.read_line(&mut line) {
-                Ok(0) | Err(_) => break,
-                Ok(_) => {}
-            }
-            let head: Value = match serde_json::from_str(line.trim_end()) {
-                Ok(v) => v,
-                Err(_) => continue, // 形の崩れた行は飛ばす(本来は来ない)
-            };
-            let len = head.get("len").and_then(Value::as_u64).unwrap_or(0) as usize;
-            let mut body = vec![0u8; len];
-            if len > 0 && reader.read_exact(&mut body).is_err() {
-                break;
-            }
-            if let Some(event) = head.get("event").and_then(Value::as_str) {
-                was_started |= event == "started";
-                said_quit |= event == "quit";
-                self.on_event(event, &head);
-                continue;
-            }
-            let id = head.get("id").and_then(Value::as_u64).unwrap_or(0);
-            let reply = Reply {
-                status: head.get("status").and_then(Value::as_u64).unwrap_or(500) as u16,
-                headers: head
-                    .get("headers")
-                    .and_then(Value::as_array)
-                    .map(|items| {
-                        items
-                            .iter()
-                            .filter_map(|pair| {
-                                let pair = pair.as_array()?;
-                                Some((pair.first()?.as_str()?.to_string(), pair.get(1)?.as_str()?.to_string()))
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default(),
-                body,
-            };
-            if let Some(sender) = self.pending.lock().unwrap().remove(&id) {
-                let _ = sender.send(reply);
-            }
-        }
-        // 終わった。待っている要求には「答えられない」を返す(送り手を捨てる)
-        self.pending.lock().unwrap().clear();
-        self.set_phase(Phase::Ended, None);
-        if was_started && !said_quit {
-            self.tell(Event::Lost);
-        }
-    }
-
-    fn on_event(&self, event: &str, head: &Value) {
-        match event {
-            "started" => self.set_phase(Phase::Started, None),
-            "static" => {
-                // 経路の頭とフォルダ。フォルダは実在するものだけ(正しい形に直して持つ)
-                let map: StaticMap = head
-                    .get("static")
-                    .and_then(Value::as_array)
-                    .map(|items| {
-                        items
-                            .iter()
-                            .filter_map(|pair| {
-                                let pair = pair.as_array()?;
-                                let prefix = pair.first()?.as_str()?.to_string();
-                                let folder = PathBuf::from(pair.get(1)?.as_str()?).canonicalize().ok()?;
-                                (prefix.starts_with('/') && prefix.ends_with('/')).then_some((prefix, folder))
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                *self.statics.lock().unwrap() = map;
-            }
-            "facts" => *self.facts.lock().unwrap() = Some(Arc::new(head["facts"].clone())),
-            "fatal" | "failed" => {
-                let text = |key: &str| head.get(key).and_then(Value::as_str).unwrap_or("").to_string();
-                let code = Some(text("code")).filter(|c| !c.is_empty()).unwrap_or_else(|| "internal".into());
-                let failure = Failure { message: text("message"), hint: text("hint"), log_dir: text("log_dir"), code };
-                if event == "fatal" {
-                    self.fail(failure); // もう答えない
-                } else {
-                    self.tell(Event::Failed(failure)); // 理由の画面は Python が出し続ける
-                }
-            }
-            "stage" => {
-                let text = head["text"].as_str().unwrap_or("").to_string();
-                {
-                    let mut stage = self.stage.lock().unwrap();
-                    stage.text = text.clone();
-                    stage.key = head["key"].as_str().unwrap_or("prepare").into();
-                }
-                self.tell(Event::Stage(text));
-            }
-            "trouble" => {
-                let mut stage = self.stage.lock().unwrap();
-                stage.error = head["message"].as_str().unwrap_or("").into();
-                stage.text = "起動に失敗しました".into();
-            }
-            "ready" => {
-                {
-                    let mut stage = self.stage.lock().unwrap();
-                    stage.text = head["text"].as_str().unwrap_or("起動完了").into();
-                    stage.key = "done".into();
-                }
-                self.ready.store(true, Ordering::SeqCst);
-                self.tell(Event::Ready);
-            }
-            "state" => self.tell(Event::Left(
-                head["left"]
-                    .as_array()
-                    .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
-                    .unwrap_or_default(),
-                head["admin_stop"].as_bool().unwrap_or(false),
-            )),
-            "existing" => {
-                // このあと Python は終わる。候補を変えて起こし直さない
-                self.set_phase(
-                    Phase::Ended,
-                    Some(Failure {
-                        code: "already_running_other_mode".into(),
-                        message: "前の版のブラウザ版が動いています".into(),
-                        hint: String::new(),
-                        log_dir: String::new(),
-                    }),
-                );
-                self.tell(Event::Existing(
-                    head["url"].as_str().unwrap_or("").to_string(),
-                    head["pid"].as_u64().unwrap_or(0) as u32,
-                ));
-            }
-            "kick" => self.kick(head["what"].as_str().unwrap_or("")),
-            "quit" => self.tell(Event::Quit),
-            _ => {}
-        }
-    }
-
-    /// 外枠自身が Python に頼む(画面からではない)。合言葉を付け、待つ上限を決める
-    pub fn ask(&self, path: &str, body: &Value, limit: Duration) -> Result<Value, String> {
-        let host = if self.shell.port == 0 { "app.localhost".to_string() } else { format!("127.0.0.1:{}", self.shell.port) };
-        let headers = vec![("Content-Type".to_string(), "application/json".to_string()), ("Host".to_string(), host)];
-        let reply = self.call_within("POST", path, "", self.with_token(headers), body.to_string().as_bytes(), limit)?;
-        match serde_json::from_slice::<Value>(&reply.body) {
-            Ok(v) if reply.status == 200 => Ok(v),
-            _ => Err(format!("HTTP {}", reply.status)),
-        }
-    }
-
-    /// 合言葉を付ける(窓の要求だけ。**ブラウザ版の要求には付けない** ── 付けると、合言葉を
-    /// 持たない相手の要求まで通ってしまう)
-    pub fn with_token(&self, mut headers: Vec<(String, String)>) -> Vec<(String, String)> {
-        headers.retain(|(k, _)| !k.eq_ignore_ascii_case("x-tool-token"));
-        headers.push(("X-Tool-Token".into(), self.token.clone()));
-        headers
-    }
-
-    /// 要求を1件渡して、応答を待つ。
-    pub fn call(&self, method: &str, path: &str, query: &str, headers: Vec<(String, String)>, body: &[u8]) -> Result<Reply, String> {
-        self.call_within(method, path, query, headers, body, REPLY_TIMEOUT)
-    }
-
-    fn call_within(
-        &self,
-        method: &str,
-        path: &str,
-        query: &str,
-        headers: Vec<(String, String)>,
-        body: &[u8],
-        limit: Duration,
-    ) -> Result<Reply, String> {
-        if self.phase() != Phase::Started {
-            return Err("Python が動いていません".into());
-        }
-        let id = self.next_id.fetch_add(1, Ordering::SeqCst);
-        let head = json!({
-            "id": id,
-            "method": method,
-            "path": path,
-            "query": query,
-            "headers": headers.iter().map(|(k, v)| vec![k.clone(), v.clone()]).collect::<Vec<_>>(),
-            "len": body.len(),
-        });
-        self.exchange(id, &head, body, limit)
-    }
-
-    /// まだ Python が持ち主のもの(画面の持ち主・設定の書き込み)に頼む。`common/rust_link.py`
-    pub fn ask_owner(&self, name: &str, body: &Value) -> Result<Value, String> {
-        let body = body.to_string();
-        let id = self.next_id.fetch_add(1, Ordering::SeqCst);
-        let reply = self.exchange(id, &json!({"id": id, "ask": name, "len": body.len()}), body.as_bytes(), REPLY_TIMEOUT)?;
-        match serde_json::from_slice::<Value>(&reply.body) {
-            Ok(v) if reply.status == 200 => Ok(v),
-            _ => Err(String::from_utf8_lossy(&reply.body).into_owned()),
-        }
-    }
-
-    /// 頼むだけで、答えを待たない(ログの行)
-    pub fn tell_owner(&self, name: &str, body: &Value) {
-        let body = body.to_string();
-        let _ = self.send(&json!({"id": 0, "ask": name, "len": body.len()}), body.as_bytes());
-    }
-
-    fn send(&self, head: &Value, body: &[u8]) -> Result<(), String> {
-        let mut stdin = self.stdin.lock().unwrap();
-        let pipe = stdin.as_mut().ok_or("Python への通り道が閉じています")?;
-        let mut frame = serde_json::to_vec(head).map_err(|e| e.to_string())?;
-        frame.push(b'\n');
-        frame.extend_from_slice(body);
-        pipe.write_all(&frame).and_then(|_| pipe.flush()).map_err(|e| format!("Python へ渡せませんでした: {e}"))
-    }
-
-    fn exchange(&self, id: u64, head: &Value, body: &[u8], limit: Duration) -> Result<Reply, String> {
-        if thread::current().name() == Some(READER) {
-            return Err("Python の声を受け取る糸からは聞けません(返事を読めず、止まってしまう)".into());
-        }
-        let (sender, receiver) = mpsc::channel();
-        self.pending.lock().unwrap().insert(id, sender);
-        if let Err(why) = self.send(head, body) {
-            self.pending.lock().unwrap().remove(&id);
-            return Err(why);
-        }
-        receiver.recv_timeout(limit).map_err(|_| {
-            self.pending.lock().unwrap().remove(&id);
-            "Python から応答がありません".to_string()
-        })
-    }
-
-    /// 終える。標準入力を閉じて Python に終わってもらい、終わらなければ止める。
-    pub fn shutdown(&self, grace: Duration) {
+    /// 終える。書きかけを残さないように、手元のDB を閉じる
+    pub fn shutdown(&self) {
         self.closing.store(true, Ordering::SeqCst);
-        self.stdin.lock().unwrap().take(); // 閉じる = 「もう要求は来ない」
-        let mut child = self.child.lock().unwrap();
-        if let Some(child) = child.as_mut() {
-            let deadline = Instant::now() + grace;
-            while Instant::now() < deadline {
-                if let Ok(Some(_)) = child.try_wait() {
-                    return;
-                }
-                thread::sleep(Duration::from_millis(50));
-            }
-            let _ = child.kill();
-            let _ = child.wait();
-        }
+        crate::boot::close(self);
     }
 }
 
-/// 試す Python の順番。`COIL_PACKING_TOOLS_PYTHON` があればそれだけを使う。
-pub fn python_candidates() -> Vec<(String, Vec<String>)> {
-    if let Ok(path) = std::env::var("COIL_PACKING_TOOLS_PYTHON") {
-        if !path.trim().is_empty() {
-            return vec![(path, vec![])];
-        }
-    }
-    if cfg!(windows) {
-        // python.exe → py ランチャ(PATH に入れ忘れても py は入っていることが多い)
-        vec![("python.exe".into(), vec![]), ("py.exe".into(), vec!["-3".into()])]
-    } else {
-        vec![("python3".into(), vec![]), ("python".into(), vec![])]
-    }
-}
-
-/// 起動ごとの合言葉。ほかのプロセスから Python へ要求は届かないが
-/// (標準入出力は親子だけのもの)、アプリ側の確認はそのまま生かす。
+/// 起動ごとの合言葉。別のページ・別のプログラムからの要求と見分ける
 pub fn new_token() -> String {
     use std::collections::hash_map::RandomState;
     use std::hash::{BuildHasher, Hasher};
@@ -678,16 +303,22 @@ mod tests {
 
     #[test]
     fn 合言葉は毎回違い十分に長い() {
-        let a = new_token();
-        let b = new_token();
+        let (a, b) = (new_token(), new_token());
         assert_eq!(a.len(), 64);
         assert_ne!(a, b);
     }
 
     #[test]
-    fn 環境変数があればそのpythonだけを使う() {
-        std::env::set_var("COIL_PACKING_TOOLS_PYTHON", "/opt/py/bin/python3");
-        assert_eq!(python_candidates(), vec![("/opt/py/bin/python3".to_string(), vec![])]);
-        std::env::remove_var("COIL_PACKING_TOOLS_PYTHON");
+    fn 起動できないと決まったら_待っている要求を待たせない() {
+        let b = Bridge::new("/nowhere".into(), "t".into(), Shell { kind: "browser", port: 1, diagnostic: false });
+        assert!(!b.wait_started(Duration::from_millis(20)));
+        b.fail(Failure::new("config_error", "だめ", "直す"));
+        let at = Instant::now();
+        assert!(!b.wait_started(Duration::from_secs(20)));
+        assert!(at.elapsed() < Duration::from_secs(5));
+        assert_eq!(b.stage().error, "だめ\n直す");
+        assert!(!b.wait_done("x", Duration::from_millis(20)));
+        b.mark_done("x");
+        assert!(b.wait_done("x", Duration::from_secs(20)));
     }
 }

@@ -1,6 +1,6 @@
 """画面の JS(ES モジュール)が、版付きと版なしの2つの URL で読まれないこと。
 
-統合版は静的ファイルの URL に版を付ける(`?v=<版>-<指紋>`。common/security.py)。
+統合版は静的ファイルの URL に版を付ける(`?v=<版>-<指紋>`。src-tauri/core/src/pages.rs)。
 ES モジュールは **URL ごとに別物** になるので、同じファイルをテンプレートが版付きで読み、
 別の JS が `./x.js` と相対で import すると、モジュールが2つできる。片方へ出した指示
 (例: 認証したあとの refresh)が、画面を出しているもう片方に届かない。
@@ -14,8 +14,6 @@ import os
 import re
 import unittest
 from pathlib import Path
-
-from .test_app import TOKEN, _make_app
 
 ROOT = Path(__file__).resolve().parent.parent
 MODULES = ("packing_details", "packing_material_calculation")
@@ -57,11 +55,10 @@ class NoSplitModulesTest(unittest.TestCase):
 
     def test_material_settings_loads_master_without_version(self):
         """資材計算の設定画面: master.js はテンプレートからも版なしで読む。"""
-        client = _make_app(self).test_client()
-        html = client.get(f"/material/settings?t={TOKEN}").get_data(as_text=True)
-        m = re.search(r'import \{ start \} from "([^"]+)"', html)
-        self.assertIsNotNone(m)
-        self.assertEqual(m.group(1), "/material/static/js/views/master.js")
+        text = (ROOT / "modules/packing_material_calculation/app/templates/settings.html").read_text(encoding="utf-8")
+        line = next(x for x in text.splitlines() if "import { start } from" in x)
+        self.assertIn("js/views/master.js", line)
+        self.assertIn("v=None", line)
 
 
 if __name__ == "__main__":

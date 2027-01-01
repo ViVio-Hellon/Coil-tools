@@ -1,10 +1,10 @@
 //! 資材計算の画面とボタンの口(資2・資3・資4。元: `modules/packing_material_calculation/app/`)。
 //!
 //! 計算・取り込み・設定は `coil_biz::material`。ここは受け渡しだけ。作業状態・画面の持ち主・手元DB・この PC の設定を2つにしないので、
-//! 3つの区切りは一緒に切り替え、一緒に戻す。まだ Python に聞くのは、ログの場所と、管理者パスワード(明5 を戻したとき)だけ
+//! 3つの区切りを1つで持つ
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, Weak};
 use std::time::Duration;
 
@@ -21,7 +21,7 @@ use minijinja::value::{Kwargs, Value as V};
 use minijinja::{context, Environment};
 use serde_json::{json, Map, Value};
 
-use super::{details_import, details_page, details_settings, html, html_reply, json_reply, ours, pena, shell, static_of, Reply, Req};
+use super::{details_import, details_page, details_settings, html, html_reply, json_reply, pena, static_of, Reply, Req};
 use crate::bridge::Bridge;
 
 const BASE: &str = "/material";
@@ -49,7 +49,7 @@ pub fn is_report(path: &str) -> bool {
 pub fn is_api(path: &str) -> bool {
     inside(path).starts_with("api/")
 }
-/// 心拍・起動の確かめ・停止は、プロセス全体の持ち主(Python)が答える
+/// 心拍・起動の確かめ・停止は、プロセス全体の持ち主(shell)が答える
 pub fn known(req: &Req) -> bool {
     Material::known(req.post, inside(&req.path)) && inside(&req.path) != "api/alive"
 }
@@ -68,9 +68,8 @@ impl Owner {
     fn ask(&self, name: &str, body: &Value) -> Value {
         self.live().and_then(|(b, _)| b.ask_owner(name, body).ok()).unwrap_or_default()
     }
-    /// 明5 が Rust なら、その部品で答える
-    fn details<T>(&self, work: impl FnOnce(&coil_biz::details::Details) -> T) -> Option<T> {
-        self.live().filter(|(_, f)| ours(f, "明5")).map(|(b, f)| work(&details_settings::details(&b, &f)))
+    fn details<T: Default>(&self, work: impl FnOnce(&coil_biz::details::Details) -> T) -> T {
+        self.live().map(|(b, f)| work(&details_settings::details(&b, &f))).unwrap_or_default()
     }
 }
 impl Outside for Owner {
@@ -78,32 +77,20 @@ impl Outside for Owner {
         self.live().is_some_and(|(b, facts)| pena::password_ok(&b, &facts, given))
     }
     fn password_custom(&self) -> bool {
-        self.details(|d| admin_password::stored(&d.shared()).is_some()).unwrap_or_else(|| self.ask("material.password", &json!({}))["custom"] == true)
+        self.details(|d| admin_password::stored(&d.shared()).is_some())
     }
     fn change_password(&self, current: &str, new: &str, confirm: &str) -> Result<String, (String, String)> {
-        if let Some(done) = self.details(|d| d.change_password(current, new, confirm)) {
-            return done.map_err(|no| (no.reason.into(), no.message));
-        }
-        let said = self.ask("material.password", &json!({"current": current, "new": new, "confirm": confirm}));
-        let text = |k: &str, other: &str| said[k].as_str().unwrap_or(other).to_string();
-        if said["ok"] == true { Ok(text("message", "")) } else { Err((text("reason", "failed"), text("message", "パスワードを変えられませんでした"))) }
+        let done = self.details(|d| Some(d.change_password(current, new, confirm)));
+        done.unwrap_or_else(|| panic!("起動しています")).map_err(|no| (no.reason.into(), no.message))
     }
     fn password_place(&self) -> String {
         self.details(|d| d.json_dir().join(shared_settings::FILE_NAME).display().to_string())
-            .unwrap_or_else(|| self.ask("material.password", &json!({}))["place"].as_str().unwrap_or("").into())
     }
     fn log_places(&self) -> Value {
         self.ask("details.places", &json!({}))
     }
     fn find_lot(&self, lot: &str) -> Lookup {
         self.live().map(|(_, facts)| lookup(&details_import::sources(&facts), lot, false)).unwrap_or_default()
-    }
-    fn state_changed(&self, state: &Value) {
-        // 頼みは並んで処理されるので、番号で新しいほうだけを残してもらう
-        static NEXT: AtomicU64 = AtomicU64::new(1);
-        if let Some((b, _)) = self.live().filter(|(_, f)| !shell::here(f)) {
-            b.tell_owner("material.state", &json!({"no": NEXT.fetch_add(1, Ordering::SeqCst), "state": state}));
-        }
     }
 }
 
@@ -145,6 +132,11 @@ pub fn master_place(bridge: &Arc<Bridge>, facts: &Value) -> (PathBuf, Option<Pat
     let db = p.find_master(&m.sync.cfg.known.master_db);
     (p.master_dir, db)
 }
+/// 起動の用意: (起動時に取り込むか, 前に取り込んだ写しがあるか)
+pub fn before_import(bridge: &Arc<Bridge>, facts: &Value) -> (bool, bool) {
+    let m = material(bridge, facts);
+    (m.sync.cfg.auto_import(), m.sync.has_copy(&m.sync.db()))
+}
 /// 走っている処理の名前
 pub fn running(bridge: &Arc<Bridge>, facts: &Value) -> Option<String> {
     material(bridge, facts).sync.jobs.running_label()
@@ -177,9 +169,6 @@ pub fn on_kick(bridge: &Weak<Bridge>, what: &str) {
                 "material.distribution" => Distribution(&m.sync.cfg).apply_on_start(),
                 "material.boot" => boot(&m),
                 "material.refresh" => m.sync.refresh_in_background(),
-                "material.restore" => if let Ok(state) = bridge.ask_owner("material.kept_state", &json!({})) {
-                    m.restore(&state);
-                },
                 _ => {}
             }
         });
@@ -189,7 +178,7 @@ pub fn on_kick(bridge: &Weak<Bridge>, what: &str) {
         if what == "material.boot" {
             BOOTING.store(false, Ordering::SeqCst);
         }
-        let _ = bridge.ask_owner("done", &json!({"what": what}));
+        bridge.mark_done(&what);
     });
     if let Err(e) = started {
         log::error(LAUNCHER, &format!("資材計算の裏の仕事を始められません: {e}"));
@@ -205,7 +194,7 @@ fn boot(m: &Material) {
         return;
     }
     m.sync.jobs.run("import", "起動時の自動取り込み", |progress| {
-        // 進みの文が「全部の数」なのは、Python の動きのまま(台帳の7章)
+        // 進みの文が「全部の数」なのは、前の版の動きのまま(台帳の7章)
         Ok(all_ok(&m.sync.auto_import(&m.sync.db(), &|done, total, _| progress(done as i64, &total.to_string()))))
     });
 }

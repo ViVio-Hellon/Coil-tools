@@ -1,27 +1,24 @@
-//! Rust に切り替えた機能(docs/Rust移行台帳.md の区切りごと)。
+//! 業務の機能(docs/Rust移行台帳.md の区切りごと)。
 //!
 //! ```text
-//! answer ─▶ TABLE に道がある? ─無─▶ None(Python へ中継)
+//! answer ─▶ TABLE に道がある? ─無─▶ None(404)
 //!              │有
-//!              ├ 設定で Python に戻してある? ─▶ None
 //!              └▶ 守り(別のページ・合言葉・画面の持ち主) → 機能 → 差し込み(色・窓・心拍・エラーの知らせ)
 //! ```
-//! 応答は Python(Flask)のものと1文字まで同じにする(`tools/rust_routes.py` が並べて比べる)。
-//! ログの行は、持ち主が Python のままなので頼む(`Bridge::ask_owner`)。
+//! 応答は、前の版(Python の Flask)のものと1文字まで同じ(`tools/rust_routes.py` の並べ比べで確かめた)。
 
 mod details_history;
-mod details_import;
+pub mod details_import;
 mod details_master;
 mod details_page;
 mod details_screen;
-mod details_settings;
+pub mod details_settings;
 mod details_work;
 mod docs;
 mod html;
 mod manual;
-mod material;
-mod pena;
-mod pena_master;
+pub mod material;
+pub mod pena;
 pub mod shell;
 mod theme;
 
@@ -72,7 +69,7 @@ impl Req<'_> {
             _ => Map::new(),
         }
     }
-    /// 本文。まとまり(辞書)でない物が来たら、Python と同じく止まる(エラーの記録が残り 500 になる)
+    /// 本文。まとまり(辞書)でない物が来たら、止まる(エラーの記録が残り 500 になる)
     pub fn body(&self) -> Map<String, Value> {
         if let Ok(v) = serde_json::from_slice::<Value>(self.body) {
             if !v.is_object() && coil_biz::pena::truthy(&v) {
@@ -142,14 +139,12 @@ enum Guard {
 }
 
 struct Route {
-    /// 台帳の番号。設定の `python_features` に書くと Python に戻る
-    part: &'static str,
     /// (GET で受けるか, POST で受けるか)
     get: Option<Handler>,
     post: Option<Handler>,
     guard: Guard,
     path: fn(&str) -> bool,
-    /// この条件に合わない要求は、次の行(無ければ Python)に任せる
+    /// この条件に合わない要求は、次の行に任せる
     when: fn(&Req) -> bool,
 }
 
@@ -157,148 +152,142 @@ fn always(_: &Req) -> bool {
     true
 }
 
-/// 切り替えた区切り(Python に「持ち主は Rust」と知らせる)
-pub const PARTS: &[&str] = &["統1", "明1", "明2", "明3", "明4", "明5", "ペ1", "ペ3", "ペ4", "資2", "資3", "資4", "統2", "統3"];
-
 /// 道が1つだけの行
 macro_rules! at {
-    ($part:literal, GET $f:expr, $guard:ident, $path:literal) => {
-        Route { part: $part, get: Some($f), post: None, guard: Guard::$guard, path: |p| p == $path, when: always }
+    (GET $f:expr, $guard:ident, $path:literal) => {
+        Route { get: Some($f), post: None, guard: Guard::$guard, path: |p| p == $path, when: always }
     };
-    ($part:literal, POST $f:expr, $guard:ident, $path:literal) => {
-        Route { part: $part, get: None, post: Some($f), guard: Guard::$guard, path: |p| p == $path, when: always }
+    (POST $f:expr, $guard:ident, $path:literal) => {
+        Route { get: None, post: Some($f), guard: Guard::$guard, path: |p| p == $path, when: always }
     };
 }
 
-static TABLE: [Route; 80] = [
-    // 統2(統合画面・終わり方・ログ)と統3(管理者以外停止)は、画面の数と未保存の入力を共に使うので一緒に切り替える
-    Route { part: "統2", get: Some(shell::pages::index), post: None, guard: Guard::Open, path: |p| p == "/", when: shell::pages::can_open },
-    at!("統2", GET shell::pages::favicon, Open, "/favicon.ico"),
-    at!("統2", GET shell::pages::health, Open, "/api/health"),
-    at!("統2", GET shell::pages::health, Open, "/details/api/health"),
-    at!("統2", GET shell::pages::health, Open, "/material/api/health"),
-    at!("統2", POST shell::pages::alive, Open, "/api/alive"),
-    at!("統2", GET shell::pages::details_entry, Open, "/details/"),
-    at!("統2", GET shell::pages::material_entry, Open, "/material/"),
-    at!("統2", GET shell::pages::close_ask, Open, "/api/close-ask"),
-    at!("統2", POST shell::pages::close_answer, Open, "/api/close-answer"),
-    at!("統2", POST shell::pages::control_stop, Open, "/api/control/stop"),
-    at!("統2", POST shell::pages::shutdown, Open, "/api/shutdown"),
-    at!("統2", POST shell::pages::module_shutdown, Open, "/details/api/shutdown"),
-    at!("統2", POST shell::pages::module_shutdown, Open, "/material/api/shutdown"),
-    at!("統2", GET shell::logs::page, Open, "/log"),
-    at!("統2", POST shell::logs::client_log, Open, "/api/client-log"),
-    at!("統2", GET shell::logs::log_status, Open, "/api/log/status"),
-    at!("統2", POST shell::logs::settings, Open, "/api/log/settings"),
-    at!("統2", GET shell::logs::distribution_state, Open, "/api/log/distribution"),
-    at!("統2", POST shell::logs::distribution_action, Open, "/api/log/distribution"),
-    at!("統2", GET shell::logs::incidents, Open, "/api/log/incidents"),
-    at!("統2", GET shell::logs::recent, Open, "/api/log/recent"),
-    Route { part: "統2", get: None, post: Some(shell::pages::details_alive), guard: Guard::Open, path: |p| p == "/details/api/alive", when: |r| ours(&r.facts, "明4") },
-    Route { part: "統2", get: None, post: Some(shell::pages::material_alive), guard: Guard::Open, path: |p| p == "/material/api/alive", when: |r| ours(&r.facts, "資2") },
-    Route { part: "統2", get: Some(shell::logs::incident), post: None, guard: Guard::Open,
+static TABLE: [Route; 77] = [
+    // 統合画面・終わり方・ログ(統2)
+    Route { get: Some(shell::pages::index), post: None, guard: Guard::Open, path: |p| p == "/", when: shell::pages::can_open },
+    at!(GET shell::pages::favicon, Open, "/favicon.ico"),
+    at!(GET shell::pages::health, Open, "/api/health"),
+    at!(GET shell::pages::health, Open, "/details/api/health"),
+    at!(GET shell::pages::health, Open, "/material/api/health"),
+    at!(POST shell::pages::alive, Open, "/api/alive"),
+    at!(GET shell::pages::details_entry, Open, "/details/"),
+    at!(GET shell::pages::material_entry, Open, "/material/"),
+    at!(GET shell::pages::close_ask, Open, "/api/close-ask"),
+    at!(POST shell::pages::close_answer, Open, "/api/close-answer"),
+    at!(POST shell::pages::control_stop, Open, "/api/control/stop"),
+    at!(POST shell::pages::shutdown, Open, "/api/shutdown"),
+    at!(POST shell::pages::module_shutdown, Open, "/details/api/shutdown"),
+    at!(POST shell::pages::module_shutdown, Open, "/material/api/shutdown"),
+    at!(GET shell::logs::page, Open, "/log"),
+    at!(POST shell::logs::client_log, Open, "/api/client-log"),
+    at!(GET shell::logs::log_status, Open, "/api/log/status"),
+    at!(POST shell::logs::settings, Open, "/api/log/settings"),
+    at!(GET shell::logs::distribution_state, Open, "/api/log/distribution"),
+    at!(POST shell::logs::distribution_action, Open, "/api/log/distribution"),
+    at!(GET shell::logs::incidents, Open, "/api/log/incidents"),
+    at!(GET shell::logs::recent, Open, "/api/log/recent"),
+    Route { get: None, post: Some(shell::pages::details_alive), guard: Guard::Open, path: |p| p == "/details/api/alive", when: always },
+    Route { get: None, post: Some(shell::pages::material_alive), guard: Guard::Open, path: |p| p == "/material/api/alive", when: always },
+    Route { get: Some(shell::logs::incident), post: None, guard: Guard::Open,
             path: |p| p.strip_prefix("/api/log/incidents/").is_some_and(|i| !i.is_empty() && !i.contains('/')), when: always },
-    at!("統3", GET shell::pages::remote_state, Open, "/api/remote-stop/state"),
-    at!("統3", POST shell::pages::remote_report, Open, "/api/remote-stop/report"),
-    at!("統3", POST shell::pages::remote_notes_seen, Open, "/api/remote-stop/notes-seen"),
-    at!("統3", GET shell::pages::remote_overview, Open, "/api/remote-stop/overview"),
-    Route { part: "統3", get: None, post: Some(shell::pages::remote_change), guard: Guard::Open,
+    // 管理者以外停止(統3)
+    at!(GET shell::pages::remote_state, Open, "/api/remote-stop/state"),
+    at!(POST shell::pages::remote_report, Open, "/api/remote-stop/report"),
+    at!(POST shell::pages::remote_notes_seen, Open, "/api/remote-stop/notes-seen"),
+    at!(GET shell::pages::remote_overview, Open, "/api/remote-stop/overview"),
+    Route { get: None, post: Some(shell::pages::remote_change), guard: Guard::Open,
             path: |p| ["issue", "extend", "clear"].iter().any(|w| p.strip_prefix("/api/remote-stop/") == Some(w)), when: always },
-    Route { part: "統1", get: Some(manual::page), post: None, guard: Guard::Open, path: manual::is_path, when: always },
-    Route { part: "統1", get: Some(theme::state), post: Some(theme::save), guard: Guard::Open, path: |p| p == "/api/theme", when: always },
-    Route { part: "明1", get: Some(docs::page), post: None, guard: Guard::Open, path: docs::is_path, when: always },
-    Route { part: "明1", get: Some(details_master::browse), post: None, guard: Guard::Details,
-            path: |p| p == "/details/api/master/browse", when: details_master::is_master },
-    Route { part: "明1", get: None, post: Some(details_master::export), guard: Guard::Details,
-            path: |p| p == "/details/api/master/export", when: details_master::is_master },
-    Route { part: "明2", get: Some(details_master::browse), post: None, guard: Guard::Details,
+    // 梱包明細と、共通の文書・画面の色(統1・明1〜明5)
+    Route { get: Some(manual::page), post: None, guard: Guard::Open, path: manual::is_path, when: always },
+    Route { get: Some(theme::state), post: Some(theme::save), guard: Guard::Open, path: |p| p == "/api/theme", when: always },
+    Route { get: Some(docs::page), post: None, guard: Guard::Open, path: docs::is_path, when: always },
+    Route { get: Some(details_master::browse), post: None, guard: Guard::Details,
             path: |p| p == "/details/api/master/browse", when: always },
-    Route { part: "明2", get: None, post: Some(details_master::export), guard: Guard::Details,
+    Route { get: None, post: Some(details_master::export), guard: Guard::Details,
             path: |p| p == "/details/api/master/export", when: always },
-    Route { part: "明2", get: Some(details_history::status), post: None, guard: Guard::Details,
+    Route { get: Some(details_history::status), post: None, guard: Guard::Details,
             path: |p| p == "/details/api/history/status", when: always },
-    Route { part: "明2", get: None, post: Some(details_history::send), guard: Guard::Details,
+    Route { get: None, post: Some(details_history::send), guard: Guard::Details,
             path: |p| p == "/details/api/history/send", when: always },
-    Route { part: "明2", get: None, post: Some(details_history::search), guard: Guard::Details,
+    Route { get: None, post: Some(details_history::search), guard: Guard::Details,
             path: |p| p == "/details/api/history/search", when: always },
-    Route { part: "明2", get: None, post: Some(details_history::export), guard: Guard::Details,
+    Route { get: None, post: Some(details_history::export), guard: Guard::Details,
             path: |p| p == "/details/api/history/export", when: always },
-    Route { part: "明2", get: Some(details_history::sheets), post: None, guard: Guard::Paper,
+    Route { get: Some(details_history::sheets), post: None, guard: Guard::Paper,
             path: |p| p == "/details/report/history", when: always },
-    Route { part: "明2", get: Some(details_history::records), post: None, guard: Guard::Paper,
+    Route { get: Some(details_history::records), post: None, guard: Guard::Paper,
             path: |p| p == "/details/report/records", when: always },
-    Route { part: "明3", get: Some(details_import::progress), post: None, guard: Guard::Details,
+    Route { get: Some(details_import::progress), post: None, guard: Guard::Details,
             path: |p| p == "/details/api/import/progress", when: always },
-    Route { part: "明3", get: Some(details_import::check), post: None, guard: Guard::Details,
+    Route { get: Some(details_import::check), post: None, guard: Guard::Details,
             path: |p| p == "/details/api/import/check", when: always },
-    Route { part: "明3", get: None, post: Some(details_import::import), guard: Guard::Details,
+    Route { get: None, post: Some(details_import::import), guard: Guard::Details,
             path: |p| p == "/details/api/import", when: always },
-    Route { part: "明4", get: Some(details_page::page), post: None, guard: Guard::Open,
+    Route { get: Some(details_page::page), post: None, guard: Guard::Open,
             path: |p| p == "/details/meisai", when: always },
-    Route { part: "明4", get: None, post: Some(details_screen::claim), guard: Guard::Paper,
+    Route { get: None, post: Some(details_screen::claim), guard: Guard::Paper,
             path: |p| p == "/details/api/screen/claim", when: always },
-    Route { part: "明4", get: None, post: Some(details_screen::take_over), guard: Guard::Paper,
+    Route { get: None, post: Some(details_screen::take_over), guard: Guard::Paper,
             path: |p| p == "/details/api/screen/take-over", when: always },
-    Route { part: "明4", get: None, post: Some(details_screen::release), guard: Guard::Paper,
+    Route { get: None, post: Some(details_screen::release), guard: Guard::Paper,
             path: |p| p == "/details/api/screen/release", when: always },
-    Route { part: "明4", get: Some(details_screen::state), post: None, guard: Guard::Paper,
+    Route { get: Some(details_screen::state), post: None, guard: Guard::Paper,
             path: |p| p == "/details/api/screen/state", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::open_lot), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::open_lot), guard: Guard::Details,
             path: |p| p == "/details/api/lot", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::clear_lot), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::clear_lot), guard: Guard::Details,
             path: |p| p == "/details/api/clear-lot", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::clear_all), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::clear_all), guard: Guard::Details,
             path: |p| p == "/details/api/clear-all", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::zen_kotei), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::zen_kotei), guard: Guard::Details,
             path: |p| p == "/details/api/zen-kotei", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::jou_su), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::jou_su), guard: Guard::Details,
             path: |p| p == "/details/api/jou-su", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::weights), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::weights), guard: Guard::Details,
             path: |p| p == "/details/api/weights", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::strands), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::strands), guard: Guard::Details,
             path: |p| p == "/details/api/strands", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::reverse), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::reverse), guard: Guard::Details,
             path: |p| p == "/details/api/reverse", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::stack_max), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::stack_max), guard: Guard::Details,
             path: |p| p == "/details/api/stack-max", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::stack), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::stack), guard: Guard::Details,
             path: |p| p == "/details/api/stack", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::unstack), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::unstack), guard: Guard::Details,
             path: |p| p == "/details/api/unstack", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::discard), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::discard), guard: Guard::Details,
             path: |p| p == "/details/api/discard", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::output), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::output), guard: Guard::Details,
             path: |p| p == "/details/api/output", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::edit_output), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::edit_output), guard: Guard::Details,
             path: |p| p == "/details/api/edit-output", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::edit_cancel), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::edit_cancel), guard: Guard::Details,
             path: |p| p == "/details/api/edit-cancel", when: always },
-    Route { part: "明4", get: None, post: Some(details_work::printed), guard: Guard::Details,
+    Route { get: None, post: Some(details_work::printed), guard: Guard::Details,
             path: |p| p == "/details/api/printed", when: always },
-    Route { part: "明4", get: Some(details_work::qa), post: None, guard: Guard::Paper,
+    Route { get: Some(details_work::qa), post: None, guard: Guard::Paper,
             path: |p| p == "/details/report/qa-mark", when: always },
-    Route { part: "明4", get: Some(details_work::slip_check), post: None, guard: Guard::Paper,
+    Route { get: Some(details_work::slip_check), post: None, guard: Guard::Paper,
             path: |p| p == "/details/report/slip-check", when: always },
-    Route { part: "明4", get: Some(details_work::sheet), post: None, guard: Guard::Paper,
+    Route { get: Some(details_work::sheet), post: None, guard: Guard::Paper,
             path: details_work::is_sheet, when: always },
-    Route { part: "明4", get: Some(details_work::sheets), post: None, guard: Guard::Paper,
+    Route { get: Some(details_work::sheets), post: None, guard: Guard::Paper,
             path: details_work::is_sheets, when: always },
-    Route { part: "明4", get: None, post: Some(details_work::edits), guard: Guard::Paper,
+    Route { get: None, post: Some(details_work::edits), guard: Guard::Paper,
             path: details_work::is_edits, when: always },
-    Route { part: "明5", get: Some(details_settings::get), post: Some(details_settings::post), guard: Guard::Details,
+    Route { get: Some(details_settings::get), post: Some(details_settings::post), guard: Guard::Details,
             path: |p| p.starts_with("/details/api/settings"), when: details_settings::known },
-    // ペ1・ペ3・ペ4 は状態DB と設定を共に使う。全部こちらが持つときは、マスタ管理の口もここで答える
-    Route { part: "ペ3", get: Some(pena::api), post: Some(pena::api), guard: Guard::Pena, path: pena::is_api, when: |r| ours(&r.facts, "ペ3") },
-    Route { part: "ペ3", get: Some(pena::page), post: None, guard: Guard::Open, path: pena::is_page, when: always },
-    Route { part: "ペ3", get: None, post: Some(pena::post_elsewhere), guard: Guard::Open, path: pena::is_page, when: always },
-    Route { part: "ペ1", get: Some(pena_master::answer), post: Some(pena_master::answer), guard: Guard::Pena, path: pena_master::is_path, when: always },
-    // 資2(計算)・資3(チェックリストと発注票)・資4(設定とマスタ管理)は、作業状態と手元DB を共に使うので1つの行で持つ
-    Route { part: "資2", get: Some(material::page), post: None, guard: Guard::Open, path: material::is_page, when: always },
-    Route { part: "資3", get: Some(material::report), post: None, guard: Guard::Material, path: material::is_report, when: material::known },
-    Route { part: "資4", get: Some(material::api), post: Some(material::api), guard: Guard::Material, path: material::is_api, when: material::known },
+    // ペナラベルの画面・計算・印刷・マスタ管理・設定(ペ1・ペ3・ペ4)
+    Route { get: Some(pena::api), post: Some(pena::api), guard: Guard::Pena, path: pena::is_api, when: always },
+    Route { get: Some(pena::page), post: None, guard: Guard::Open, path: pena::is_page, when: always },
+    Route { get: None, post: Some(pena::post_elsewhere), guard: Guard::Open, path: pena::is_page, when: always },
+    // 資2(計算)・資3(チェックリストと発注票)・資4(設定とマスタ管理)
+    Route { get: Some(material::page), post: None, guard: Guard::Open, path: material::is_page, when: always },
+    Route { get: Some(material::report), post: None, guard: Guard::Material, path: material::is_report, when: material::known },
+    Route { get: Some(material::api), post: Some(material::api), guard: Guard::Material, path: material::is_api, when: material::known },
 ];
 
-/// ログの行をログの持ち主(Python)に頼み、裏の仕事の合図を受ける
+/// ログの行を書く先と、裏の仕事の合図を受ける所を決める
 pub fn install(bridge: &Arc<Bridge>) {
     let send = details_history::start(bridge);
     let weak = Arc::downgrade(bridge);
@@ -308,7 +297,6 @@ pub fn install(bridge: &Arc<Bridge>) {
         "details.distribution" => details_settings::boot(&weak),
         "details.refresh" => details_import::refresh(&weak),
         "pena.boot" => pena::boot(&weak),
-        "pena.start" => pena_master::start(&weak),
         "shell.watch" | "shell.start" => shell::on_kick(&weak, what),
         what if what.starts_with("material.") => material::on_kick(&weak, what),
         _ => {
@@ -319,103 +307,48 @@ pub fn install(bridge: &Arc<Bridge>) {
     });
     let bridge = Arc::downgrade(bridge);
     log::set_sink(Some(Box::new(move |name, level, text| {
+        // ログを開く前の行は捨てる(起動の最初に開く)
         if let Some(b) = bridge.upgrade() {
-            b.tell_owner("log", &json!({"name": name, "level": level.name(), "text": text, "request": logs::request()}));
+            if let Some(logs) = b.logs() {
+                logs.write(name, level, text);
+            }
         }
     })));
 }
 
-/// その区切りの持ち主が Rust か(設定で Python に戻していない)
-pub fn ours(facts: &Value, part: &str) -> bool {
-    facts["python_features"].as_array().is_some_and(|kept| !kept.iter().any(|k| k == part || k == "all"))
+const NOT_ALLOWED: &str = "<!doctype html>\n<html lang=en>\n<title>405 Method Not Allowed</title>\n<h1>Method Not Allowed</h1>\n\
+<p>The method is not allowed for the requested URL.</p>\n";
+
+/// どちらかの送り方(GET・POST)なら答える道か。機能の中の道の一覧は、送り方ごとに分かれている
+fn exists_either_way(req: &mut Req) -> bool {
+    let asked = req.post;
+    let found = [asked, !asked].into_iter().any(|post| {
+        req.post = post;
+        TABLE.iter().any(|r| (r.path)(&req.path) && (r.when)(req))
+    });
+    req.post = asked;
+    found
 }
 
-/// Python に答えてもらう要求のうち、**画面の持ち主の分だけ**をこちらで済ませる(持ち主は明4)。
-/// 持ち主でない画面の操作は、Python へ渡さずに断る。心拍には「まだ持ち主か」を添える
-pub fn before_python(bridge: &Arc<Bridge>, via: Via, method: &str, path: &str, query: &str, headers: &mut Vec<(String, String)>, body: &[u8]) -> Option<Reply> {
-    const HOLDS: &str = "X-Screen-Holds";
-    headers.retain(|(k, _)| !k.eq_ignore_ascii_case(HOLDS));
-    let facts = bridge.facts()?;
-    let path = percent_decode(path)?;
-    if path == "/material/api/alive" && method == "POST" && ours(&facts, "資2") {
-        let holds = {
-            let req = Req { bridge, via, post: true, path, facts, args: query::parse(query), headers, body };
-            req.same_origin().then(|| material::alive(&req))
-        }?;
-        headers.push((HOLDS.into(), if holds { "1" } else { "0" }.into()));
-        return None;
-    }
-    if path == "/pena/api/shutdown" && method == "POST" && shell::here(&facts) {
-        // ペナラベルを Python に戻した形。開いている画面と打ちかけの入力を知っているのは Rust だけなので、先に関門を通す
-        let req = Req { bridge, via, post: true, path, facts, args: query::parse(query), headers, body };
-        if !req.same_origin() || !req.token_ok() {
-            return None;
-        }
-        let started = Instant::now();
-        logs::set_request(&request_mark());
-        let refused = shell::gate(&req, &req.json()).map(|mut reply| {
-            finish(&req.path, &mut reply);
-            trail(method, &req, query, &reply, started);
-            reply
-        });
-        logs::set_request("");
-        return refused;
-    }
-    if !path.starts_with("/details/api/") || path == "/details/api/health" || !ours(&facts, "明4") {
-        return None;
-    }
-    let mut holds = None;
-    {
-        let req = Req { bridge, via, post: method == "POST", path, facts, args: query::parse(query), headers, body };
-        if !req.same_origin() {
-            return None;                              // 断るのは Python(文言もログも同じ)
-        }
-        if req.path == "/details/api/alive" {
-            if req.post {
-                holds = Some(details_screen::alive(&req));
-            }
-        } else if req.token_ok() && !details_screen::holds(&req) {
-            let started = Instant::now();
-            logs::set_request(&request_mark());
-            let mut reply = screen_taken(&req);
-            finish(&req.path, &mut reply);
-            trail(method, &req, query, &reply, started);
-            logs::set_request("");
-            return Some(reply);
-        }
-    }
-    if let Some(holds) = holds {
-        headers.push((HOLDS.into(), if holds { "1" } else { "0" }.into()));
-    }
-    None
-}
-
-/// Python が答えた心拍を、画面を数える側(統2)にも知らせる
-pub fn after_python(bridge: &Arc<Bridge>, via: Via, method: &str, path: &str, query: &str, headers: &[(String, String)], body: &[u8], reply: &mut Reply) {
-    if let (Some(facts), Some(path)) = (bridge.facts().filter(|f| shell::here(f)), percent_decode(path)) {
-        shell::pages::after_python(&Req { bridge, via, post: method == "POST", path, facts, args: query::parse(query), headers, body }, reply);
-    }
-}
-
-/// Rust に切り替えた機能なら答える。まだなら None(Python へ)
+/// 答える。準備が済む前の統合画面だけは None(待機画面を出す)
 pub fn answer(bridge: &Arc<Bridge>, via: Via, method: &str, path: &str, query: &str, headers: &[(String, String)], body: &[u8]) -> Option<Reply> {
     let facts = bridge.facts()?;
-    let post = match method {
-        "GET" => false,
-        "POST" => true,
-        "HEAD" if path.starts_with("/pena/") && !path.starts_with("/pena/static/") => false,
-        _ => return None,
-    };
-    let path = percent_decode(path)?;
-    let req = Req { bridge, via, post, path, facts, args: query::parse(query), headers, body };
-    let route = TABLE.iter().find(|r| (r.path)(&req.path) && if post { r.post } else { r.get }.is_some() && (r.when)(&req))?;
-    if !ours(&req.facts, route.part) {
-        return None;
-    }
+    let post = method == "POST";
+    let path = percent_decode(path).unwrap_or_else(|| path.to_string());
+    let mut req = Req { bridge, via, post, path, facts, args: query::parse(query), headers, body };
     let started = Instant::now();
     logs::set_request(&request_mark());
-    let handler = if post { route.post? } else { route.get? };
-    let mut reply = guard(&req, route.guard).unwrap_or_else(|| run(handler, &req));
+    let fits = |r: &&Route| (r.path)(&req.path) && if post { r.post } else { r.get }.is_some() && (r.when)(&req);
+    let route = ["GET", "HEAD", "POST"].contains(&method).then(|| TABLE.iter().find(fits)).flatten();
+    if route.is_none() && req.path == "/" && !post {
+        return None;
+    }
+    let mut reply = match route {
+        Some(r) => guard(&req, r.guard).unwrap_or_else(|| run(if post { r.post } else { r.get }.expect("いま確かめた"), &req)),
+        // 道はあるが、送り方が違う(画面からは来ない)
+        None if exists_either_way(&mut req) => html_reply(405, NOT_ALLOWED.into()),
+        None => refuse(404, "not_found", "ページが見つかりません"),
+    };
     if !post && reply.status == 200 && header_of(&reply, "content-type").starts_with("text/html") {
         reply.body = html::dress(&req, String::from_utf8_lossy(&reply.body).into_owned()).into_bytes();
     }

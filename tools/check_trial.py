@@ -5,7 +5,8 @@
 
 1. 中身一覧.txt の全部のファイルがあり、中身が同じで、一覧に無いファイルが無い(zip から取り出したあとの欠けが分かる)
 2. リポジトリにある「配るもの」が1つ残らず入っている(一覧を作る前に欠けていても分かる)
-3. 入口の exe・起動の bat・手順.md・見本データが、空でなくある
+3. Python の部品(*.py など)が1つも入っていない
+4. 入口の exe・起動の bat・手順.md・見本データが、空でなくある
 """
 from __future__ import annotations
 
@@ -15,12 +16,16 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
 LIST = "中身一覧.txt"
+TOOL = "機側ツール"
+EXE = f"{TOOL}/コイル梱包ツール.exe"
+#: 配るもの。exe の側の一覧(src-tauri/core/src/dist_folder.rs)とは別に、ここでも持つ(片方の書き忘れが分かる)
+PARTS = ("README.md", "Start.vbs", "start.bat", "stop.bat", "launcher_check.bat", "launcher_stop.bat", "modules", "config", "templates", "static", "docs", "scripts")
+#: その中にあっても配らないもの
+NOT_SENT = ("tests", "tools")
 
 
 def problems(top: Path) -> list:
-    from modules.packing_pena_label.app.services import dist_folder as D
     out = []
     there = {p.relative_to(top).as_posix(): p for p in top.rglob("*") if p.is_file()}
     if LIST not in there:
@@ -36,12 +41,13 @@ def problems(top: Path) -> list:
     tracked = subprocess.run(["git", "-c", "core.quotepath=off", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True)
     for name in filter(None, tracked.stdout.decode("utf-8").split("\0")):
         parts = name.split("/")
-        if parts[0] in D.INCLUDE and not any(D._ignore_app("", [x]) for x in parts) and f"{D.TOOL_DIR}/{name}" not in there:
+        if parts[0] in PARTS and not set(parts) & set(NOT_SENT) and not name.endswith(".py") and f"{TOOL}/{name}" not in there:
             out.append(f"配るはずのファイルがありません: {name}")
-    for name in (f"{D.TOOL_DIR}/{D.EXE_NAME}", "試しに起動.bat", "手順.md", "中身/trial.py"):
+    out += [f"Python の部品が入っています: {n}" for n in sorted(there) if n.endswith((".py", ".pyc", ".pyd", "python.exe")) or "__pycache__" in n]
+    for name in (EXE, "試しに起動.bat", "手順.md"):
         if name not in there or not there[name].stat().st_size:
             out.append(f"ありません(または空): {name}")
-    exe = there.get(f"{D.TOOL_DIR}/{D.EXE_NAME}")
+    exe = there.get(EXE)
     if exe and sys.platform == "win32" and (exe.read_bytes()[:2] != b"MZ" or exe.stat().st_size < 1_000_000):
         out.append("入口の exe が Windows の実行ファイルではありません")
     for kind in ("lot", "konpo", "master"):

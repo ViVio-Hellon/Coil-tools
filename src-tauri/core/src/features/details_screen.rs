@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use coil_biz::log;
 use coil_biz::pyjson;
-use serde_json::{json, Value};
+use serde_json::{json};
 
 use super::{details_import::truthy, json_reply, refuse, text_of, Reply, Req};
 
@@ -139,11 +139,7 @@ pub fn release(req: &Req) -> Reply {
 
 /// 持ち主の確かめ(ほかの要求)
 pub fn holds(req: &Req) -> bool {
-    if super::ours(&req.facts, "明4") {
-        return beat(req.header("x-tool-screen"), None);
-    }
-    let said = req.bridge.ask_owner("details.screen", &json!({"screen": req.header("x-tool-screen")}));
-    said.is_ok_and(|v| v["ok"] == Value::Bool(true))
+    beat(req.header("x-tool-screen"), None)
 }
 
 #[cfg(test)]

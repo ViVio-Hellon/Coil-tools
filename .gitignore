@@ -38,3 +38,7 @@ src-tauri/gen/
 # Claude Code: 圧縮直前の作業状態の控え(端末ごと)
 /.claude/state_backups/
 /.claude/settings.local.json
+
+# 試験の道具が置くもの(Actions と開発機)
+node_modules/
+/before/

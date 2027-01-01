@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Rust に切り替えた画面の道が、Python と同じ答えを返すか(docs/Rust移行台帳.md)
+"""この版(Python なし)が、前の版(既定ブランチの Python の処理)と同じ答えを返すか(docs/Rust移行台帳.md)
 
-    python tools/rust_routes.py            exe を2つ(Python に戻した形・Rust の形)同時に起こし、同じ要求を順に送って全部比べる
-    python tools/rust_routes.py --write    Python の答えを見本(tools/golden_routes/<区切り>.json)に固め直す
-    python tools/rust_routes.py --only 明1 その区切りだけ
-    python tools/rust_routes.py --only ペ1 --keep ペ3   ペ3 だけ Python に戻した(混ざった)形でも同じか
+    python tools/rust_routes.py --before <既定ブランチの木>            前の版とこの版を同時に起こし、同じ要求を順に送って全部比べる
+    python tools/rust_routes.py --before <既定ブランチの木> --only 明1  その区切りだけ
 
-比べるのは、番号・見出し・本文の全部の文字と、書き出したファイルの中身。1回ごとに変わるもの(合言葉・時刻・
-試験のフォルダ・ポート)だけを印に置き換える。Rust の形では、本当に Rust が答えたか(X-Answered-By)も見る。
+前の版の木には、その版の coil-headless(または exe)を作っておく(src-tauri/target の下)。
+比べるのは、番号・見出し・本文の全部の文字と、書き出したファイルの中身・共有と手元のDB の中身・ログの行。
+1回ごとに変わるもの(合言葉・時刻・試験のフォルダ・ポート)だけを印に置き換える。
+「2台」の試験は、前の版とこの版が混ざって動く現場(1台ずつ入れ替える)の形になる。
 共有フォルダ・この PC の設定には触らない(使い捨てのフォルダだけ)。
 """
 from __future__ import annotations
@@ -35,6 +35,8 @@ from desktop_smoke import isolated_env  # noqa: E402
 
 APP_SCREEN = "b1"
 GOLDEN = ROOT / "tools" / "golden_routes"
+#: 前の版の木。main が決める
+BEFORE = ROOT
 SCREEN = "くらべる画面".encode().hex()
 def TODAY() -> str:
     return time.strftime("%Y-%m-%d") + r" \d\d:\d\d(:\d\d)?"
@@ -733,7 +735,19 @@ def setting_steps(setting) -> list:
     do("/qa-mark", {"value": "QA-7", "password": new}, before=lambda w: held.pop(w).close())
     hidden = lambda w: w / "details" / "しまった控え"                                 # noqa: E731
     do("/qa-mark", {"value": "控えが無い", "password": new}, before=lambda w: move(control(w), hidden(w)))
-    out.append(get("明5", api + "/share", live=True, before=lambda w: patient(control(w).write_text, "{壊れ", encoding="utf-8")))
+
+    def mirrored(world):
+        """控えをマスタに合わせる仕事は裏で続く。終わる前に次の手を打つと、どちらが後に書くかで結果が変わる"""
+        end = time.monotonic() + 15
+        while time.monotonic() < end:
+            try:
+                if not lock(world).exists() and json.loads(control(world).read_text(encoding="utf-8")).get("qa_mark") == "QA-7":
+                    return
+            except (OSError, ValueError):
+                pass
+            time.sleep(0.05)
+        raise RuntimeError("控えがマスタに合わない")
+    out.append(get("明5", api + "/share", live=True, before=lambda w: (mirrored(w), patient(control(w).write_text, "{壊れ", encoding="utf-8"))))
     do("/qa-mark", {"value": "控えが壊れ", "password": new})
     refuse("/admin-password", {"reset": True, "current": PW}, live=True)
     out.append(get("明5", api + "/share", live=True, before=lambda w: move(hidden(w), control(w))))
@@ -1155,7 +1169,7 @@ BOX_COIL = ("ﾛｯﾄ番号", "BOX実績_作業開始_日付", "BOX実績_ｺ�
 def material_tables() -> dict:
     """表の名前 → (取り込み元の列, 行)"""
     if not MADE:
-        sys.path.insert(0, str(ROOT))
+        sys.path += [str(BEFORE), str(BEFORE / "tools")]        # 作り物の行は、前の版の部品から
         with mock.patch.dict(os.environ):       # この部品は置き場所の環境変数を書き換える。試験の世界へ漏らさない
             import rust_golden
         from modules.packing_material_calculation.coil_tool import import_specs
@@ -1699,22 +1713,35 @@ def dump(world) -> str:
 
 
 # ------------------------------------------------------------------ 送って集める
+def exe_of(tree: Path) -> str:
+    names = [tree / "src-tauri" / "target" / kind / name for kind in ("debug", "release") for name in ("coil-headless", "coil-headless.exe", "CoilPackingTools.exe")]
+    found = [p for p in names if p.is_file()]
+    if not found:
+        raise SystemExit(f"前の版の coil-headless がありません: {tree}")
+    return str(max(found, key=lambda p: p.stat().st_mtime))
+
+
 class Side:
     def __init__(self, label: str, settings: dict) -> None:
         self.label = label
+        self.root = BEFORE if label == "Python" else ROOT
         self.world = Path(tempfile.mkdtemp(prefix="cpt-routes-")).resolve()
         (self.world / "local").mkdir()
         (self.world / "local" / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
-        self.env = dict(isolated_env(self.world),        # この PC のローカル領域も世界ごとに分ける(作業の記録の控えなど)
+        self.env = dict({**isolated_env(self.world), "USER": "routes", "USERNAME": "routes", "LOGNAME": "routes"},        # この PC のローカル領域も世界ごとに分ける(作業の記録の控えなど)
                         LOCALAPPDATA=str(self.world / "localappdata"), XDG_DATA_HOME=str(self.world / "localappdata"),
                         PACKING_DETAILS_EXPORT_DIR=str(self.world / "export"),
                         PACKING_DETAILS_LOT_DB_DIR=str(self.world / "lot"), PACKING_DETAILS_KONPO_DB_DIR=str(self.world / "konpo"),
-                        PACKING_DETAILS_ADMIN_PASSWORD=PW)
+                        PACKING_DETAILS_ADMIN_PASSWORD=PW, COIL_PACKING_TOOLS_ROOT=str(self.root))
+        if label == "Python":
+            self.env["COIL_PACKING_TOOLS_TEST_EXE"] = exe_of(BEFORE)
         master_db(self.world / "details" / "share")
         material_start(self.world)
         self.env["COIL_TOOL_KONPO_DB_DIR"] = str(self.world / "material" / "konpo")
         self.env["PPL_MATERIAL_DB"] = str(pena_db(self.world))
         self.run = None
+        self.stamp = ""
+        self.version = json.loads((Path(self.root) / "config" / "app.json").read_text(encoding="utf-8"))["version"]
         self.answers: dict = {}
         self.error = ""
 
@@ -1722,7 +1749,14 @@ class Side:
         world = str(self.world)
         for form in (world.replace("\\", "\\\\\\\\"), world.replace("\\", "\\\\"), world):
             text = text.replace(form, "<W>")
-        root = str(ROOT)
+        if self.stamp:                                                  # 中身の指紋は版ごとに違う(それが役目)
+            text = text.replace(self.stamp, "<指紋>")
+        if self.label == "Python":                                      # Python の版と場所は、この版には無い
+            text = re.sub(r'(\\*)"python\1":\1"[^"]*",\1"python_exe\1":\1"[^"]*",', "", text)
+            text = re.sub(r"<tr><th>Python</th>.*?</tr>", "", text)
+        text = re.sub(r"(<tr><th>OS</th><td>)[^<]*", r"\1<OS>", text)
+        text = text.replace(self.version, "<統合の版>")                       # この版は 2.0.0(前の版と区別するため)
+        root = str(self.root)
         for form in (root.replace("\\", "\\\\"), root):
             text = text.replace(form, "<アプリ>")
         for form, mark in ((self.token, "<合言葉>"), (str(self.run.url or "").rstrip("/"), "<入口>")):
@@ -1783,7 +1817,7 @@ class Side:
 
     def rows(self, text: str) -> str:
         """`<行N>` を、いまの No.N の行の番号に。`<W>` を試験のフォルダに"""
-        text = text.replace("<W>", json.dumps(str(self.world))[1:-1]).replace("<アプリ>", json.dumps(str(ROOT))[1:-1])
+        text = text.replace("<W>", json.dumps(str(self.world))[1:-1]).replace("<アプリ>", json.dumps(str(self.root))[1:-1])
         if json.dumps("<行")[1:-1] not in text:
             return text
         conn = sqlite3.connect(self.world / "details" / "packing_details.db")
@@ -1807,6 +1841,7 @@ class Side:
             if self.run.wait_for("ready", "error").get("event") != "ready":
                 raise RuntimeError(f"起動できません: {self.run.events}")
             self.token = exe_shell.page_token(self.run.url)
+            self.stamp = re.search(r'"codeStamp": ?"(\w+)"', self.send(Step("準備", "GET", "/pena/api/health"))["body"]).group(1)
             # 裏に回った画面が1枚ある形にする(心拍が3分途切れると自動で終わり、遅い計算機では途中で居なくなった)
             self.send(Step("準備", "POST", "/api/alive", {"client": "routes", "state": "hidden"}))
             for i, step in enumerate(plan):
@@ -2187,7 +2222,7 @@ def text(answer: dict) -> str:
     return json.dumps(answer, ensure_ascii=False, sort_keys=True)
 
 
-TICKING = re.compile(r'(\\"(?:remains|other_age)\\":)(\d+)')
+TICKING = re.compile(r'(\\"(?:remains|other_age)\\": ?)(\d+)')
 
 
 def same_clock(want: str, got: str) -> str:
@@ -2225,14 +2260,15 @@ def log_shape(log: str) -> list:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--write", action="store_true")
+    parser.add_argument("--before", required=True, help="前の版(既定ブランチ)の木")
     parser.add_argument("--only", default="")
-    parser.add_argument("--keep", default="", help="Rust の側でも Python に戻しておく区切り(カンマ区切り。混ざった形の確かめ)")
     parser.add_argument("--show", type=int, default=80, help="違いを何件まで出すか")
     args = parser.parse_args()
+    global BEFORE
+    BEFORE = Path(args.before).resolve()
     only = {"": None, "資": ("資2", "資3", "資4"), "統2": ("統2", "統3")}.get(args.only, (args.only,))        # 資材計算は3つで1つの流れ
     plan = [s for s in steps() if only is None or s.part in only or s.part == "準備"]
-    sides = [Side("Python", {"python_features": ["all"]}), Side("Rust", {"python_features": args.keep.split(",")} if args.keep else {})]
+    sides = [Side("Python", {"python_features": ["all"]}), Side("Rust", {})]
     threads = [threading.Thread(target=side.go, args=(plan,)) for side in sides]
     for t in threads:
         t.start()
@@ -2251,10 +2287,8 @@ def main() -> int:
         if kept:
             golden.setdefault(step.part, []).append([step.name, pinned(want)])
         problems = []
-        if by_rust:
-            problems.append("Python に戻したのに Rust が答えた")
-        if by_ours != step.ours and not args.keep:
-            problems.append("Rust が答えていない" if step.ours else "まだ Python のはずが Rust が答えた")
+        if by_rust or not by_ours:
+            problems.append("前の版は Python、この版は Rust が答えるはずが違う")
         if step.part != "準備" and text(want) != same_clock(text(want), text(got)):
             problems.append("Rust が違う: " + first_difference(text(want), same_clock(text(want), text(got))))
         if problems:
@@ -2264,13 +2298,10 @@ def main() -> int:
     for part, rows in golden.items():
         path = GOLDEN / f"{part}.json"
         data = json.dumps(rows, ensure_ascii=False, indent=0) + "\n"
-        if args.write:
-            GOLDEN.mkdir(exist_ok=True)
-            path.write_text(data, encoding="utf-8", newline="\n")
-        elif not path.is_file() or path.read_text(encoding="utf-8") != data:
+        if not path.is_file() or path.read_text(encoding="utf-8") != data:
             old = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
             bad = "\n     ".join([f"{n}: {first_difference(text(a), text(b))}" for (n, a), (_, b) in zip(old, rows) if a != b][:5]) or "件数が違う"
-            print(f"  NG {part} 置いてある見本と Python の答えが違う(計算や画面を直したなら --write): {bad}")
+            print(f"  NG {part} 置いてある見本と前の版の答えが違う: {bad}")
             wrong += 1
     if args.only in ("", "明2", "明3", "明4", "明5", "ペ1", "ペ3", "ペ4", "資", "統2"):
         if python.dump != rust.dump:
@@ -2288,14 +2319,14 @@ def main() -> int:
         for why in together_pena() if os.name == "nt" else []:
             wrong += 1
             print(f"  NG 2台が同時に資材マスタを直す: {why}")
-    if args.only in ("", "資") and not args.keep:
+    if args.only in ("", "資"):
         for why in material_kept():
             wrong += 1
             print(f"  NG 強制で止めたあとに、資材計算の作業が戻る: {why}")
         for why in together_material():
             wrong += 1
             print(f"  NG 2台が同時に梱包資材マスタを直す: {why}")
-    if args.only in ("", "統2") and not args.keep:
+    if args.only in ("", "統2"):
         for why in ending():
             wrong += 1
             print(f"  NG 外から止める頼み: {why}")

@@ -55,7 +55,7 @@ const NOT_INCLUDED: [(&str, &str); 4] = [
 pub fn labels() -> impl Iterator<Item = &'static str> {
     ITEMS.iter().map(|i| i.1)
 }
-fn label(key: &str) -> &str {
+pub fn label(key: &str) -> &str {
     ITEMS.iter().find(|i| i.0 == key).map_or(key, |i| i.1)
 }
 fn show(v: &J) -> String {

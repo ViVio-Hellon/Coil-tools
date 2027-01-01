@@ -7,7 +7,7 @@
     python tools/e2e_scenarios.py --only flow     # flow / print / alternate / multitab / storage / master / trail / theme / manual / idle / rapid のどれかだけ
 
 【何をするか】
-本物の起動(外枠 `coil-headless --browser` → `bridge.py`)で統合アプリを立て、実ブラウザ(Chromium)で統合画面を開き、
+本物の起動(`coil-headless --browser`)で統合アプリを立て、実ブラウザ(Chromium)で統合画面を開き、
 **画面を操作して**3機能を使う。取り込み元(仕掛台帳・梱包課共有・梱包資材マスタ)は
 試験用に作る。現場と同じく、梱包明細と資材計算は**同じ台帳フォルダ**を読み、
 梱包明細の共有の設定は**梱包資材マスタのフォルダ**に置く。
@@ -97,22 +97,9 @@ def pena_material_csv(home: Path) -> str:
     return str(dest)
 
 
-def default_password(rel: str, name: str) -> str:
-    """既定のパスワードを、その機能の設定のファイルから読む(試験・道具に文字で書かない)。
-
-    取り込むと起動時の処理が走るものもあるので、ファイルの字面から拾う。"""
-    src = (ROOT / rel).read_text(encoding="utf-8")
-    m = re.search(rf'^{name}\s*=\s*(?:os\.environ\.get\([^,]+,\s*)?"([^"]*)"', src, re.M)
-    if not m:
-        raise RuntimeError(f"{rel} に {name} が見つかりません")
-    return m.group(1)
-
-
-MATERIAL_PASSWORD = default_password("modules/packing_material_calculation/coil_tool/config.py",
-                                     "ADMIN_PASSWORD")
-DETAILS_PASSWORD = default_password("modules/packing_details/meisai/config.py", "ADMIN_PASSWORD")
-# ペナラベルの合言葉は梱包明細の管理者パスワードと同じ1つ(統合 1.2.75)
-PENA_PASSWORD = DETAILS_PASSWORD
+#: 試験用のパスワード(作り物)。起動のときに環境変数で渡す。共有に置いたものがあれば、そちらが効く
+TEST_PASSWORD = os.environ.setdefault("PACKING_DETAILS_ADMIN_PASSWORD", "e2e-test-password")
+MATERIAL_PASSWORD = DETAILS_PASSWORD = PENA_PASSWORD = TEST_PASSWORD
 
 
 def check(name, ok, detail=""):
@@ -226,9 +213,9 @@ def make_sources(home: Path) -> None:
             [{"リプラ長さ": str(n), "長さ": str(n)} for n in (700, 800, 900, 950, 1000, 1050, 1100, 1150)],
             table="リプラサイズ")
     _source(m, ("管理番号", "苗字", "班", "名前", "読み", "担当ライン"),
-            [{"管理番号": "001", "苗字": "高村", "班": "1班", "名前": "高村 敏幸", "読み": "たかむら",
+            [{"管理番号": "001", "苗字": "試一", "班": "1班", "名前": "試一 見本", "読み": "しいち",
               "担当ライン": "機側"},
-             {"管理番号": "002", "苗字": "山田", "班": "2班", "名前": "山田 太郎", "読み": "やまだ",
+             {"管理番号": "002", "苗字": "試二", "班": "2班", "名前": "試二 見本", "読み": "しに",
               "担当ライン": "機側"}], table="班員名簿")
 
 
@@ -236,7 +223,7 @@ def make_sources(home: Path) -> None:
 # 統合アプリ(本物の起動)
 # ======================================================================
 class App:
-    def __init__(self, home: Path, python_features=()):
+    def __init__(self, home: Path):
         self.home = home
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
@@ -246,7 +233,7 @@ class App:
             "app_id": "nlm.coil-packing-tools", "display_name": "コイル梱包ツール",
             # 版は本物のまま(画面の帯・撮った画面に出る版を、配る版と合わせる)
             "version": json.loads((ROOT / "config" / "app.json").read_text(encoding="utf-8"))["version"],
-            "local_dir_name": "CoilPackingTools", "python_features": list(python_features),
+            "local_dir_name": "CoilPackingTools",
             "server": {"host": "127.0.0.1", "port_retry": 3, "roles": {"main": {"port": self.port}}},
         }, ensure_ascii=False), encoding="utf-8")
         self.local = home / "local"
@@ -294,10 +281,8 @@ class App:
         return None
 
     def signal(self, sig) -> None:
-        """スリープの代わりに、外枠と Python の両方を止める・動かす。"""
-        kids = subprocess.run(["pgrep", "-P", str(self.proc.pid)], capture_output=True, text=True).stdout.split()
-        for pid in [self.proc.pid, *map(int, kids)]:
-            os.kill(pid, sig)
+        """スリープの代わりに、止める・動かす。"""
+        os.kill(self.proc.pid, sig)
 
     def running(self) -> bool:
         """外枠に訊いた状態(`--status`)。"""
@@ -2351,7 +2336,6 @@ def main(argv=None) -> int:
     ap.add_argument("--shots", default="", help="保存先の画面の写しを置くフォルダ")
     ap.add_argument("--quick", action="store_true", help="放置を短くする")
     ap.add_argument("--keep", action="store_true", help="試験用の置き場所を残す")
-    ap.add_argument("--python", default="", help="Python の処理に戻す区切り(明2,明4 / all。docs/Rust移行台帳.md の8章)")
     args = ap.parse_args(argv)
     try:
         from playwright.sync_api import sync_playwright
@@ -2361,7 +2345,7 @@ def main(argv=None) -> int:
 
     home = Path(tempfile.mkdtemp(prefix="cpt-e2e-"))
     make_sources(home)
-    app = App(home, [x for x in args.python.split(",") if x])
+    app = App(home)
     print("=" * 80)
     print("置き場所:", home)
     h = app.start()

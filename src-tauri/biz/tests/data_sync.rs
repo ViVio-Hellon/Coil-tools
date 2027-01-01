@@ -14,7 +14,7 @@ use rusqlite::Connection;
 
 fn local(root: &Path) -> Connection {
     let c = Connection::open(root.join("local.db")).unwrap();
-    c.execute_batch(&std::fs::read_to_string(repo().join("modules/packing_details/meisai/schema.sql")).unwrap()).unwrap();
+    c.execute_batch(&std::fs::read_to_string(repo().join("src-tauri/biz/src/details_schema.sql")).unwrap()).unwrap();
     c.busy_timeout(Duration::from_millis(50)).unwrap();
     c
 }

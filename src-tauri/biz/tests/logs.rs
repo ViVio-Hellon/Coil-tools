@@ -230,3 +230,13 @@ fn 同時に書いても行が混ざらない() {
     assert_eq!(text.lines().count(), 800);
     assert!(text.lines().all(|x| x.ends_with(&"長".repeat(300)) && x.matches(" | ").count() == 3));
 }
+
+#[test]
+fn 打たれた保存先は決まった区切りで見せる() {
+    let t = Temp::new("biz_log_typed");
+    let top = t.0.as_path();
+    let want = top.join("出力").join("中").join("coilpacking");
+    let typed = format!("{}/./出力//中/", top.display());
+    assert_eq!(place(top, "").target_for(&typed).display().to_string(), want.display().to_string());
+    assert_eq!(place(top, &typed).resolve().0.display().to_string(), want.display().to_string());
+}

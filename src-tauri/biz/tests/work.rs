@@ -16,7 +16,7 @@ use serde_json::Value;
 /// 手元DB は本物の形(schema.sql)
 fn local(t: &Temp) -> (PathBuf, Connection) {
     let path = t.0.join("local.db");
-    let schema = std::fs::read_to_string(repo().join("modules/packing_details/meisai/schema.sql")).unwrap();
+    let schema = std::fs::read_to_string(repo().join("src-tauri/biz/src/details_schema.sql")).unwrap();
     Connection::open(&path).unwrap().execute_batch(&schema).unwrap();
     let conn = open(&path).unwrap();
     (path, conn)

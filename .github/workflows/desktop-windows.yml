@@ -1,25 +1,17 @@
-# デスクトップ版(Windows)を作って確かめる(python-web-tools の同名のものを移した)
+# Python なしの版(Windows)を作って確かめる
 #
-# 作るもの: CoilPackingTools.exe(成果物 "CoilPackingTools-windows")と、
-# 展開して「試しに起動.bat」をダブルクリックするだけの一式(成果物 "CoilPackingTools-trial"。手順.md 入り)。
-# **一式は、ほかのジョブが全部合格したときだけ作る。** 出したあとにもう一度取り出して、中身が欠けていないかを確かめる。
-# 配るときは、アプリのフォルダの直下(Start.vbs と同じ所)に置いてから
-# scripts\make_dist.py を流す(make_dist が「コイル梱包ツール.exe」の名前で入れる)。
+# 現場へ渡すもの: 成果物 "CoilPackingTools-rust-only"(展開して「試しに起動.bat」を押すだけの一式。手順.md 入り)。
+# **ほかのジョブが全部合格したときだけ作る。** 出したあとにもう一度取り出し、欠けていれば失敗にする。
+# (成果物 "trial-unchecked" は、試験に使う途中の物。現場へは渡さない)
 #
-# 確かめること(ラインPCと同じ Windows の上で):
-#   - Python の試験(統合アプリと3機能。標準入出力のやりとり・ファイルの錠・道の書き方は
-#     OS で違いが出やすい)
-#   - Rust の試験
-#   - 作った exe を本当に起動し、画面が Python から届くこと・ポートで待ち受けないこと・
-#     止めたら Python も終わること(scripts/desktop_smoke.py)
-#   - 標準出力がランチャーのパイプ・bat で取れること(contract/stdout_probe.ps1)と、
-#     連携契約 v1 の確認(contract/contract_check.ps1 -Strict。原本はランチャーのリポジトリ。直さない)
-#   - 配る形のフォルダを、いまの Python 版ランチャーと同じ手順で起動・確認・停止できること、
-#     「試しに起動.bat」が写しだけで動くこと(tools/check_windows.py)
-#   - ブラウザ版(同じ exe の --browser)の画面を本物のブラウザで操作すること(tools/smoke_shell.py)
-#   - 窓の通し試験(tools/desktop_e2e.py): WebView2 の窓を WebDriver で操作し、3機能・印刷プレビュー11・
-#     確かめの窓(「キャンセル」で止まる)・窓の × ・2つ目の起動・起動できないときの理由を確かめる
-name: デスクトップ版(Windows)
+# 確かめること:
+#   - Rust の試験、作った exe の起動、連携契約 v1、ランチャーと同じ手順、画面の操作(ブラウザ版・WebView2 の窓)
+#   - **Python を取り除いた Windows**(nopython)で、渡す一式そのものの 起動・画面の操作・契約・停止と、
+#     前の版(既定ブランチの exe と Python)が作ったデータの引き継ぎ
+#   - 前の版と、答え・ログ・書いたファイルを並べて比べる(routes)
+#
+# Python は、試験の道具(画面を押す・ファイルを比べる)と前の版を動かすためだけに入れる。exe は使わない
+name: Python なしの版(Windows)
 
 on:
   push:
@@ -30,27 +22,6 @@ env:
   PYTHONDONTWRITEBYTECODE: "1"
 
 jobs:
-  python:
-    name: Python の試験(${{ matrix.name }})
-    runs-on: windows-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: 統合アプリ, run: "python -m pytest -q -p no:cacheprovider tests" }
-          - { name: 資材計算, run: "python -m pytest -q -p no:cacheprovider modules/packing_material_calculation/tests" }
-          - { name: 梱包明細, run: "python -m unittest discover -s modules/packing_details/tests -t ." }
-          - { name: ペナラベル, run: "python -m unittest discover -s modules/packing_pena_label/tests -t ." }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m pip install -r requirements.txt pytest
-      - name: 試験
-        run: ${{ matrix.run }}
-
   build:
     name: Rust の試験と exe
     runs-on: windows-latest
@@ -60,37 +31,160 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -r requirements.txt
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-
       - name: Rust の試験
         working-directory: src-tauri
         run: cargo test --release --workspace --no-fail-fast
-
       - name: exe を作る
         id: build
         if: success() || failure()
         working-directory: src-tauri
         run: cargo build --release
-
       - name: 作った exe を起動して確かめる
         if: (success() || failure()) && steps.build.outcome == 'success'
         run: python scripts/desktop_smoke.py --exe src-tauri/target/release/CoilPackingTools.exe
-
       - uses: actions/upload-artifact@v4
         if: (success() || failure()) && steps.build.outcome == 'success'
         with:
           name: CoilPackingTools-windows
           path: src-tauri/target/release/CoilPackingTools.exe
           if-no-files-found: error
+      - name: 一式を作る(確かめる前の物)
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        run: |
+          python tools/make_trial.py --exe src-tauri/target/release/CoilPackingTools.exe --out trial
+          python tools/check_trial.py trial
+      - uses: actions/upload-artifact@v4
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        with:
+          name: trial-unchecked
+          path: trial
+          retention-days: 3
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: 起動ファイル・文書・一式の試験
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        env:
+          COIL_PACKING_TOOLS_TEST_EXE: ${{ github.workspace }}\src-tauri\target\release\CoilPackingTools.exe
+        run: python -m unittest discover -s tests
 
-  # Rust に切り替えた画面の道が、Python に戻した形と同じ答え・同じログか。画面だけ Python に戻した、混ざった形でも
+  # 前の版(既定ブランチ。Python に戻せる版)の exe と、それで作ったデータ
+  before:
+    name: 前の版の exe とデータ
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: before
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r before/requirements.txt
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: before/src-tauri
+      - name: 前の版の exe を作る
+        working-directory: before/src-tauri
+        run: cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: before-windows
+          path: before/src-tauri/target/release/CoilPackingTools.exe
+          retention-days: 3
+          if-no-files-found: error
+      - run: npm install --no-save playwright
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      # データの中の道(設定に残る絶対の道)が変わらないよう、渡した先でも同じ場所に置く
+      - name: 前の版の画面を操作してデータを作る
+        run: |
+          python -c "import sys; sys.path.insert(0, 'tools'); import e2e_scenarios, pathlib; e2e_scenarios.make_sources(pathlib.Path('sample'))"
+          node tools/carry.js seed --exe before/src-tauri/target/release/CoilPackingTools.exe --sample sample --data C:\carry
+      - uses: actions/upload-artifact@v4
+        with:
+          name: before-data
+          path: C:\carry
+          retention-days: 3
+          include-hidden-files: true
+          if-no-files-found: error
+
+  nopython:
+    name: Python を取り除いた Windows(${{ matrix.name }})
+    needs: [build, before]
+    if: success() || failure()
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 引き継ぎと画面の操作, args: "--desktop" }
+          - { name: Store の Python だった PC, args: "--store" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save playwright
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      - uses: actions/download-artifact@v4
+        with:
+          name: trial-unchecked
+          path: trial
+      - uses: actions/download-artifact@v4
+        with:
+          name: before-data
+          path: C:\carry
+      # run: の中は英数字だけ(Windows PowerShell では、一時スクリプトの日本語が化ける)
+      - name: Python を取り除く
+        shell: pwsh
+        run: ./tools/remove_python.ps1
+      - name: 前の版のデータの引き継ぎと、画面の操作
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem trial -Recurse -Filter *.exe | Select-Object -First 1).FullName
+          node tools/carry.js check --exe $exe --data C:\carry --shots shots ${{ matrix.args }}
+          exit $LASTEXITCODE
+      - name: 標準出力がパイプと bat で取れる(契約 2・8)
+        if: success() || failure()
+        shell: powershell
+        env:
+          COIL_PACKING_TOOLS_QUIET: "1"
+          COIL_PACKING_TOOLS_LOCAL_DIR: ${{ runner.temp }}\contract
+        run: |
+          $dir = (Get-ChildItem trial -Recurse -Filter *.exe | Select-Object -First 1).DirectoryName
+          powershell -NoProfile -ExecutionPolicy Bypass -File contract/stdout_probe.ps1 -Dir $dir
+          exit $LASTEXITCODE
+      - name: 連携契約 v1 の確認(-Strict)
+        if: success() || failure()
+        shell: powershell
+        env:
+          COIL_PACKING_TOOLS_QUIET: "1"
+          COIL_PACKING_TOOLS_LOCAL_DIR: ${{ runner.temp }}\contract
+          LOCALAPPDATA: ${{ runner.temp }}\contract-local
+        run: |
+          $exe = (Get-ChildItem trial -Recurse -Filter *.exe | Select-Object -First 1).FullName
+          powershell -NoProfile -ExecutionPolicy Bypass -File contract/contract_check.ps1 -Exe $exe -AppId nlm.coil-packing-tools -Strict
+          exit $LASTEXITCODE
+      - name: 終わっても Python は無いまま
+        if: success() || failure()
+        shell: pwsh
+        run: ./tools/remove_python.ps1 -CheckOnly
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: nopython-shots-${{ strategy.job-index }}
+          path: shots
+          if-no-files-found: ignore
+
   routes:
-    name: 並べ比べ(${{ matrix.name }})
-    needs: build
+    name: 前の版と並べ比べ(${{ matrix.name }})
+    needs: [build, before]
     if: success() || failure()
     runs-on: windows-latest
     timeout-minutes: 90
@@ -99,29 +193,33 @@ jobs:
       matrix:
         include:
           - { name: 全部, args: "" }
-          - { name: ペ1 だけ Rust, args: "--only ペ1 --keep ペ3" }
-          - { name: 資と明5, args: "--only 資 --keep 明5" }
-          - { name: 統2とほか, args: '--only 統2 --keep "資2,明2,ペ3"' }
-          - { name: 資と統2, args: "--only 資 --keep 統2" }
-    env:
-      COIL_PACKING_TOOLS_TEST_EXE: ${{ github.workspace }}\src-tauri\target\release\CoilPackingTools.exe
-      COIL_PACKING_TOOLS_QUIET: "1"
+          - { name: 資材計算, args: "--only 資" }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: before
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install -r before/requirements.txt
       - uses: actions/download-artifact@v4
         with:
           name: CoilPackingTools-windows
           path: src-tauri/target/release
+      - uses: actions/download-artifact@v4
+        with:
+          name: before-windows
+          path: before/src-tauri/target/release
       - name: 並べ比べ(rust_routes)
-        run: python tools/rust_routes.py ${{ matrix.args }}
+        env:
+          COIL_PACKING_TOOLS_TEST_EXE: ${{ github.workspace }}\src-tauri\target\release\CoilPackingTools.exe
+          COIL_PACKING_TOOLS_QUIET: "1"
+        run: python tools/rust_routes.py --before before ${{ matrix.args }}
 
-  # 連携契約 v1(-Modes は省く。既定でデスクトップ版とブラウザ版の両方)と、いまのランチャーの手順
-  contract:
-    name: 連携契約と配る形
+  launcher:
+    name: ランチャーの手順と「試しに起動.bat」
     needs: build
     if: success() || failure()
     runs-on: windows-latest
@@ -131,43 +229,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -r requirements.txt
       - uses: actions/download-artifact@v4
         with:
-          name: CoilPackingTools-windows
-          path: src-tauri/target/release
-
-      # run: の中は英数字だけ(Actions の一時スクリプトは BOM が無く、日本語が化ける)
-      - name: 標準出力がパイプと bat で取れる(契約 2・8)
-        shell: powershell
-        env:
-          COIL_PACKING_TOOLS_QUIET: "1"
-          COIL_PACKING_TOOLS_LOCAL_DIR: ${{ runner.temp }}\contract
-        run: |
-          New-Item -ItemType Directory -Force dist-probe | Out-Null
-          Copy-Item src-tauri/target/release/CoilPackingTools.exe dist-probe/
-          Copy-Item launcher_*.bat dist-probe/
-          powershell -NoProfile -ExecutionPolicy Bypass -File contract/stdout_probe.ps1 -Dir dist-probe
-          exit $LASTEXITCODE
-
-      - name: 連携契約 v1 の確認(デスクトップ版・ブラウザ版、-Strict)
-        if: success() || failure()
-        shell: powershell
-        env:
-          COIL_PACKING_TOOLS_QUIET: "1"
-          COIL_PACKING_TOOLS_LOCAL_DIR: ${{ runner.temp }}\contract
-          LOCALAPPDATA: ${{ runner.temp }}\contract-local
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File contract/contract_check.ps1 -Exe src-tauri/target/release/CoilPackingTools.exe -AppId nlm.coil-packing-tools -Strict
-          exit $LASTEXITCODE
-
-      - name: 配る形と試しの一式を作る
-        if: success() || failure()
-        run: python tools/make_trial.py --exe src-tauri/target/release/CoilPackingTools.exe --out trial
-
-      - name: いまのランチャーの手順と「試しに起動.bat」
-        if: success() || failure()
-        run: python tools/check_windows.py --trial trial
+          name: trial-unchecked
+          path: trial
+      - run: python tools/check_windows.py --trial trial
 
   screen:
     name: 画面の操作(ブラウザ版・WebView2 の窓)
@@ -180,7 +246,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -r requirements.txt
       - uses: actions/download-artifact@v4
         with:
           name: CoilPackingTools-windows
@@ -195,8 +260,6 @@ jobs:
           python tools/smoke_shell.py
 
       # ---- 窓の通し試験(現場と同じ WebView2 の窓を WebDriver で操作する)
-      # 確かめの窓(confirm)が本当に出て「キャンセル」で止まること・印刷プレビューが別の窓で開くこと・
-      # 窓の × ・2つ目の起動 など、Linux の WebKitGTK では分からないことを Windows の窓で確かめる
       - name: 窓の試験の道具を入れる(tauri-driver・WebView2 と同じ版の msedgedriver)
         if: success() || failure()
         shell: pwsh
@@ -217,11 +280,9 @@ jobs:
           Write-Host "msedgedriver: $driver"
           & $driver --version
           "MSEDGEDRIVER=$driver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
       - name: 窓の通し試験(WebView2)
         if: success() || failure()
         run: python tools/desktop_e2e.py --exe src-tauri/target/release/CoilPackingTools.exe --shots desktop-e2e-shots
-
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -230,8 +291,8 @@ jobs:
           if-no-files-found: ignore
 
   trial:
-    name: 現場で試す zip
-    needs: [python, build, routes, contract, screen]
+    name: 現場で試す zip(Python なし)
+    needs: [build, before, nopython, routes, launcher, screen]
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -239,18 +300,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -r requirements.txt
+      # 作り直さない。ここまでの試験に使ったのと同じ物を、中身を確かめて出す
       - uses: actions/download-artifact@v4
         with:
-          name: CoilPackingTools-windows
-          path: src-tauri/target/release
-      - name: 一式を作って、中身を確かめる
-        run: |
-          python tools/make_trial.py --exe src-tauri/target/release/CoilPackingTools.exe --out trial
-          python tools/check_trial.py trial
+          name: trial-unchecked
+          path: trial
+      - run: python tools/check_trial.py trial
       - uses: actions/upload-artifact@v4
         with:
-          name: CoilPackingTools-trial
+          name: CoilPackingTools-rust-only
           path: trial
           include-hidden-files: true
           if-no-files-found: error
@@ -265,10 +323,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -r requirements.txt
       - uses: actions/download-artifact@v4
         with:
-          name: CoilPackingTools-trial
+          name: CoilPackingTools-rust-only
           path: taken
       - run: python tools/check_trial.py taken
       - name: 取り出したものが動く

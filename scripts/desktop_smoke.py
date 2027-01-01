@@ -2,12 +2,12 @@
 """デスクトップ版(exe)を本当に起動して確かめる(GitHub Actions の Windows でも流す)
 
 python-web-tools の同名の台本を移した。確かめること:
-    1. 窓の画面(WebView)が Python から届く
+    1. 窓の画面(WebView)が届く
        ── ログに `"GET /details/meisai" 200` のような行が出る
-          (WebView → 外枠(Rust)→ Python → 外枠 → WebView が1周した証拠。
+          (WebView → 本体 → WebView が1周した証拠。
            統合画面の中の梱包明細のタブまで読めている)
-    2. **どのプロセスもポートで待ち受けていない**(exe・Python・WebView の子プロセス)
-    3. exe を止めると Python も終わる(取り残さない)
+    2. **どのプロセスもポートで待ち受けていない**(exe と WebView の子プロセス)
+    3. exe を止めると子プロセスも終わる(取り残さない)
 
 使い方:
     python scripts/desktop_smoke.py --exe src-tauri/target/release/CoilPackingTools.exe
@@ -72,8 +72,6 @@ def isolated_env(work: Path) -> dict:
     else:
         env["XDG_DATA_HOME"] = str(work / "xdg-data")
         env["XDG_STATE_HOME"] = str(work / "xdg-state")
-    if os.environ.get("SMOKE_PYTHON"):
-        env["COIL_PACKING_TOOLS_PYTHON"] = os.environ["SMOKE_PYTHON"]
     return env
 
 
@@ -207,7 +205,7 @@ def main() -> int:
         time.sleep(0.5)
     logs = sorted((work / "logs").rglob("*.log"))
     if seen:
-        print(f"[OK] 画面が Python から届きました({time.monotonic() - started:.1f}秒): {seen}")
+        print(f"[OK] 画面が届きました({time.monotonic() - started:.1f}秒): {seen}")
         text = logs[-1].read_text(encoding="utf-8", errors="replace")
         for key in ("外枠からの要求を受け付けます", "待機画面まで"):
             line = next((l for l in text.splitlines() if key in l), "")
@@ -242,7 +240,7 @@ def main() -> int:
                   + ", ".join(f"{p}({before[p][2]})" for p in left))
             ok = False
         else:
-            print("[OK] exe を止めたら子プロセス(Python など)も終わりました")
+            print("[OK] exe を止めたら子プロセスも終わりました")
     bad = []
     for log in logs:
         bad += [l for l in log.read_text(encoding="utf-8", errors="replace").splitlines()

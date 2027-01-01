@@ -1,7 +1,5 @@
 //! プロセスまわり(OS を直に呼ぶ所はここに集める)。
 
-use std::process::Child;
-
 /// 起動時刻(OS の値そのまま)。動いていなければ `None`。
 /// 番号は使い回されるので、必ずこの値と組で本人かを確かめる
 #[cfg(windows)]
@@ -53,8 +51,8 @@ pub fn kill(pid: u32) -> bool {
 
 /// 自分の標準入出力を、これから起こす子へ引き継がせない。
 ///
-/// ランチャーは exe の標準出力をパイプで読む。Windows では引き継げる取っ手が子(Python)にも
-/// 渡るので、そのままだと契約の標準出力を Python が握り続けてしまう
+/// ランチャーは exe の標準出力をパイプで読む。Windows では引き継げる取っ手が子(cscript)にも
+/// 渡るので、そのままだと契約の標準出力を子が握り続けてしまう
 pub fn keep_std_handles_private() {
     #[cfg(windows)]
     unsafe {
@@ -110,34 +108,57 @@ pub fn can_ask() -> bool {
     std::io::stdin().is_terminal()
 }
 
-/// 自分が起こした Python を、自分と一緒に終わらせる(自分が落ちても Python を残さない)。
-/// 入れるのは自分が起こしたものだけ。ランチャー・自分自身は入れない
-pub fn tie_to_me(child: &Child) {
-    #[cfg(windows)]
-    unsafe {
-        use std::os::windows::io::AsRawHandle;
-        use std::sync::OnceLock;
-        static JOB: OnceLock<usize> = OnceLock::new();
-        let job = *JOB.get_or_init(|| {
-            let job = win::CreateJobObjectW(std::ptr::null_mut(), std::ptr::null());
-            if !job.is_null() {
-                let mut limits: win::ExtendedLimits = std::mem::zeroed();
-                limits.basic.flags = 0x2000; // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-                win::SetInformationJobObject(
-                    job,
-                    9, // JobObjectExtendedLimitInformation
-                    &limits as *const _ as *const _,
-                    std::mem::size_of::<win::ExtendedLimits>() as u32,
-                );
-            }
-            job as usize
-        });
-        if job != 0 && win::AssignProcessToJobObject(job as _, child.as_raw_handle() as _) == 0 {
-            crate::logs::info("Python を外枠と一緒に終わる組に入れられませんでした(そのまま続けます)");
+/// プロセスの起動時刻を 1970年からの秒に直す(前の版が書いた錠の時刻と比べる)
+#[cfg(windows)]
+pub fn started_secs(pid: u32) -> Option<f64> {
+    started(pid).map(|t| t as f64 / 1e7 - 11_644_473_600.0)
+}
+#[cfg(not(windows))]
+pub fn started_secs(pid: u32) -> Option<f64> {
+    let boot = std::fs::read_to_string("/proc/stat").ok()?;
+    let boot: f64 = boot.lines().find_map(|l| l.strip_prefix("btime "))?.trim().parse().ok()?;
+    started(pid).map(|ticks| boot + ticks as f64 / 100.0)
+}
+
+/// 前の版を動かしていた Python か(落とす前の確かめ)
+#[cfg(windows)]
+pub fn looks_like_python(pid: u32) -> bool {
+    let mut name = [0u16; 1024];
+    let mut size = name.len() as u32;
+    let ok = unsafe {
+        let h = win::OpenProcess(0x1000, 0, pid);
+        if h.is_null() {
+            return false;
         }
+        let ok = win::QueryFullProcessImageNameW(h, 0, name.as_mut_ptr(), &mut size) != 0;
+        win::CloseHandle(h);
+        ok
+    };
+    let path = String::from_utf16_lossy(&name[..size as usize]).to_lowercase();
+    ok && path.rsplit('\\').next().is_some_and(|n| n.starts_with("python") || n == "py.exe" || n == "pyw.exe")
+}
+#[cfg(not(windows))]
+pub fn looks_like_python(pid: u32) -> bool {
+    std::fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|c| String::from_utf8_lossy(&c).contains("start_app.py"))
+}
+
+/// 割り当てたドライブ(共有)の上か
+pub fn is_network_drive(path: &str) -> bool {
+    #[cfg(windows)]
+    if path.as_bytes().get(1) == Some(&b':') {
+        let root: Vec<u16> = path[..2].encode_utf16().chain([92, 0]).collect();
+        return unsafe { win::GetDriveTypeW(root.as_ptr()) } == 4;
     }
-    #[cfg(not(windows))]
-    let _ = child;
+    let _ = path;
+    false
+}
+
+/// 「Windows 10.0.19045」
+#[cfg(windows)]
+pub fn windows_version() -> String {
+    let mut v = win::OsVersion { size: std::mem::size_of::<win::OsVersion>() as u32, major: 0, minor: 0, build: 0, platform: 0, text: [0; 128] };
+    unsafe { win::RtlGetVersion(&mut v) };
+    format!("Windows {}.{}.{}", v.major, v.minor, v.build)
 }
 
 /// 窓がまだ無いときの知らせ。ランチャー管理下と、押す人のいない自動の確認では出さない
@@ -162,24 +183,19 @@ mod win {
     pub type Handle = *mut c_void;
 
     #[repr(C)]
-    pub struct BasicLimits {
-        pub process_time: i64,
-        pub job_time: i64,
-        pub flags: u32,
-        pub min_set: usize,
-        pub max_set: usize,
-        pub active: u32,
-        pub affinity: usize,
-        pub priority: u32,
-        pub scheduling: u32,
-    }
-    #[repr(C)]
-    pub struct ExtendedLimits {
-        pub basic: BasicLimits,
-        pub io: [u64; 6],
-        pub memory: [usize; 4],
+    pub struct OsVersion {
+        pub size: u32,
+        pub major: u32,
+        pub minor: u32,
+        pub build: u32,
+        pub platform: u32,
+        pub text: [u16; 128],
     }
 
+    #[link(name = "ntdll")]
+    extern "system" {
+        pub fn RtlGetVersion(v: *mut OsVersion) -> i32;
+    }
     #[link(name = "kernel32")]
     extern "system" {
         pub fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle;
@@ -191,10 +207,9 @@ mod win {
         pub fn SetHandleInformation(h: Handle, mask: u32, flags: u32) -> i32;
         pub fn AttachConsole(pid: u32) -> i32;
         pub fn GetConsoleWindow() -> Handle;
+        pub fn QueryFullProcessImageNameW(h: Handle, flags: u32, name: *mut u16, size: *mut u32) -> i32;
+        pub fn GetDriveTypeW(root: *const u16) -> u32;
         pub fn GetConsoleMode(h: Handle, mode: *mut u32) -> i32;
-        pub fn CreateJobObjectW(attrs: *mut c_void, name: *const u16) -> Handle;
-        pub fn SetInformationJobObject(job: Handle, class: i32, info: *const c_void, len: u32) -> i32;
-        pub fn AssignProcessToJobObject(job: Handle, process: Handle) -> i32;
     }
     #[link(name = "user32")]
     extern "system" {

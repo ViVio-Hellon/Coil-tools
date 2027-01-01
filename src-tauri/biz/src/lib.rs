@@ -62,5 +62,7 @@ pub mod work_record;
 pub mod material;
 // ペ2〜 ペナラベル
 pub mod pena;
+// 起動の用意・前の版のデータの引き継ぎ
+pub mod startup;
 // 統合画面の裏側(統2・統3)
 pub mod shell;

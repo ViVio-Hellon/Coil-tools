@@ -23,7 +23,7 @@ use serde_json::{json, Map, Value};
 
 use super::details_import::{sources, truthy};
 use super::details_work::{local, one_at_a_time};
-use super::{json_reply, ours, refuse, text_of, Reply, Req};
+use super::{json_reply, refuse, text_of, Reply, Req};
 use crate::bridge::Bridge;
 use crate::config;
 
@@ -76,27 +76,15 @@ fn mine(req: &Req) -> Details {
 }
 /// いま刷る右上の文字と、画面に出す断り書き
 pub fn qa_mark(req: &Req) -> (String, String) {
-    if ours(&req.facts, "明5") {
-        let snap = mine(req).shared();
-        return (qa_mark::value_of(&snap), qa_mark::notice(&snap));
-    }
-    let said = req.bridge.ask_owner("details.qa", &json!({})).unwrap_or_else(|e| panic!("右上の文字を読めません: {e}"));
-    let of = |k: &str| said[k].as_str().unwrap_or("").to_string();
-    (of("qa"), of("notice"))
+    let snap = mine(req).shared();
+    (qa_mark::value_of(&snap), qa_mark::notice(&snap))
 }
 /// 作業の記録を1件足す
 pub fn record(req: &Req, kind: &str, payload: &Value) {
-    if ours(&req.facts, "明5") {
-        mine(req).record(kind, payload);
-    } else {
-        let _ = req.bridge.ask_owner("details.record", &json!({"kind": kind, "payload": payload}));
-    }
+    mine(req).record(kind, payload);
 }
 pub fn record_status(req: &Req) -> Value {
-    if ours(&req.facts, "明5") {
-        return mine(req).record_status();
-    }
-    req.bridge.ask_owner("details.record_status", &json!({})).unwrap_or(Value::Null)
+    mine(req).record_status()
 }
 
 fn distribution(facts: &Value) -> Distribution {
@@ -114,7 +102,7 @@ pub fn boot(bridge: &Weak<Bridge>) {
         if std::panic::catch_unwind(work).is_err() {
             log::warn("meisai.launcher", "配布設定を読み込めませんでした: 思わぬ失敗");
         }
-        let _ = bridge.ask_owner("done", &json!({"what": "details.distribution"}));
+        bridge.mark_done("details.distribution");
     });
 }
 

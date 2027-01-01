@@ -176,7 +176,7 @@ def in_japanese(run: Path, env: dict, work: Path) -> None:
     """日本語版の Windows と同じ文字コード(932)で、知らせが化けずに出るか。
 
     - ダブルクリックしたときの黒い窓: 窓のコードページを 932 にして、**窓に出た文字**を読む
-    - 出力をファイルやパイプで受けたとき: 日本語版の Python は CP932 で書く。CP932 として読めて `?` が無い
+    - 出力をファイルやパイプで受けたとき: exe の知らせは UTF-8(連携契約と同じ)。そのまま読めて `?` が無い
     """
     print("■ 試しに起動.bat(日本語の表示)")
     seen = console(run, env, work)
@@ -184,20 +184,15 @@ def in_japanese(run: Path, env: dict, work: Path) -> None:
     check("窓に、使う写しの場所が日本語で出る", shown(seen, "前に写したものを使います:"), seen["lines"])
     check("窓に、終わりの知らせが日本語で出る", shown(seen, "起動しました。この窓は閉じます。"), seen["lines"])
     bat(run, env, "--stop", "--force")
-    # Python が無い PC の知らせは bat 自身が出す(窓のコードページで読まれる)
-    bare = {k: v for k, v in env.items() if k.upper() != "PATH"}
-    bare["PATH"] = str(Path(os.environ["SystemRoot"]) / "System32")
-    seen = console(run, bare, work, "--status")
-    check("Python が無いときの知らせも日本語で出る", seen["code"] == 1 and shown(seen, "[エラー] Python が見つかりません。"),
-          seen)
-    done = subprocess.run([sys.executable, str(run.parent / "中身" / "trial.py")], env=dict(env, PYTHONIOENCODING="cp932"),
-                          capture_output=True, timeout=300)
-    try:
-        text = done.stdout.decode("cp932")
-    except UnicodeDecodeError as exc:
-        text = f"CP932 として読めません: {exc}"
-    check("ファイルで受けた知らせも CP932 で読める", done.returncode == 0 and "起動しました。この窓は閉じます。" in text
-          and "?" not in text, text)
+    # exe が無いとき(zip の一部だけを取り出した)の知らせは bat 自身が出す(窓のコードページで読まれる)
+    alone = work / "bat だけ"
+    alone.mkdir()
+    shutil.copy2(run, alone)
+    seen = console(alone / run.name, env, work, "--status")
+    check("exe が無いときの知らせも日本語で出る",
+          seen["code"] == 1 and shown(seen, "[エラー] コイル梱包ツール.exe が見つかりません。zip を全部展開してから起動してください。"), seen)
+    code, line, lines = bat(run, env, timeout=300)
+    check("ファイルで受けた知らせも読める", code == 0 and "起動しました。この窓は閉じます。" in lines and not any("?" in x for x in lines), lines)
     bat(run, env, "--stop", "--force")
 
 

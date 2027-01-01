@@ -21,12 +21,10 @@ CP932の2バイト目は 0x40〜0x7E / 0x80〜0xFC。つまり `\`(0x5C)や
 from __future__ import annotations
 
 import re
-import sys
 import unittest
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(_ROOT))
 
 # 人が押すのは3本だけ。**中身はどれも コイル梱包ツール.exe の呼び出しだけ**(連携契約 v1 §2):
 #
@@ -206,6 +204,7 @@ class BatchTests(unittest.TestCase):
         """アプリを共有フォルダに置く運用がある(UNC の道は現在地にできない)。exe は絶対の道で呼ぶ。"""
         for name in BATCH_FILES:
             with self.subTest(name=name):
+                self.assertNotIn("python", "\n".join(_commands(read_text(name))).lower())
                 commands = _commands(read_text(name))
                 self.assertIn('set "EXE=%~dp0コイル梱包ツール.exe"', commands)
                 for line in commands:
@@ -337,43 +336,6 @@ class VbsTests(unittest.TestCase):
         text = read_text("Start.vbs")
         self.assertNotIn("--mode", text)
         self.assertNotIn("--role", text)
-
-
-# ==================================================================
-# pythonw で動かしたとき
-# ==================================================================
-class NoConsoleTests(unittest.TestCase):
-    """`pythonw.exe` では `sys.stdout` / `sys.stderr` が `None` になる。
-
-    `pythonw start_app.py` で直に起こしたとき(外枠を通さない開発・調べ物)の話。
-    """
-
-    def test_コンソールが無ければ画面用ハンドラを付けない(self) -> None:
-        """`StreamHandler()` は `stream = None` を抱え、1行ごとに
-        `None.write` で例外を起こす(`logging` が握りつぶすので
-        表には出ない)。選定は実データ1件で数千行のDEBUGを出す。
-        """
-        import logging
-        from common import logging_utils
-
-        original = sys.stderr
-        sys.stderr = None
-        try:
-            self.assertFalse(logging_utils._has_console())
-        finally:
-            sys.stderr = original
-
-        # 実際のハンドラ構成でも確かめる
-        logger = logging.getLogger("meisai")
-        for handler in logger.handlers:
-            if isinstance(handler, logging.StreamHandler) and not isinstance(
-                    handler, logging.FileHandler):
-                self.assertIsNotNone(handler.stream,
-                                     "書き先の無いハンドラが付いています")
-
-    def test_コンソールがあれば判定は真(self) -> None:
-        from common import logging_utils
-        self.assertTrue(logging_utils._has_console())
 
 
 if __name__ == "__main__":

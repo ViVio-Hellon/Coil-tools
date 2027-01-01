@@ -17,12 +17,12 @@ WebDriver(tauri-driver)で窓を操作する。
 3. 上の帯の「ログ」・包装仕様NOのコピー・閲覧システム(アプリの外)は窓の中で開かない。
    上の帯の「説明書」は見ているタブの説明書をダイアログで開き(写真は外枠が返す)、
    「別の窓で開く」で別の窓になる
-4. 画面を離れた合図(sendBeacon)が Python まで届く
+4. 画面を離れた合図(sendBeacon)が本体まで届く
 5. どのプロセスもポートで待ち受けない(WebDriver を使わずに起動して確かめる。
    WebDriver で動かすあいだは、WebDriver の検査口が待ち受けるため)
-6. 「終了」・窓の × は統合画面と同じ確かめを通る(キャンセルなら残る・OK で exe も Python も終わる)
+6. 「終了」・窓の × は統合画面と同じ確かめを通る(キャンセルなら残る・OK で終わる)
 7. 2つ目の exe は起動せずに終わる(1つ目はそのまま)
-8. Python が見つからないときは、窓に理由が出る。窓とブラウザ版(同じ exe の --browser)は同時に動かない
+8. 起動できないとき(手元のフォルダが作れない)は、窓に理由が出る。窓とブラウザ版(同じ exe の --browser)は同時に動かない
 9. --status / --stop(stop.bat・launcher_*.bat の中身)が窓に効く。保存していない入力があれば 3 で残る
 
 【要るもの】(現場の PC には要らない)
@@ -381,25 +381,6 @@ class Rig:
         """`procs` のうち、まだ動いているもの(番号の使い回しは別のプロセスとみなす)。"""
         return still_running(procs, list(procs))
 
-    @staticmethod
-    def bridge_pids():
-        if WINDOWS:
-            script = ("Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | "
-                      "ForEach-Object { \"$($_.ProcessId)|$($_.CommandLine)\" }")
-            out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-                                 capture_output=True, text=True, errors="replace").stdout
-            return [int(line.split("|", 1)[0]) for line in out.splitlines()
-                    if "bridge.py" in line and line.split("|", 1)[0].strip().isdigit()]
-        out = []
-        for p in os.listdir("/proc"):
-            if p.isdigit():
-                try:
-                    if b"bridge.py" in Path(f"/proc/{p}/cmdline").read_bytes():
-                        out.append(int(p))
-                except OSError:
-                    pass
-        return out
-
     def log_text(self):
         logs = sorted((self.home / "local" / "logs").rglob("coilpacking_*.log"))   # 外枠の shell.log は別
         return logs[-1].read_text(encoding="utf-8", errors="replace") if logs else ""
@@ -610,7 +591,7 @@ def scenario_main(rig: Rig):
             w.click("dialog.pplconfirm[open] button[data-ok]")
         print_window(w, rig, "ペナラベル 小ラベルの印刷(実寸)", labels, "/pena/labels/print",
                      ".printbar [data-print-now]", "pena_labels")
-        # 試験の印(開いたときに刷らない)が exe の中の Python まで届いているか。届いていないと
+        # 試験の印(開いたときに刷らない)が 本体まで届いているか。届いていないと
         # Windows では印刷ビューが本物の印刷の画面で止まり、下の確かめが1つおきに NG になる
         w.tab("pena")
         html = w.js("var x=new XMLHttpRequest();x.open('GET','/pena/tare/print',false);x.send();"
@@ -736,7 +717,7 @@ def scenario_main(rig: Rig):
         sent = w.js("return navigator.sendBeacon('/api/client-log', new Blob([JSON.stringify("
                     "{kind:'offline', message:'desktop-beacon', source:'/probe', count:1})],"
                     "{type:'application/json'}))")
-        check("画面を離れた合図(sendBeacon)が Python まで届く",
+        check("画面を離れた合図(sendBeacon)が本体まで届く",
               sent and until(lambda: "desktop-beacon" in rig.log_text(), 5))
         w.switch(w.main)
         w.frame(None)
@@ -768,8 +749,7 @@ def scenario_main(rig: Rig):
         gone = until(lambda: not rig.running(exe), 15)
         check("「終了」: 片付けた入力は訊かず、記録していない発注票だけ訊いて「OK」で終わる",
               asked and "発注票" in said and "梱包明細" not in said
-              and gone and not rig.bridge_pids(),
-              {"確かめ": said or asked, "残り": rig.bridge_pids()})
+              and gone, {"確かめ": said or asked})
     finally:
         w.end()
     bad = [line for line in rig.log_text().splitlines() if "| ERROR |" in line or "Traceback" in line]
@@ -817,9 +797,8 @@ def scenario_close_and_second(rig: Rig):
         said = w.alert_text()
         asked = w.accept()
         gone = until(lambda: not rig.running(first), 15)
-        check("窓の × : 入力が無ければ確かめずに exe も Python も終わる",
-              not asked and gone and not rig.bridge_pids(),
-              {"確かめ": said or asked, "残り": rig.bridge_pids()})
+        check("窓の × : 入力が無ければ確かめずに終わる",
+              not asked and gone, {"確かめ": said or asked})
     finally:
         w.end()
 
@@ -832,32 +811,36 @@ def scenario_ports(rig: Rig):
                             stderr=subprocess.DEVNULL)
     try:
         seen = until(lambda: '"GET /details/meisai' in rig.log_text()[mark:], 60)
-        check("画面が Python から届く(統合画面の中の梱包明細まで)", seen)
+        check("画面が届く(統合画面の中の梱包明細まで)", seen)
         before = processes()
         tree = {proc.pid, *children(proc.pid, before)}
         ports = listening_ports(tree)
-        check("どのプロセスもポートで待ち受けない(exe・Python・窓)", tree and not ports,
+        check("子プロセスに Python が1つも居ない", not [p for p in tree if Path(before[p][2]).name.lower().startswith("python")],
+              [before[p][2] for p in tree if p in before])
+        check("どのプロセスもポートで待ち受けない(exe と窓)", tree and not ports,
               {"プロセス": len(tree), "待ち受け": ports})
         others = [p for p in tree if p != proc.pid]
     finally:
         proc.terminate()
         proc.wait(timeout=30)
     left = until(lambda: not still_running(before, others), 20)
-    check("exe を止めたら Python も終わる(取り残さない)", left)
+    check("exe を止めたら子プロセスも終わる(取り残さない)", left)
     assert work_log
 
 
 def scenario_failures(rig: Rig):
     print("■ 3. 起動できないとき・ブラウザ版とのすみ分け")
-    # Python が見つからない
-    rig.start_driver(COIL_PACKING_TOOLS_PYTHON="/nonexistent/python3")
+    # 手元の作業用フォルダが作れない(同じ名前のファイルがある)
+    block = rig.home / "ふさいだ場所"
+    block.write_text("x", encoding="utf-8")
+    rig.start_driver(PACKAGING_TOOL_LOCAL_DIR=str(block / "中"))
     w = rig.window()
     try:
         ok = until(lambda: "起動できませんでした" in w.js("return document.body.innerText"), 30)
         body = w.js("return document.body.innerText")
-        check("Python が見つからないとき、理由と入れ方が窓に出る",
-              ok and "Python" in body and "python.org" in body, body[:120])
-        w.shot(rig.shots / "desktop_no_python.png")
+        check("作業用フォルダが作れないとき、どの機能の何が悪いかが窓に出る",
+              ok and "梱包明細" in body and "作業用フォルダを作れません" in body, body[:200])
+        w.shot(rig.shots / "desktop_failed.png")
     finally:
         w.end()
     # ブラウザ版が動いている → 窓は出さず、理由を知らせて終わる(ランチャー管理下なら契約の error)
@@ -899,8 +882,8 @@ def scenario_failures(rig: Rig):
               and len(rig.running(exe)) == len(exe) and w.text("#kensaNo") == "W1234", (code, why, got.get("r"), w.text("#kensaNo")))
         w.js("document.querySelector('#kensaNo').value = arguments[0]", before)
         ended = until(lambda: got.update(r=call("--stop")) or got["r"][0] == 0, 15)
-        check("--stop: 片付ければ 0 で、窓も Python も終わる",
-              ended and until(lambda: not rig.running(exe), 15) and not rig.bridge_pids(), got.get("r"))
+        check("--stop: 片付ければ 0 で、窓も終わる",
+              ended and until(lambda: not rig.running(exe), 15), got.get("r"))
     finally:
         w.end()
         rig.app.stop()

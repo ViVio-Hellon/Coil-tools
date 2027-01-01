@@ -10,20 +10,13 @@ rem  共有フォルダと、ふだん使っているツールのデータには書き込みません。
 rem ===================================================================
 setlocal
 title コイル梱包ツール - 試しに起動
-set "PYTHONIOENCODING="
-python -c "" >nul 2>&1
-if errorlevel 1 goto :py
-python "%~dp0中身\trial.py" %*
-goto :end
-:py
-py -3 -c "" >nul 2>&1
-if errorlevel 1 goto :nopython
-py -3 "%~dp0中身\trial.py" %*
-:end
+set "EXE=%~dp0機側ツール\コイル梱包ツール.exe"
+if not exist "%EXE%" goto :noexe
+start "" /b /wait "%EXE%" --trial %*
 set "CODE=%errorlevel%"
 if not "%CODE%"=="0" if "%~1"=="" pause
 endlocal & exit /b %CODE%
-:nopython
-echo [エラー] Python が見つかりません。
+:noexe
+echo [エラー] コイル梱包ツール.exe が見つかりません。zip を全部展開してから起動してください。
 if "%~1"=="" pause
 endlocal & exit /b 1

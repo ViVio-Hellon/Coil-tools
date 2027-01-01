@@ -134,9 +134,6 @@ pub fn import(req: &Req) -> Reply {
         return no;
     }
     let force = body.get("force").is_some_and(truthy);
-    if force {
-        let _ = req.bridge.ask_owner("details.forget_located", &json!({}));
-    }
     let _one = IMPORTING.lock().unwrap_or_else(|e| e.into_inner());
     *show() = Progress { running: true, pct: 0, message: "取り込み元を探しています...".into(), started: Some(Instant::now()), finished: None };
     let running = Running;
@@ -146,7 +143,7 @@ pub fn import(req: &Req) -> Reply {
         (p.pct, p.message) = (pct, message.into());
     }));
     drop(running);
-    let note = if got.imported.is_empty() { Value::from("") } else { stale(req, &conn) };
+    let note = if got.imported.is_empty() { Value::from("") } else { stale(&conn) };
     let imported: Map<String, Value> = got.imported.iter().map(|(t, n)| (t.clone(), json!(n))).collect();
     json_reply(200, &json!({
         "ok": got.ok(), "summary": got.summary(), "imported": imported, "errors": got.errors, "notes": got.notes, "note": note,
@@ -158,12 +155,9 @@ pub fn truthy(v: &Value) -> bool {
     !matches!(v, Value::Null | Value::Bool(false)) && *v != json!("") && *v != json!([]) && *v != json!({}) && v.as_f64() != Some(0.0)
 }
 
-/// 開いているロットは古いままだと断る文。作業の持ち主に聞く
-fn stale(req: &Req, conn: &Connection) -> Value {
-    if super::ours(&req.facts, "明4") {
-        return details_work::work().stale_note(conn).into();
-    }
-    req.bridge.ask_owner("details.import_note", &json!({})).unwrap_or_else(|e| panic!("開いているロットを確かめられません: {e}"))["note"].take()
+/// 開いているロットは古いままだと断る文
+fn stale(conn: &Connection) -> Value {
+    details_work::work().stale_note(conn).into()
 }
 
 /// 起動時の取り込みの間か
@@ -205,7 +199,7 @@ pub fn boot(bridge: &Weak<Bridge>) {
             }
         }
         BOOTING.store(false, Ordering::SeqCst);
-        let _ = bridge.ask_owner("details.boot_import_done", &json!({}));
+        bridge.mark_done("details.boot_import");
     });
 }
 

@@ -1,0 +1,19 @@
+{
+  "_comment": [
+    "社内の共有フォルダと社内サイトの既定。端末ごとの変更は、各機能の設定画面でする(ここは書き換えない)。",
+    "workers: 資材計算の担当者の予備。梱包資材マスタの担当者を読めないときだけ候補に出す。公開のリポジトリなので名前は入れていない"
+  ],
+  "details": {
+    "hoso_url": "http://nlmfangysysv:9084/NgyPkgWeb/#!/home?mode=hosoShiyoshoEtsuran",
+    "shared_dir": "\\\\nlmfangyshrd\\各課共有\\0130_日軽稲沢\\梱包課\\AIM\\【■】_参照用ファイル",
+    "lot_dir": "\\\\nlmsrvngy03\\Read\\【New】仕掛\\台帳",
+    "konpo_dir": "\\\\nlmfangyshrd\\各課共有\\0130_日軽稲沢\\梱包課\\梱包課共有\\仕掛"
+  },
+  "material": {
+    "spec_url": "http://nlmfangysysv:9084/NgyPkgWeb/#!/home?mode=hosoShiyoshoEtsuran",
+    "master_dir": "\\\\nlmfangyshrd\\各課共有\\0130_日軽稲沢\\梱包課\\AIM\\【■】_参照用ファイル",
+    "lot_dir": "\\\\nlmsrvngy03\\Read\\【New】仕掛\\台帳",
+    "konpo_dir": "\\\\nlmfangyshrd\\各課共有\\0130_日軽稲沢\\梱包課\\梱包課共有\\仕掛",
+    "workers": []
+  }
+}

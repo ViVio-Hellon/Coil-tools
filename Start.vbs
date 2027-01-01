@@ -32,6 +32,6 @@ If Not fso.FileExists(exe) Then
     WScript.Quit 1
 End If
 
-' 起動できない理由(Python が無い など)は exe がブラウザの画面に出す。
+' 起動できない理由は exe がブラウザの画面に出す。
 ' 起動したあとも動き続けるので待たない(False)
 shell.Run Chr(34) & exe & Chr(34) & " --browser", 1, False

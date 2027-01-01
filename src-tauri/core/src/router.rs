@@ -2,11 +2,9 @@
 //!
 //! ```text
 //! 窓(app://)──┐
-//!              ├─▶ 入口の確かめ ─▶ Rust にある機能(静的ファイル・準備中の答え・features)
-//! ブラウザ版 ──┘                 └▶ 無ければ Python(bridge.py)へ中継
+//!              ├─▶ 入口の確かめ ─▶ 静的ファイル / 起動の途中の答え / features(業務の口) / 無ければ 404
+//! ブラウザ版 ──┘
 //! ```
-//!
-//! 機能を Rust へ移すときは `features` に足す(残りは中継のまま。設定で Python に戻せる)。
 
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -22,14 +20,12 @@ use axum::Router;
 use serde_json::json;
 use tower::ServiceExt;
 
-use crate::bridge::{Bridge, Phase, Reply};
+use crate::bridge::{Bridge, Phase};
 use crate::{config, control, features, pages};
 
-/// 画面が、Python の受け付け開始を待つ上限。過ぎたら「起動しています」を出して読み直してもらう
-const PAGE_WAIT: Duration = Duration::from_millis(400);
-/// 画面以外(静的ファイル・API)が待つ上限
+/// 受け付け開始の前に来た、画面以外の要求が待つ上限
 const CALL_WAIT: Duration = Duration::from_secs(120);
-/// 本文の上限(`bridge.py` の MAX_BODY と同じ)
+/// 本文の上限
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 
 /// 要求がどこから来るか
@@ -38,7 +34,7 @@ pub enum Via {
     /// 窓。外枠の中だけの宛先なので、合言葉は外枠が付ける
     Window,
     /// ブラウザ版(ポート)。ほかのページ・ほかのプロセスからも届くので、Host と Origin を確かめ、
-    /// 合言葉は**付け足さない**(画面が持っているものを Python が照合する)
+    /// 合言葉は**付け足さない**(画面が持っているものを照合する)
     Browser(u16),
 }
 
@@ -139,21 +135,26 @@ fn json_error(status: StatusCode, code: &str, message: &str) -> Response {
     json_reply(status, json!({"error": {"code": code, "message": message}}))
 }
 
-/// Python がまだ答えられないときの `/api/health`(身元は合っていて、まだ使えない)
-fn health_before_start() -> Response {
+/// 起動の途中の `/api/health`(身元は合っていて、まだ使えない)
+fn health_before_start(bridge: &Bridge) -> Response {
+    let stage = bridge.stage();
     json_reply(
         StatusCode::OK,
         json!({
-            "app_id": config::app_id(), "display_name": config::display_name(), "version": config::version(),
-            "pid": std::process::id(), "ready": false, "stage": "起動しています", "stage_key": "env",
-            "startup_error": "", "job": null,
+            "app_id": config::app_id(), "display_name": config::display_name(), "version": config::version(), "version_set": config::version_set(),
+            "mode": "main", "pid": std::process::id(), "ready": false, "stage": stage.text, "stage_key": stage.key,
+            "startup_error": stage.error, "uptime_sec": (bridge.uptime() * 10.0).round() / 10.0, "job": null,
         }),
     )
+}
+fn boot_page(bridge: &Bridge) -> Response {
+    let logs = bridge.logs().map_or_else(config::log_hint, |l| l.dir().display().to_string());
+    html(StatusCode::OK, pages::boot(&config::display_name(), &config::version(), &config::app_id(), bridge.token(), &logs))
 }
 
 pub(crate) use coil_biz::query::decode as percent_decode;
 
-/// 拡張子から中身の種類(Python の `mimetypes` と同じ名前)
+/// 拡張子から中身の種類
 fn content_type(path: &Path) -> &'static str {
     match path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref() {
         Some("css") => "text/css; charset=utf-8",
@@ -174,11 +175,8 @@ fn content_type(path: &Path) -> &'static str {
     }
 }
 
-/// **静的ファイルは Rust がその場で返す**(Python を通さない)。
-///
-/// 置き場所は Python が教えた表(Flask の `*.static` の経路)。控えの決まりは
-/// `common/security.apply_cache_policy` と同じ: 版の付いた URL(`?v=`)は長く控えてよく、
-/// それ以外は使う前に確かめる。表に無い・ファイルが無いときは `None`(Python に任せる)。
+/// 静的ファイル。版の付いた URL(`?v=`)は長く控えてよく、それ以外は使う前に確かめてもらう。
+/// 表に無い・ファイルが無いときは `None`
 fn serve_static(bridge: &Bridge, path: &str, query: &str) -> Option<Response> {
     for (head, folder) in bridge.statics() {
         let Some(rest) = path.strip_prefix(head.as_str()) else { continue };
@@ -210,56 +208,70 @@ fn serve_static(bridge: &Bridge, path: &str, query: &str) -> Option<Response> {
 }
 
 // ------------------------------------------------------------------
-// Python への中継(静的ファイルはその場で返す)
+// 1件に答える
 // ------------------------------------------------------------------
 async fn relay(State(shared): State<Shared>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, BODY_LIMIT).await else {
         return json_error(StatusCode::PAYLOAD_TOO_LARGE, "too_large", "大きすぎます");
     };
-    // Python の答えを待つ・ファイルを読むので、待ち受けのスレッドは使わない
+    // ファイル・DB を読むので、待ち受けのスレッドは使わない
     tokio::task::spawn_blocking(move || relay_blocking(&shared, &parts, &body))
         .await
         .unwrap_or_else(|_| json_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", "処理できませんでした"))
 }
 
-/// 統合画面か(「起動しています」ではなく)。「終了」のボタンは統合画面にだけある(窓の × も同じ印で見分ける)
+/// 統合画面か(待機画面ではなく)。「終了」のボタンは統合画面にだけある(窓の × も同じ印で見分ける)
 fn is_main_screen(body: &[u8]) -> bool {
     let mark = br#"id="quit""#;
     body.windows(mark.len()).any(|w| w == mark)
+}
+
+/// 起動の途中の答え。受け付けが始まっていれば `None`
+fn before_start(shared: &Shared, parts: &axum::http::request::Parts, wants_page: bool) -> Option<Response> {
+    let bridge = &shared.bridge;
+    if bridge.phase() == Phase::Started {
+        return None;
+    }
+    let path = parts.uri.path();
+    if path == "/api/health" {
+        return Some(health_before_start(bridge));
+    }
+    let given = parts.headers.get("x-tool-token").and_then(|v| v.to_str().ok()).unwrap_or("");
+    if path == "/api/shutdown" && parts.method == Method::POST && bridge.failure().is_some() {
+        // 起動できなかった画面の「このまま終了する」
+        if shared.via != Via::Window && given != bridge.token() {
+            return Some(json_error(StatusCode::UNAUTHORIZED, "bad_token", "この画面は無効になりました"));
+        }
+        std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_millis(400));
+            control::request_exit(0);
+        });
+        return Some(json_reply(StatusCode::OK, json!({"stopped": true, "stopping": true, "message": "終了します"})));
+    }
+    if wants_page {
+        return Some(match bridge.phase() {
+            Phase::Ended => html(StatusCode::SERVICE_UNAVAILABLE, pages::failure(bridge.failure().as_ref(), &config::log_hint())),
+            _ if path == "/" || bridge.failure().is_some() => boot_page(bridge),
+            _ => html(StatusCode::OK, pages::starting()),
+        });
+    }
+    (!bridge.wait_started(CALL_WAIT)).then(|| json_error(StatusCode::SERVICE_UNAVAILABLE, "starting", "起動していません。アプリを開き直してください。"))
 }
 
 fn relay_blocking(shared: &Shared, parts: &axum::http::request::Parts, body: &[u8]) -> Response {
     let bridge = &shared.bridge;
     let path = parts.uri.path();
     let query = parts.uri.query().unwrap_or("");
-    let get = parts.method == Method::GET;
+    let get = parts.method == Method::GET || parts.method == Method::HEAD;
+    let wants_page = get && !path.contains("/api/") && !path.contains("/static/");
+    if let Some(reply) = before_start(shared, parts, wants_page) {
+        return reply;
+    }
     if get {
         if let Some(reply) = serve_static(bridge, path, query) {
             return reply;
         }
-    }
-    let wants_page = get && !path.starts_with("/api/") && !path.starts_with("/static/");
-    if bridge.phase() == Phase::Starting {
-        if path == "/api/health" {
-            return health_before_start();
-        }
-        let limit = if wants_page { PAGE_WAIT } else { CALL_WAIT };
-        if !bridge.wait_started(limit) && bridge.phase() == Phase::Starting {
-            return html(StatusCode::OK, pages::starting());
-        }
-    }
-    let down = |reason: &str| {
-        if wants_page {
-            let page =
-                pages::failure(bridge.failure().as_ref(), &bridge.python(), &bridge.stderr_tail(), &config::log_hint());
-            html(StatusCode::SERVICE_UNAVAILABLE, page)
-        } else {
-            json_error(StatusCode::SERVICE_UNAVAILABLE, "python_down", reason)
-        }
-    };
-    if bridge.phase() != Phase::Started {
-        return down("Python の処理が動いていません。アプリを開き直してください。");
     }
 
     let mut headers: Vec<(String, String)> = parts
@@ -268,21 +280,15 @@ fn relay_blocking(shared: &Shared, parts: &axum::http::request::Parts, body: &[u
         .filter_map(|(k, v)| Some((k.as_str().to_string(), v.to_str().ok()?.to_string())))
         .collect();
     if shared.via == Via::Window {
-        headers.retain(|(k, _)| !k.eq_ignore_ascii_case("host"));
+        // 窓からの要求は外枠の中だけのもの。宛先と合言葉は外枠が付ける(ブラウザ版には付けない ──
+        // 付けると、合言葉を持たない相手の要求まで通ってしまう)
+        headers.retain(|(k, _)| !k.eq_ignore_ascii_case("host") && !k.eq_ignore_ascii_case("x-tool-token"));
         headers.push(("Host".into(), parts.uri.host().unwrap_or("app.localhost").to_string()));
-        headers = bridge.with_token(headers);
+        headers.push(("X-Tool-Token".into(), bridge.token().into()));
     }
-    let method = parts.method.as_str();
-    let ours = features::answer(bridge, shared.via, method, path, query, &headers, body)
-        .or_else(|| features::before_python(bridge, shared.via, method, path, query, &mut headers, body));
-    let python = || -> Result<Reply, String> {
-        let mut reply = bridge.call(method, path, query, headers.clone(), body)?;
-        features::after_python(bridge, shared.via, method, path, query, &headers, body, &mut reply);
-        Ok(reply)
-    };
-    let reply = match ours.map_or_else(python, Ok) {
-        Ok(reply) => reply,
-        Err(reason) => return down(&reason),
+    let Some(reply) = features::answer(bridge, shared.via, parts.method.as_str(), path, query, &headers, body) else {
+        // 準備が済む前の統合画面は、待機画面
+        return boot_page(bridge);
     };
     if shared.via == Via::Window && wants_page && (300..400).contains(&reply.status) {
         // **画面の移り先(302 など)は、WebView が独自の宛先ではたどらない**
@@ -346,7 +352,9 @@ mod tests {
     async fn 準備中は身元だけ答え_画面には起動していますを出す() {
         let shell = Shell { kind: "browser", port: 5000, diagnostic: false };
         let bridge = Bridge::new(std::path::PathBuf::from("/nowhere"), "secret".into(), shell);
+        let failed = bridge.clone();
         let router = router(Shared::new(bridge, Via::Browser(5000)));
+        let again = router.clone();
         let ask = |path: &str| axum::http::Request::builder().uri(path).header("host", "127.0.0.1:5000").body(vec![]).unwrap();
         let reply = answer(router.clone(), ask("/api/health")).await;
         let v: serde_json::Value = serde_json::from_slice(reply.body()).unwrap();
@@ -355,5 +363,13 @@ mod tests {
         let page = answer(router, ask("/")).await;
         assert_eq!(page.status(), 200);
         assert!(String::from_utf8_lossy(page.body()).contains("起動しています"));
+        // 起動できなかったら、理由を答え、「このまま終了する」は合言葉のある画面からだけ
+        failed.fail(crate::bridge::Failure::new("config_error", "だめ", "直す"));
+        let reply = answer(again.clone(), ask("/api/health")).await;
+        let v: serde_json::Value = serde_json::from_slice(reply.body()).unwrap();
+        assert_eq!(v["startup_error"], "だめ\n直す");
+        assert_eq!(answer(again.clone(), ask("/details/api/lot")).await.status(), 503);
+        let stop = axum::http::Request::builder().method("POST").uri("/api/shutdown").header("host", "127.0.0.1:5000").body(vec![]).unwrap();
+        assert_eq!(answer(again, stop).await.status(), 401);
     }
 }

@@ -1,14 +1,13 @@
-# ブラウザ版の通し試験(Linux・Chromium)
+# Python なしの版の通し試験(Linux・Chromium)
 #
-# これまで手で流していた2つを、プッシュのたびに流す(統合 1.2.69・構造点検の改善案1)。
-# 画面の JS には単体の試験が無いので、画面の壊れ(打ちかけが消える・スクロールが戻る・
-# 終了の確かめが出ない など)はここで捕まえる。
-#
-#   tools/smoke_shell.py     起動から停止までを本物の経路で(外枠 → bridge.py → 3つの iframe → 停止)
+#   cargo test               業務の処理・起動・停止(Python の版が出した見本との照合を含む)
+#   tools/rust_routes.py     前の版(既定ブランチ。Python)と、答え・ログ・書いたファイルを並べて比べる
+#   tools/smoke_shell.py     起動から停止までを本物の経路で
 #   tools/e2e_scenarios.py   3機能を実ブラウザで通す(放置・複数タブ・印刷・マスタ・取り込み など)
+#   tools/carry.js           前の版で作ったデータを、この版がそのまま使えるか
 #
-# Windows のデスクトップ版の確かめは desktop-windows.yml のほう。
-name: ブラウザ版の通し試験(Linux)
+# Windows の確かめと zip は desktop-windows.yml のほう
+name: Python なしの版の通し試験(Linux)
 
 on:
   push:
@@ -18,17 +17,20 @@ env:
   PYTHONIOENCODING: utf-8
 
 jobs:
-  # 外枠(exe と同じ中身で、窓だけを持たない coil-headless)。窓の部品(WebKitGTK)は要らない
   rust:
-    name: 外枠と中身の試験・大きい照合
+    name: 中身の試験(${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: この版, ref: "", artifact: coil-headless-linux }
+          - { name: 前の版の外枠, ref: before, artifact: coil-headless-before }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - run: python -m pip install -r requirements.txt
+          ref: ${{ matrix.ref && github.event.repository.default_branch || '' }}
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -38,24 +40,20 @@ jobs:
         run: cargo build -p coil-core
       - uses: actions/upload-artifact@v4
         with:
-          name: coil-headless-linux
+          name: ${{ matrix.artifact }}
           path: src-tauri/target/debug/coil-headless
           retention-days: 3
           if-no-files-found: error
       - name: 中身の試験
+        if: matrix.ref == ''
         working-directory: src-tauri
         run: cargo test -p coil-core -p coil-biz --no-fail-fast
+      - name: 起動ファイル・文書・一式の試験
+        if: (success() || failure()) && matrix.ref == ''
+        run: python3 -m unittest discover -s tests
 
-      # Rust の業務の処理が Python と同じ答えを出すか、乱数の入力をたくさん足して比べる(見本はその場で作る)
-      - name: Python と Rust の答えの大きい照合
-        if: success() || failure()
-        run: |
-          python tools/rust_golden.py --many --out "$RUNNER_TEMP/golden"
-          cd src-tauri && COIL_GOLDEN_DIR="$RUNNER_TEMP/golden" cargo test -p coil-biz -- --nocapture
-
-  # Rust に切り替えた画面の道が、Python に戻した形と同じ答え・同じログか。画面だけ Python に戻した、混ざった形でも
   routes:
-    name: 並べ比べ(${{ matrix.name }})
+    name: 前の版と比べる(${{ matrix.name }})
     needs: rust
     if: success() || failure()
     runs-on: ubuntu-latest
@@ -64,47 +62,47 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: 全部, args: "" }
-          - { name: ペ1 だけ Rust, args: "--only ペ1 --keep ペ3" }
-          - { name: 資と明5, args: "--only 資 --keep 明5" }
-          - { name: 統2とほか, args: '--only 統2 --keep "資2,明2,ペ3"' }
-          - { name: 資と統2, args: "--only 資 --keep 統2" }
+          - { name: 並べ比べ 全部, run: "python tools/rust_routes.py --before before" }
+          - { name: 並べ比べ 資材計算, run: "python tools/rust_routes.py --before before --only 資" }
+          - { name: 引き継ぎ, run: "bash tools/carry_linux.sh" }
+          - { name: 引き継ぎ Store の Python だった PC, run: "bash tools/carry_linux.sh --store" }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: before
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install -r before/requirements.txt
       - uses: actions/download-artifact@v4
         with:
           name: coil-headless-linux
           path: src-tauri/target/debug
-      - run: chmod +x src-tauri/target/debug/coil-headless
-      - run: python tools/rust_routes.py ${{ matrix.args }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: coil-headless-before
+          path: before/src-tauri/target/debug
+      - run: chmod +x src-tauri/target/debug/coil-headless before/src-tauri/target/debug/coil-headless
+      - run: ${{ matrix.run }}
 
   e2e:
-    name: 通し試験(${{ matrix.name }})
+    name: 通し試験
     needs: rust
     if: success() || failure()
     runs-on: ubuntu-latest
     # 通し試験は放置の場面を含むので 45 分ほどかかる
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: Rust, args: "", shots: rust }
-          - { name: Python に戻した形, args: "--python all", shots: python }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Python の部品と Chromium を入れる
+      - name: Chromium と日本語の字を入れる(字が無いと豆腐になり、幅を測る確かめがずれる)
         run: |
-          python -m pip install -r requirements.txt playwright
+          python -m pip install playwright
           python -m playwright install --with-deps chromium
-          # 日本語の字(手元で流していたときと同じ IPA ゴシック)。無いと豆腐になり、幅を測る確かめがずれる
           sudo apt-get install -y fonts-ipafont-gothic
       - uses: actions/download-artifact@v4
         with:
@@ -115,13 +113,10 @@ jobs:
         run: python tools/smoke_shell.py
       - name: 3機能の通し試験(e2e_scenarios)
         if: success() || failure()
-        run: python tools/e2e_scenarios.py --shots e2e-shots ${{ matrix.args }}
-
-      # 画面の写真は落ちたときだけ残す(調べ物用。通ったときに出すと、Actions で exe と取り違えやすい。
-      # exe は「デスクトップ版(Windows)」の CoilPackingTools-windows)
+        run: python tools/e2e_scenarios.py --shots e2e-shots
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: e2e-shots-${{ matrix.shots }}
+          name: e2e-shots
           path: e2e-shots
           if-no-files-found: ignore

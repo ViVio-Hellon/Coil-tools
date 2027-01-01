@@ -566,6 +566,22 @@ fn wait_gone(s: &Seen, limit: Duration) -> bool {
     }
 }
 
+/// 動いている側の返事を待つ。**返事を書いてすぐ終わることがある**ので、居なくなってからもう一度読む
+fn await_reply(limit: Duration, alive: impl Fn() -> bool, read: impl Fn() -> Option<Value>) -> Option<Value> {
+    let end = SystemTime::now() + limit;
+    while SystemTime::now() < end {
+        let here = alive();
+        if let Some(reply) = read() {
+            return Some(reply);
+        }
+        if !here {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    None
+}
+
 /// `--stop`。(標準出力の1行, 終了コード 0 = 止めた / 3 = 止めなかった / 1 = 止められない)
 pub fn stop(force: bool) -> (String, i32) {
     let end = SystemTime::now() + Duration::from_secs(5);
@@ -586,12 +602,8 @@ pub fn stop(force: bool) -> (String, i32) {
     if !write_json(&request_file(), &json!({"id": id, "force": force, "nonce": s.nonce})) {
         return (format!("停止の頼みを書けませんでした({})", config::runtime_dir().display()), 1);
     }
-    let end = SystemTime::now() + Duration::from_secs(20);
-    let mut reply = None;
-    while reply.is_none() && SystemTime::now() < end && process::started(s.pid.unwrap_or(0)) == Some(s.started) {
-        reply = read_json(&reply_file()).filter(|r| r["id"].as_str() == Some(id.as_str()));
-        std::thread::sleep(Duration::from_millis(100));
-    }
+    let alive = || process::started(s.pid.unwrap_or(0)) == Some(s.started);
+    let reply = await_reply(Duration::from_secs(20), alive, || read_json(&reply_file()).filter(|r| r["id"].as_str() == Some(id.as_str())));
     let _ = std::fs::remove_file(request_file());
     if let Some(r) = &reply {
         let _ = std::fs::remove_file(reply_file());
@@ -614,12 +626,12 @@ pub fn stop(force: bool) -> (String, i32) {
             );
         }
     }
+    if !alive() {
+        return (format!("{label}を終了しました"), 0);
+    }
     // 管理者以外停止モード中は、控えを残せたと確かめられないまま落とさない
     if s.admin_stop && reply.is_none() {
         return (format!("{label}が答えず、打ちかけの控えを残せたか確かめられないので止めませんでした"), 1);
-    }
-    if process::started(s.pid.unwrap_or(0)) != Some(s.started) {
-        return (format!("{label}を終了しました"), 0);
     }
     if process::kill(s.pid.unwrap_or(0)) && wait_gone(&s, Duration::from_secs(10)) {
         logs::info(&format!("{label}が答えないので強制終了しました(pid {:?})", s.pid));
@@ -634,6 +646,20 @@ mod tests {
 
     fn at(state: &str, mode: &str) -> Seen {
         Seen { state: state.into(), mode: mode.into(), pid: Some(7), url: "http://127.0.0.1:5000/".into(), ..Seen::default() }
+    }
+
+    #[test]
+    fn 返事を書いてすぐ終わっても_その返事を読む() {
+        let looked = std::cell::Cell::new(0);
+        // 1回目に読んだあと、待っている間に「返事を書いて終わった」
+        let read = || {
+            looked.set(looked.get() + 1);
+            (looked.get() > 1).then(|| json!({"code": 0}))
+        };
+        assert_eq!(await_reply(Duration::from_secs(5), || looked.get() == 0, read), Some(json!({"code": 0})));
+        let at = std::time::Instant::now();
+        assert_eq!(await_reply(Duration::from_secs(5), || false, || None), None);
+        assert!(at.elapsed() < Duration::from_secs(2));
     }
 
     #[test]

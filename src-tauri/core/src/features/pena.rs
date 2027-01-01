@@ -14,7 +14,7 @@ use coil_biz::pena::{html_escape, master_admin};
 use coil_biz::pynum::{digit, strip};
 use serde_json::{json, Map, Value};
 
-use super::{details_import, details_settings, html_reply, json_reply, material, ours, shell, Reply, Req};
+use super::{details_import, details_settings, html_reply, json_reply, material, shell, Reply, Req};
 use crate::bridge::Bridge;
 
 const LOG: &str = "modules.packing_pena_label.server";
@@ -64,20 +64,14 @@ impl Outside for Owner {
         self.ask("pena.dist_build", &json!({"out": of("out"), "withSettings": body.get("withSettings").unwrap_or(&json!(true)), "force": of("force"), "zip": of("zip")}))
     }
     fn stop(&self) -> bool {
-        if self.0.upgrade().and_then(|b| b.facts()).is_some_and(|f| shell::here(&f)) {
-            log::info(LOG, "停止要求を受け付けました。サーバーを停止します。");
-            shell::stop_from_module();
-            return true;
-        }
-        self.ask("pena.stop", &json!({})).is_ok_and(|v| v["ok"] == true)
+        log::info(LOG, "停止要求を受け付けました。サーバーを停止します。");
+        shell::stop_from_module();
+        true
     }
 }
 
 pub fn password_ok(bridge: &Arc<Bridge>, facts: &Value, given: &str) -> bool {
-    if ours(facts, "明5") {
-        return details_settings::details(bridge, facts).verify(given);
-    }
-    matches!(bridge.ask_owner("pena.password", &json!({"password": given})), Ok(v) if v["ok"] == true)
+    details_settings::details(bridge, facts).verify(given)
 }
 
 fn open(bridge: &Arc<Bridge>, facts: &Value) -> Result<Pena, String> {
@@ -99,11 +93,7 @@ fn open(bridge: &Arc<Bridge>, facts: &Value) -> Result<Pena, String> {
     let lots = move || {
         let bridge = owner.upgrade().ok_or("止まるところです")?;
         let facts = bridge.facts().ok_or("起動しています")?;
-        let (first, second) = if ours(&facts, "資4") { material::results(&bridge, &facts) } else {
-            let said = bridge.ask_owner("pena.results", &json!({}))?;
-            let place = |v: &Value| (text(&v[0]).into(), text(&v[1]));
-            (place(&said["first"]), said["second"].is_array().then(|| place(&said["second"])))
-        };
+        let (first, second) = material::results(&bridge, &facts);
         Ok((details_import::sources(&facts), Results { first, second, keep: KEEP }))
     };
     Pena::open(place, site, Box::new(Owner(Arc::downgrade(bridge))), Box::new(lots))
@@ -118,6 +108,13 @@ fn pena(bridge: &Arc<Bridge>, facts: &Value) -> Result<Arc<Pena>, String> {
     let new = Arc::new(open(bridge, facts)?);
     *held = Some(new.clone());
     Ok(new)
+}
+
+/// 終わるとき、状態DB を閉じる
+pub fn close() {
+    if let Some(p) = HELD.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        p.wf.store.close();
+    }
 }
 
 /// 起動のとき: 配布設定を読み、編集履歴の仕掛けを入れ、資材マスタを一度読んでおく。終わったら Python に知らせる
@@ -139,7 +136,7 @@ pub fn boot(bridge: &Weak<Bridge>) {
             }
             Err(why) => log::warn(LOG, &format!("ペナラベルの準備ができませんでした: {why}")),
         }
-        let _ = bridge.ask_owner("done", &json!({"what": "pena.boot"}));
+        bridge.mark_done("pena.boot");
     });
 }
 
@@ -189,11 +186,7 @@ pub fn api(req: &Req) -> Reply {
 
 /// 止める前の関門(処理中 → 開いている画面に確かめる)。どの機能の停止口も同じ
 fn stop_refused(req: &Req, body: &Map<String, Value>) -> Option<Reply> {
-    if shell::here(&req.facts) {
-        return shell::gate(req, body);
-    }
-    let said = req.bridge.ask_owner("shell.refusal", &json!({"body": body, "path": req.path})).unwrap_or_default();
-    said["status"].as_u64().map(|status| json_reply(status as u16, &said["body"]))
+    shell::gate(req, body)
 }
 
 /// 口でない道への POST

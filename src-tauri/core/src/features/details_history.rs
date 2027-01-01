@@ -43,10 +43,7 @@ pub fn place(facts: &Value) -> Place {
 
 // ------------------------------------------------------------------ 送る
 fn mark(bridge: &Bridge) -> impl Fn(&[(String, i64)]) -> Result<(), String> + '_ {
-    |rows| match bridge.facts().filter(|f| super::ours(f, "明4")) {
-        Some(facts) => details_work::mark_sent(&facts, rows),
-        None => bridge.ask_owner("details.history_sent", &json!({"rows": rows})).map(|_| ()),
-    }
+    |rows| details_work::mark_sent(&*bridge.facts().ok_or("起動しています")?, rows)
 }
 
 fn send_with(bridge: &Bridge, facts: &Value) -> Sent {

@@ -1,7 +1,10 @@
-# コイル梱包ツール (Python / Web版)
+# コイル梱包ツール (Rust 版・Python なし)
 
-アルミコイルの梱包で使う3つの Python Web ツールを、**1つの Flask サーバ・
-1つのブラウザ画面(タブ)** で使えるようにしたもの。
+アルミコイルの梱包で使う3つのツールを、**1つの exe・1つの画面(タブ)** で使えるようにしたもの。
+
+> **この版(2.0.0・ブランチ `rust-only`)に Python は要りません。** 前の版(1.4.x)と、画面・計算・帳票・保存先・データの形は同じです。
+> 機能の README や `docs/` には、もとにした Python の関数名・ファイル名がそのまま書いてあります(どこから移したかの記録)。
+> この版での置き場所は `src-tauri/biz/src`(業務の処理)と `src-tauri/core/src`(画面と起動)です。
 
 | タブ | 機能 | 移植元 | 版 |
 |---|---|---|---|
@@ -45,7 +48,7 @@ DB処理・帳票は移植元のまま、それぞれ独立して動きます。
 | [`docs/Rust移行台帳.md`](docs/Rust移行台帳.md) | 何をどの順で Rust へ移すか |
 | [`docs/数の丸め点検.md`](docs/数の丸め点検.md) | 3機能の丸め・切り捨ての点検の記録 |
 | [`docs/変更履歴.md`](docs/変更履歴.md) | 統合ツールの変更履歴と版の決まり |
-| [`docs/4M変化点_VBA移行対応.md`](docs/4M変化点_VBA移行対応.md) | VBA から Python への移行の 4M変化点への対応(統合 1.2.31〜1.4.6。変更前・後・紙への影響・記録・切り替えの確認) |
+| [`docs/4M変化点_VBA移行対応.md`](docs/4M変化点_VBA移行対応.md) | VBA から Python への移行の 4M変化点への対応(統合 1.2.31〜2.0.0。変更前・後・紙への影響・記録・切り替えの確認) |
 | `templates/manual/*.html` | ツール上の説明書(上の帯の「説明書」。現場向けの写真つき) |
 
 ### 梱包明細(`modules/packing_details/`)
@@ -110,18 +113,15 @@ DB処理・帳票は移植元のまま、それぞれ独立して動きます。
 
 ## 必要環境
 
-- Python 3.9 以上、`pip install -r requirements.txt`(実際に使うのは Flask だけ。
-  exe に Python は入っていないので、PCに入っている Python を使う)
-- デスクトップ版は Windows 11(WebView2 が入っている)
-- ラインPCには追加ライブラリを入れられない前提のまま。取り込み元の読み書きは標準ライブラリ
-  (`sqlite3`)。ペナラベルの Access(.accdb)は `cscript.exe` + VBScript + ADODB + ACE 経由
+- Windows 11(WebView2 が入っている)。**Python も追加のライブラリも要りません**
+- ペナラベルの Access(.accdb)は、今までどおり `cscript.exe` → VBScript → ADODB → ACE で読みます
   (`modules/packing_pena_label/app/repositories/vbs/`)
 - フロントエンドにビルド工程(npm / webpack)は持ち込んでいません
 
 ## 画面の作り
 
 ```
-上の帯   コイル梱包ツール VER1.4.6 [梱包明細] [ペナラベル] [資材計算]   画面の色[自動|ライト|ダーク] 説明書 ログ 管理者停止 接続OK [終了]
+上の帯   コイル梱包ツール VER2.0.0 [梱包明細] [ペナラベル] [資材計算]   画面の色[自動|ライト|ダーク] 説明書 ログ 管理者停止 接続OK [終了]
 中身     見せているタブの機能の画面(iframe)。ほかのタブは隠しているだけで消えない
 ```
 
@@ -137,45 +137,21 @@ DB処理・帳票は移植元のまま、それぞれ独立して動きます。
 ```
 Start.vbs / start.bat / stop.bat   利用者の入口(CP932・CRLF。exe を呼ぶだけ)
 launcher_check.bat / launcher_stop.bat   ランチャーの入口(同上)
-start_app.py / run.py               Python側の起動開始点(どちらも同じ)
-app.py                              統合 Flask アプリの組み立て(タブ・3機能の登録)
-launch_guard.py                     多重起動の判定・起動の順番待ち・デスクトップ版とのすみ分け
-bridge.py                           Python の入口(exe の子。窓もブラウザ版も。標準入出力で Flask を呼ぶ。待ち受けない)
-src-tauri/                          外枠(Rust。窓は src/、中身は core/)。配らない(作った exe だけを配る)
-.github/workflows/desktop-windows.yml   Windows で試験して exe を作る(GitHub Actions)
-.github/workflows/e2e-linux.yml        ブラウザ版の通し試験(smoke_shell・e2e_scenarios)を Linux の Chromium で(GitHub Actions)
-boot_server.py / server.py          起動待機画面 → 本体への引き継ぎ
-process_manager.py                  1.2.83 以前のブラウザ版を止める
-config/app.json                     統合アプリのID・表示名・版・ポート
-common/                             3機能で共有する入れ物
-  app_config.py  modes.py           統合アプリの固有値
-  logging_utils.py                  ログ(3機能で1つのファイル、日付で切る)
-  idle_exit.py                      自動終了の見張り(プロセスに1つ)
-  security.py                       Host 検証・同一オリジン・トークン・応答ヘッダ
-  sqlite_toolkit.py  boot_screen.py 梱包明細・資材計算で同一だったもの
-templates/base.html  index.html     統合画面の外枠とタブ
-static/css/shell.css  js/shell.js   外枠だけの CSS / JS(心拍・タブ・終了)
-static/js/desktop.js                デスクトップ版だけで差し込む(別窓・アプリの外のリンク・窓を閉じる)
-templates/manual/  static/manual/   操作説明書(4冊の HTML と写真。common/manual.py が /manual/ で出す)
-modules/
-  packing_details/                  梱包明細   (meisai/ + app/ + config/ + docs/ + tests/)
-  packing_pena_label/               ペナラベル (app/ + server.py〈Flask への取り次ぎ〉+ data/ + assets/ + tests/)
-  packing_material_calculation/     資材計算   (coil_tool/ + app/ + config/ + docs/ + tests/)
-tests/                              統合の試験(タブ・入口・トークン・心拍・停止・起動ファイル)
-tools/smoke_shell.py                起動から停止までの通し(Actions の Linux でも流す)
-tools/e2e_scenarios.py              3機能を現場と同じように使う通し(一連の流れ・交互・放置。Actions の Linux でも流す)
+src-tauri/src/                      窓(Tauri・WebView2)
+src-tauri/core/                     起動・停止・通知・振り分け・待ち受け・画面の組み立て
+  places.rs  owner.rs               置き場所・設定の決め方 / 共通の部品の持ち主
+  boot.rs  old_version.rs           起動の流れ / 1.2.83 以前・統合前の単体版が動いていないか
+  features/                         画面とボタンの道(shell・details_*・pena・material)
+  dist_folder.rs  trial.rs          配布用フォルダを作る / 「試しに起動.bat」
+src-tauri/biz/                      業務の処理(取り込み・計算・帳票・SQLite・Access・ログ)と、その試験・見本
+config/app.json  places.json        統合アプリのID・表示名・版 / 既定の置き場所
+templates/  static/                 統合画面・説明書(HTML・CSS・JS・写真)
+modules/<機能>/                     各機能の画面(templates・static)・設定・帳票の部品・文書
 contract/                           連携契約 v1 の確認(原本の写し。直さない)
-tools/check_windows.py              ランチャーの手順・試しに起動.bat の確かめ(Actions の Windows)
-tools/trial/  tools/make_trial.py   「試しに起動.bat」の一式
-tools/desktop_e2e.py                デスクトップ版の窓を操作する通し(開発機の Linux。手動)
-tools/make_manual_shots.py          操作説明書の写真を撮る(試験用のデータで本物の画面を撮り、丸数字を描き込む)
-scripts/make_dist.py                配布用フォルダを作る(デスクトップ版の exe も入れる)
+scripts/make_dist.bat               配布用フォルダを作る(exe の --make-dist を呼ぶ)
 scripts/make_shortcuts.vbs          配った先で押すと、ブラウザ版・デスクトップ版のショートカットを作る
-scripts/desktop_smoke.py            exe を起動して、画面が届く・待ち受けない・止めたら Python も終わるを確かめる
-docs/統合設計.md                    調査・比較・採用した実装・影響・テスト
-docs/仕掛ファイルの仕様.md          仕掛ファイルの置き場所(第1パス・第2パス)・LS4LOT の2つの形式・列の関係
-docs/4M変化点_VBA移行対応.md       VBA から Python への移行の 4M変化点への対応(統合 1.2.31〜1.4.6)
-docs/デスクトップ版.md              デスクトップ版の作り・動きの約束・作り方・確かめたこと
+tests/  tools/  scripts/*.py        開発機と Actions だけで使う試験の道具(Python。**配らない・現場では要らない**)
+.github/workflows/                  Windows・Linux の試験と zip 作り(GitHub Actions)
 ```
 
 ## ランチャーから使う(業務ツール統合ランチャー)
@@ -202,20 +178,13 @@ docs/デスクトップ版.md              デスクトップ版の作り・動�
 | 統合アプリのロック・**ログ(3機能ぶん1つ)** | `%LOCALAPPDATA%\CoilPackingTools\runtime\` `…\logs\coilpacking\coilpacking_<PC名>_YYYYMMDD.log`(出力パスは上の帯の「ログ」で変えられる。変えたら `<出力パス>\coilpacking\`) |
 | **エラーの記録**(1件1ファイル。なぜなぜ分析用) | ログの置き場所の `incidents\coilpacking_なぜなぜ_<PC名>_E<日付>-<時刻>-<記号>.md` |
 | 統合アプリの設定(ログの出力先・残す日数・画面の色) | `%LOCALAPPDATA%\CoilPackingTools\data\settings.json` |
-| Python のキャッシュ(`__pycache__`。アプリのフォルダには作らない) | `%LOCALAPPDATA%\CoilPackingTools\pycache\` |
 | 配布設定(各機能の設定画面で書き出す) | アプリ直下 `配布設定\<機能>\` |
 | 配布設定(共通: ログの出力先・残す日数。上の帯の「ログ」で書き出す) | アプリ直下 `配布設定\common\` |
 | CSV などの書き出し先 | アプリ直下 `export\<機能>\` |
 
-**Microsoft Store から入れた Python のときは、`%LOCALAPPDATA%` の下は別の場所にあります。**
-Store の Python は、`%LOCALAPPDATA%` の下に作るファイルを自分だけの場所
-`%LOCALAPPDATA%\Packages\PythonSoftwareFoundation.Python.3.12_…\LocalCache\Local\`(版ごとに別)
-に置き換えて置きます。ツールの中からは今までどおり見えますが、エクスプローラーで上の表の場所を
-開いても見つかりません。**画面に出る場所(各機能の設定画面の「保存先」・上の帯の「ログ」・起動できない
-ときの画面)は、統合 1.2.2 から実際に置かれている場所を出します。**
-Python を 3.12 から 3.13 に上げるなど **Store の Python の版を変えると、置き場所も変わります**
-(手元DBは取り込み直すので困りませんが、このPCに保存した設定は前の版の場所に残ります。
-配布設定で配った値は、起動したときに入れ直されます)。
+**前の版を Microsoft Store の Python で動かしていた PC**では、前の版のデータだけが別の場所
+(`%LOCALAPPDATA%\Packages\PythonSoftwareFoundation.Python.3.…\LocalCache\Local\`)にあります。
+この版は、初めての起動でそれを上の表の場所へ**写して**から使います。元は消さないので、前の版へ戻しても前のデータで動きます。
 
 共有フォルダの設定(梱包明細の右上の文字・管理者パスワード、梱包資材マスタ、仕掛台帳)は
 各機能の移植元のとおりです。
@@ -275,7 +244,7 @@ Python を 3.12 から 3.13 に上げるなど **Store の Python の版を変�
 
 | | 版 | 出どころ |
 |---|---|---|
-| コイル梱包ツール(統合ツール) | 1.4.6 | `config/app.json`(デスクトップ版の `src-tauri/tauri.conf.json`・`Cargo.toml` もそろえる) |
+| コイル梱包ツール(統合ツール) | 2.0.0 | `config/app.json`(デスクトップ版の `src-tauri/tauri.conf.json`・`Cargo.toml` もそろえる) |
 | 梱包明細 | 0.13.50 | `modules/packing_details/config/app.json` |
 | ペナラベル | 1.5.63 | `modules/packing_pena_label/app/config.py` の `APP_VERSION` |
 | 資材計算 | 0.2.43 | `modules/packing_material_calculation/config/app.json` |
@@ -307,36 +276,24 @@ Python を 3.12 から 3.13 に上げるなど **Store の Python の版を変�
 
 **文字・罫線・バー・目盛りは、すべて紙の端から 5mm 以上内側に置きます**(プリンターは紙の縁
 約 4mm に刷れないため)。距離は印刷ダイアログの余白ではなく紙の中で取っているので、ダイアログが
-「デフォルト」でも「余白なし」でも同じ位置に刷れます。紙面を直したときは、開発用の PC で
-次を流して確かめてください(PyMuPDF と Playwright が要ります。現場の PC には要りません)。
-
-```
-python tools/print_edge_check.py
-```
+「デフォルト」でも「余白なし」でも同じ位置に刷れます。紙面の HTML と CSS は前の版と1字ずつ比べて同じことを
+確かめています(`tools/rust_routes.py`)。紙の端からの距離の測定は、前の版のブランチの `tools/print_edge_check.py` にあります。
 
 ## テスト
 
+Python は試験の道具を動かすためだけに使います(開発機と Actions。追加は playwright だけ)。
+
 ```
-python -m unittest discover -s modules/packing_details/tests -t .        # 梱包明細   488
-python -m unittest discover -s modules/packing_pena_label/tests -t .     # ペナラベル 605
-python -m pytest modules/packing_material_calculation/tests              # 資材計算   442
-python -m pytest tests                                                   # 統合       289
-python tools/smoke_shell.py                                              # 通し(配布前に一度)
-python tools/e2e_scenarios.py                                           # 3機能の一連の流れ・印刷する・交互・保存先・マスタ管理・後追い・配色・説明書・放置(約20分。--quick で約9分)
-python tools/print_edge_check.py                                         # 印刷の端 5mm(紙面を直したら)
-cd src-tauri && cargo test                                               # デスクトップ版の外枠(Rust)
-python tools/desktop_e2e.py --exe src-tauri/target/debug/CoilPackingTools   # デスクトップ版の窓の通し(Linux)
+cd src-tauri && cargo test --workspace                                   # 業務の処理・起動・停止(見本との照合を含む)
+python -m unittest discover -s tests                                     # 起動ファイル・文書・配る一式
+python tools/smoke_shell.py                                              # 起動から停止までの通し
+python tools/e2e_scenarios.py                                            # 3機能を現場と同じように使う通し
+python tools/desktop_e2e.py --exe src-tauri/target/debug/CoilPackingTools # 窓の通し
+python tools/rust_routes.py --before <前の版のフォルダ>                   # 前の版(Python)と、答え・ログ・書いたファイルを並べて比べる
+node tools/carry.js seed|check …                                         # 前の版で作ったデータを、この版がそのまま使えるか(Python なし)
 ```
 
-Windows では GitHub Actions の「デスクトップ版(Windows)」が、上の Python の試験4つ・Rust の試験・
-exe の作成・exe を起動しての確認(`scripts/desktop_smoke.py`)を push のたびに流します。
-Linux では「ブラウザ版の通し試験(Linux)」が、`tools/smoke_shell.py` と `tools/e2e_scenarios.py` を
-実ブラウザ(Chromium)で push のたびに流します(統合 1.2.69。それまでは手で流していた)。
-
-3機能の試験は移植元のものを(import パスだけ直して)そのまま流しています。
-そのうち画面・API を叩く試験は、統合の試験(`tests/test_modules_mounted.py`)が
-**統合アプリに入口とトークン付きで載せた形**でもう一度流します(`tools/pytest_mounted.py`)。
-統合前後の件数と結果は `docs/統合設計.md` §6。
+Actions の「Python なしの版(Windows)」は、**Python を取り除いた Windows** でも、起動・画面の操作・連携契約・データの引き継ぎを通します。
 
 ## 操作説明書
 
@@ -351,14 +308,14 @@ Linux では「ブラウザ版の通し試験(Linux)」が、`tools/smoke_shell.
 | 資材計算 | 計算 → チェックリスト → 発注票、取り込み、マスタ管理、ラインと担当者 |
 
 - どの冊にも、いま動いている版(統合ツールとそのツール)が出ます。写真を撮った版と違えば断り書きが出ます
-- 写真は `python tools/make_manual_shots.py` が試験用のデータで本物の画面を撮ります(手で切り抜かない)。
+- 写真は `tools/make_manual_shots.py` が試験用のデータで本物の画面を撮ります(手で切り抜かない)。
   **画面を変えたら撮り直します**(`--only details` などで1冊ぶんだけも撮れます)
 - 試験: `tests/test_manual.py`(4冊が開く・版・写真がそろう・使っていない写真が無い)、
   `tools/e2e_scenarios.py --only manual`(実ブラウザで開く・別の窓・ダウンロードにならない)
 
 ## 配布
 
-`python scripts\make_dist.py`(またはペナラベルの設定画面の「配布用フォルダを作る」)で、
+`scripts\make_dist.bat`(またはペナラベルの設定画面の「配布用フォルダを作る」)で、
 配るものだけを新しいフォルダへ写します(tests・tools・手元DBの写し・ログは入りません)。
 フォルダの名前は **`機側用統合_VER<統合ツールの版>`**(例 `機側用統合_VER1.2.48`。アプリの隣に作ります。`--out` で場所を変えられます)。
 **一式はその中の `機側ツール` フォルダ**に入ります(統合 1.2.66。版は親の名前にだけ入れる)。配った先では `機側ツール` を決まった場所に置き、
@@ -366,7 +323,7 @@ Linux では「ブラウザ版の通し試験(Linux)」が、`tools/smoke_shell.
 配った先では `コイル梱包ツール.exe` か `Start.vbs` を押すだけです。**exe が無いと作れません**(どの入口も exe を呼ぶため)。
 
 **ショートカット**: 配った先の PC で `scripts\make_shortcuts.vbs` をダブルクリックすると、ツールのフォルダ
-(`scripts` の1つ上)に次の2つができます。Windows の機能だけで動くので、Python や追加のライブラリは要りません。
+(`scripts` の1つ上)に次の2つができます。Windows の機能だけで動きます。
 
 | ショートカット | 指す先 |
 |---|---|

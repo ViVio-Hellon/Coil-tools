@@ -290,6 +290,29 @@ impl RemoteStop {
         }
         Ok(None)
     }
+    /// 起動してよいか。止めるなら理由の文。お願いを出した PC は止めない(そこで確かめて解除する)。
+    /// **読めないときは止めない**(共有に届かないだけで、全員が起動できなくなるのを避ける)
+    pub fn startup_block(&self, show_sec: u64) -> Option<String> {
+        if !self.reachable() {
+            return None;
+        }
+        let req = match self.read_request(true) {
+            Ok(req) => req?,
+            Err(why) => {
+                log::warn(LOG, &format!("管理者以外停止のお願いを確かめられないまま起動します: {why}"));
+                return None;
+            }
+        };
+        let told = describe(&req);
+        if same(&self.me.pc, &or(&req, "by_pc", "")) {
+            log::info(LOG, &format!("管理者以外停止のお願いが出ていますが、お願いを出した PC なので起動します: {told}"));
+            return None;
+        }
+        log::warn(LOG, &format!("管理者以外停止モード中のため起動しません: {told}"));
+        Some(format!("管理者が更新のためコイル梱包ツールを止めています(管理者以外停止モード)。更新が終わるまで起動できません。\n{told}\n\
+                      この画面は {show_sec}秒後に閉じます。しばらくしてから起動し直してください。\n\
+                      (管理者へ: お願いを出した PC で解除できないときは、{} を別の名前に変えると解除できます)", self.request_path().display()))
+    }
     /// お願いを書いてからの秒数を、共有フォルダの時計で
     fn shared_age(&self) -> Option<f64> {
         let written = std::fs::metadata(self.request_path()).and_then(|m| m.modified()).ok()?;

@@ -14,7 +14,8 @@ use serde_json::{json, Value as J};
 fn master() -> Connection {
     let conn = Connection::open_in_memory().unwrap();
     let base = repo().join("modules/packing_material_calculation");
-    for name in ["coil_tool/schema.sql", "tests/data/照合データ.sql", "tests/data/照合_包装仕様マスタ.sql",
+    conn.execute_batch(&std::fs::read_to_string(repo().join("src-tauri/biz/src/material/schema.sql")).unwrap()).unwrap();
+    for name in ["tests/data/照合データ.sql", "tests/data/照合_包装仕様マスタ.sql",
                  "tests/data/照合データ_書き出しから.sql"] {
         conn.execute_batch(&std::fs::read_to_string(base.join(name)).unwrap()).unwrap();
     }

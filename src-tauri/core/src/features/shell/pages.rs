@@ -11,7 +11,7 @@ use minijinja::{context, Environment};
 use serde_json::{json, Map, Value};
 
 use super::{held, importing, mono, shell, stop_soon, Shell, APP};
-use crate::features::{details_page, details_screen, guard, html, html_reply, json_reply, manual, material, ours, redirect, refuse, static_url, text_of, theme, Guard, Reply, Req};
+use crate::features::{details_page, details_screen, guard, html, html_reply, json_reply, manual, material, redirect, refuse, static_url, text_of, theme, Guard, Reply, Req};
 
 /// 画面を開いてよい(準備が済んだか、「待たずに使い始める」)。まだなら待機画面を Python が出す
 pub fn can_open(req: &Req) -> bool {
@@ -76,7 +76,7 @@ pub fn health(req: &Req) -> Reply {
         out.insert(k.into(), v);
     }
     if key == "health" {
-        out.insert("importing".into(), json!(importing(req.bridge, &req.facts)));
+        out.insert("importing".into(), json!(importing()));
     }
     json_reply(200, &Value::Object(out))
 }
@@ -145,21 +145,6 @@ pub fn material_alive(req: &Req) -> Reply {
     material_signal(&shell(req.bridge, &req.facts), &req.body());
     json_reply(200, &json!({"ok": true, "own": material::alive(req)}))
 }
-/// 画面の持ち主を Python に戻してあるとき: Python の答えを見て、見張りにだけ知らせる
-pub fn after_python(req: &Req, reply: &mut Reply) {
-    let (details, body) = (req.path == "/details/api/alive", req.json());
-    if !req.post || reply.status != 200 || ours(&req.facts, if details { "明4" } else { "資2" }) || !(details || req.path == "/material/api/alive") {
-        return;
-    }
-    let s = shell(req.bridge, &req.facts);
-    if !details {
-        return material_signal(&s, &body);
-    }
-    let Ok(mut said) = serde_json::from_slice::<Value>(&reply.body) else { return };
-    said["watching"] = json!(details_signal(&s, &body, said["holds"] != false));
-    reply.body = pyjson::jsonify(&said).into_bytes();
-}
-
 // ------------------------------------------------------------------ 終わる
 fn token(req: &Req) -> Option<Reply> {
     (!req.token_ok()).then(|| refuse(403, "bad_token", "この画面を開き直してください"))

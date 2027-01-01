@@ -1,16 +1,21 @@
 //! アプリの置き場所・固有値(config/app.json)・この端末のローカル領域。
-//! 決め方は Python の `common/app_config.py` と同じ。
+//! 決め方は前の版(Python)の `common/app_config.py` と同じ。
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use serde_json::Value;
 
-fn env_text(name: &str) -> Option<String> {
+pub fn env_text(name: &str) -> Option<String> {
     std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }
 
-/// アプリ一式のフォルダ(`bridge.py` がある所)。
+/// アプリ一式が入ったフォルダか
+pub fn is_app_root(dir: &Path) -> bool {
+    dir.join("config").join("app.json").is_file() && dir.join("modules").is_dir()
+}
+
+/// アプリ一式のフォルダ(`config/app.json` と `modules` がある所)。
 ///
 /// 配るときは exe をフォルダの直下に置く。開発中は `src-tauri/target/...` から
 /// 動くので、上へたどって探す。`COIL_PACKING_TOOLS_ROOT` で指定もできる。
@@ -25,7 +30,7 @@ pub fn app_root() -> &'static Path {
         let mut dir = start.clone();
         // 新しい cargo は試験の実行ファイルを target/debug/build/<名前>/<印>/out の下に置く
         for _ in 0..12 {
-            if dir.join("bridge.py").is_file() {
+            if is_app_root(&dir) {
                 return dir;
             }
             match dir.parent() {
@@ -37,14 +42,14 @@ pub fn app_root() -> &'static Path {
     })
 }
 
-fn read_json(path: &Path) -> Value {
+pub fn read_json(path: &Path) -> Value {
     std::fs::read_to_string(path)
         .ok()
         .and_then(|text| serde_json::from_str(text.trim_start_matches('\u{feff}')).ok())
         .unwrap_or(Value::Null)
 }
 
-fn conf() -> &'static Value {
+pub fn conf() -> &'static Value {
     static CONF: OnceLock<Value> = OnceLock::new();
     CONF.get_or_init(|| {
         let path = env_text("COIL_PACKING_TOOLS_APP_CONFIG")
@@ -78,32 +83,40 @@ pub fn version_set() -> String {
     let json = |name: &str| {
         read_json(&modules.join(name).join("config").join("app.json"))["version"].as_str().unwrap_or("").to_string()
     };
-    let pena = std::fs::read_to_string(modules.join("packing_pena_label").join("app").join("config.py"))
-        .ok()
-        .and_then(|text| {
-            let line = text.lines().find(|l| l.trim_start().starts_with("APP_VERSION"))?;
-            line.split(['"', '\'']).nth(1).map(str::to_string)
-        })
-        .unwrap_or_default();
     format!(
-        "app={};details={};pena={};material={}",
+        "app={};details={};material={};pena={}",
         version(),
         json("packing_details"),
-        pena,
-        json("packing_material_calculation")
+        json("packing_material_calculation"),
+        pena_version().0
     )
 }
 
-/// この端末のローカル領域(Python の `app_config.local_root()` と同じ決め方)
+/// ペナラベルの (版, 組んだ日)
+pub fn pena_version() -> (String, String) {
+    let v = read_json(&app_root().join("modules").join("packing_pena_label").join("config").join("version.json"));
+    (v["version"].as_str().unwrap_or("").into(), v["build"].as_str().unwrap_or("").into())
+}
+
+/// 利用者のフォルダ
+pub fn home() -> PathBuf {
+    PathBuf::from(env_text(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default())
+}
+
+/// アプリごとのフォルダを置く所(`%LOCALAPPDATA%`)
+pub fn local_base() -> PathBuf {
+    if let Some(base) = env_text("LOCALAPPDATA").or_else(|| env_text("XDG_DATA_HOME")) {
+        return PathBuf::from(base);
+    }
+    if cfg!(windows) { home().join("AppData").join("Local") } else { home().join(".local").join("share") }
+}
+
+/// この端末のローカル領域(前の版と同じ場所)
 pub fn local_root() -> PathBuf {
     if let Some(dir) = env_text("COIL_PACKING_TOOLS_LOCAL_DIR") {
         return PathBuf::from(dir);
     }
-    let name = conf_text("local_dir_name", "CoilPackingTools");
-    if let Some(base) = env_text("LOCALAPPDATA").or_else(|| env_text("XDG_DATA_HOME")) {
-        return PathBuf::from(base).join(name);
-    }
-    PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".local").join("share").join(name)
+    local_base().join(conf_text("local_dir_name", "CoilPackingTools"))
 }
 
 /// 試し・試験の置き場所で動いているか(ふだんの置き場所のものと並べて動かしてよい)
@@ -117,7 +130,7 @@ pub fn runtime_dir() -> PathBuf {
     dir
 }
 
-/// 起動できないときに案内するログの場所(Python が答えられないとき用)
+/// 起動できないときに案内するログの場所(ログを開く前に失敗したとき用)
 pub fn log_hint() -> String {
     local_root().join("logs").display().to_string()
 }
@@ -129,7 +142,7 @@ mod tests {
     #[test]
     fn 版の組は4つとも埋まる() {
         // 試験はリポジトリの中で動くので、上へたどって本物の設定を読む
-        assert!(app_root().join("bridge.py").is_file(), "{}", app_root().display());
+        assert!(is_app_root(app_root()), "{}", app_root().display());
         assert_eq!(app_id(), "nlm.coil-packing-tools");
         for part in version_set().split(';') {
             let (name, value) = part.split_once('=').unwrap();

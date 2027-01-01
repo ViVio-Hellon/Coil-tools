@@ -42,8 +42,6 @@ pub trait Outside: Send + std::marker::Sync {
     fn log_places(&self) -> J;
     /// 仕掛(梱包明細の台帳)からコイル外径を引く
     fn find_lot(&self, lot: &str) -> Lookup;
-    /// 作業状態が変わった(強制で止めるときの控えのため)
-    fn state_changed(&self, state: &J);
 }
 
 /// 組み立てた発注票。確認のあいだだけ持つ
@@ -136,12 +134,8 @@ impl Material {
         }
         free
     }
-    /// 前に止めたときの控えから、作業を戻す
-    pub fn restore(&self, state: &J) {
-        self.work().state = CalcState::from_json(state);
-    }
 
-    /// 道と受け方が合うか(合わないものは Python が 404・405 を返す)
+    /// 道と受け方が合うか(合わないものは 404)
     pub fn known(post: bool, path: &str) -> bool {
         const GET: [&str; 11] = ["api/calc", "api/checklist", "api/order", "api/order/history", "api/ribbon", "api/settings", "api/master/browse",
                                  "api/master/auth/state", "api/screen", "report/checklist", "report/order"];
@@ -170,12 +164,7 @@ impl Material {
         let conn = self.sync.db();
         if ["api/calc", "api/checklist", "api/order"].iter().any(|p| path.starts_with(p)) {
             let mut work = self.work();
-            let before = work.state.clone();
-            let out = self.on_work(&conn, &mut work, path, body);
-            if work.state != before {
-                self.out.state_changed(&work.state.to_json());
-            }
-            return out;
+            return self.on_work(&conn, &mut work, path, body);
         }
         match path.strip_prefix("api/master/") {
             Some(path) => self.master(&conn, path, arg, body),

@@ -18,7 +18,7 @@ use serde_json::Value as J;
 use crate::local_settings::{self, KEY_LOG_DIR};
 use crate::log::{self, Level};
 use crate::pynum::strip;
-use crate::pyos::{expand_vars, inside, os_text, reason};
+use crate::pyos::{expand_vars, inside, os_text, reason, tidy};
 
 /// 1.2.50 までのファイル名の頭
 const FILE_PREFIX: &str = "coil_packing_tools";
@@ -66,7 +66,7 @@ impl Place {
     }
     fn env_base(&self) -> Option<PathBuf> {
         let t = strip(&self.env_dir);
-        (!t.is_empty()).then(|| t.into())
+        (!t.is_empty()).then(|| tidy(Path::new(t)))
     }
     /// 設定に書かれた出力パス(空なら既定)
     pub fn configured(&self) -> String {
@@ -74,7 +74,7 @@ impl Place {
     }
     /// 設定の値を実際のフォルダに。相対ならツールのフォルダから
     pub fn base_for(&self, text: &str) -> PathBuf {
-        self.app_root.join(expand_vars(strip(text), &|n| std::env::var(n).ok()))
+        tidy(&self.app_root.join(expand_vars(strip(text), &|n| std::env::var(n).ok())))
     }
     pub fn target_for(&self, text: &str) -> PathBuf {
         self.base_for(text).join(&self.tool_id)

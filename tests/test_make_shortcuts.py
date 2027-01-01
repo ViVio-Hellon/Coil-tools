@@ -17,10 +17,9 @@ import re
 import unittest
 from pathlib import Path
 
-from modules.packing_pena_label.app.services import dist_folder
-
 ROOT = Path(__file__).resolve().parent.parent
 VBS = ROOT / "scripts" / "make_shortcuts.vbs"
+DIST = (ROOT / "src-tauri" / "core" / "src" / "dist_folder.rs").read_text(encoding="utf-8")
 
 
 def _codes(text: str, name: str) -> str:
@@ -44,7 +43,7 @@ class MakeShortcutsTest(unittest.TestCase):
         self.assertEqual(_codes(self.text, "BROWSER"), "(ブラウザ版)")
         self.assertEqual(_codes(self.text, "DESKTOP"), "(デスクトップ版)")
         self.assertIn('EXE_NAME = APP_NAME & ".exe"', self.text)
-        self.assertEqual(_codes(self.text, "APP_NAME") + ".exe", dist_folder.EXE_NAME,
+        self.assertEqual(_codes(self.text, "APP_NAME") + ".exe", re.search(r'pub const EXE_NAME: &str = "([^"]+)"', DIST)[1],
                          "配布フォルダに入れる exe の名前と同じ")
         # 名前の組み立てに日本語を直に書かない(コメントは化けても困らない)
         for line in self.text.splitlines():
@@ -63,9 +62,9 @@ class MakeShortcutsTest(unittest.TestCase):
         self.assertIn("lnk.WorkingDirectory = here", self.text)
 
     def test_goes_into_the_distribution(self):
-        self.assertIn("scripts", dist_folder.INCLUDE)
-        self.assertFalse(dist_folder._excluded(VBS.name))
-        self.assertIn("make_shortcuts.vbs", dist_folder._memo([]))
+        """実際に入ることは tools/check_trial.py が、作った一式で確かめる。ここは案内の文"""
+        self.assertIn('INCLUDE_SCRIPTS: &str = "scripts"', DIST)
+        self.assertIn("make_shortcuts.vbs", DIST)
 
 
 if __name__ == "__main__":
