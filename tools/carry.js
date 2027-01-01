@@ -26,6 +26,15 @@ function check(label, ok, detail) {
   console.log(`  ${ok ? "OK" : "NG"}  ${label}${ok ? "" : more}`);
 }
 
+/** フォルダごと写す。fs.cpSync は、Windows で日本語の道を別の名前にしてしまう版の Node がある */
+function copyTree(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const one of fs.readdirSync(from, { withFileTypes: true })) {
+    const [a, b] = [path.join(from, one.name), path.join(to, one.name)];
+    one.isDirectory() ? copyTree(a, b) : fs.copyFileSync(a, b);
+  }
+}
+
 /** アプリのフォルダ(exe と同じ決まり: exe の場所から上へ、config/app.json のある所) */
 function appRoot() {
   if (process.env.COIL_PACKING_TOOLS_ROOT) return path.resolve(process.env.COIL_PACKING_TOOLS_ROOT);
@@ -279,7 +288,7 @@ function put(file, value) {
 async function seed() {
   const [data, exe] = [path.resolve(arg("data")), path.resolve(arg("exe"))];
   const share = path.join(data, "共有"), pc = path.join(data, "手元");
-  fs.cpSync(arg("sample"), share, { recursive: true });
+  copyTree(arg("sample"), share);
   const [lot, konpo, master] = ["lot", "konpo", "master"].map(n => path.join(share, n));
   // 現場の PC と同じく、置き場所は各機能の設定に入っている
   put(path.join(pc, "PackingDetails", "data", "user_config.json"), { lot_db_dir: lot, konpo_db_dir: konpo, shared_dir: master });
