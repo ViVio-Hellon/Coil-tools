@@ -26,6 +26,14 @@ function check(label, ok, detail) {
   console.log(`  ${ok ? "OK" : "NG"}  ${label}${ok ? "" : more}`);
 }
 
+/** アプリのフォルダ(exe と同じ決まり: exe の場所から上へ、config/app.json のある所) */
+function appRoot() {
+  if (process.env.COIL_PACKING_TOOLS_ROOT) return path.resolve(process.env.COIL_PACKING_TOOLS_ROOT);
+  for (let at = path.dirname(path.resolve(arg("exe"))); ; at = path.dirname(at)) {
+    if (fs.existsSync(path.join(at, "config", "app.json")) || at === path.dirname(at)) return at;
+  }
+}
+
 /** 共有のファイルの更新時刻をそろえる(荷物にして運ぶと変わり、取り込み直しになって、取り込んだ時刻が違って見える) */
 function setTimes(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -107,9 +115,11 @@ const READS = [
 ];
 /** 起こすたび・版ごとに変わるもの(合言葉・いまの時刻・版・プロセス番号・アプリの場所)を印にする */
 function steady(text, run, token) {
-  const root = process.env.COIL_PACKING_TOOLS_ROOT || path.dirname(arg("exe"));
-  for (const [from, to] of [[root, "<アプリ>"], [run.base, "<入口>"], [new URL(run.base).port, "<ポート>"], [token, "<合言葉>"]]) {
-    for (const form of [from.replace(/\\/g, "\\\\"), from, encodeURIComponent(from)]) if (form) text = text.split(form).join(to);
+  const root = appRoot();
+  for (const [from, to] of [[root, "<アプリ>"], [path.dirname(root), "<アプリの隣>"], [run.base, "<入口>"], [new URL(run.base).port, "<ポート>"], [token, "<合言葉>"]]) {
+    const slashed = from.replace(/\\/g, "\\\\");
+    const escaped = slashed.replace(/[^\x00-\x7f]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));      // JSON の中の日本語の道
+    for (const form of [escaped, slashed, from, encodeURIComponent(from)]) if (form) text = text.split(form).join(to);
   }
   return text
     .replace(/\?v=[\w.-]+/g, "?v=<版>").replace(/\b\d+\.\d+\.\d{2,}\b/g, "<版>").replace(/(指紋 |中身: )[0-9a-f]{8}\b/g, "$1<指紋>")
@@ -275,7 +285,7 @@ async function seed() {
   put(path.join(pc, "PackingDetails", "data", "user_config.json"), { lot_db_dir: lot, konpo_db_dir: konpo, shared_dir: master });
   put(path.join(pc, "CoilMaterialTool", "data", "user_config.json"), { lot_db_dir: lot, konpo_db_dir: konpo, master_db_dir: master });
   const weights = path.join(share, "資材重量.csv");
-  fs.copyFileSync(path.join(process.env.COIL_PACKING_TOOLS_ROOT || path.dirname(exe), "modules", "packing_pena_label", "data", "資材重量.csv"), weights);
+  fs.copyFileSync(path.join(appRoot(), "modules", "packing_pena_label", "data", "資材重量.csv"), weights);
   put(path.join(pc, "PackingPenaLabel", "config", "local.json"), { material_csv_file: weights });
   const env = envFor(data);
   setTimes(share);
