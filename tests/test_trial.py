@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -52,10 +53,13 @@ class TrialTest(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stdout.decode("utf-8"))
             return done.stdout.decode("utf-8").splitlines()
         finally:
-            for _ in range(30):                          # 起き上がる前に止めると「動いていない」になる
-                if call("--status").returncode == 0:
-                    break
-            self.assertEqual(call("--stop", "--force").returncode, 0)
+            end = time.monotonic() + 90
+            while (code := call("--status").returncode) != 0 and time.monotonic() < end:
+                time.sleep(0.3)
+            # ふだんの方の状態・停止は、試しの方と別(取り違えると、仕事中の方を止めてしまう)
+            usual = subprocess.run([exe_shell.find(), "--status"], env=plain, capture_output=True, timeout=120).returncode
+            stopped = call("--stop", "--force").returncode
+            self.assertEqual((code, usual, stopped, call("--status").returncode), (0, 1, 0, 1), "試しの方が使える・ふだんの方は動いていない・止まる・止まったあと")
 
     def real_pc(self) -> Path:
         """設定と共有フォルダのある PC。"""

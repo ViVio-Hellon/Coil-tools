@@ -55,6 +55,10 @@ pub fn run(args: &[String], desktop: Option<Desktop>) -> i32 {
         process::attach_console();
     }
     control::set_console(has("--console"));
+    // `--status` `--stop` より先に見る(試しの側の状態・停止。あとにすると、ふだん使っている方を止めてしまう)
+    if has("--trial") {
+        return trial::run(&args.iter().filter(|a| *a != "--trial").cloned().collect::<Vec<_>>());
+    }
     if has("--status") {
         let (line, code) = control::status(has("--text"));
         control::out_line(&line);
@@ -70,9 +74,6 @@ pub fn run(args: &[String], desktop: Option<Desktop>) -> i32 {
     }
     if has("--trial-places") {
         return trial::say_places();
-    }
-    if has("--trial") {
-        return trial::run(&args.iter().filter(|a| *a != "--trial").cloned().collect::<Vec<_>>());
     }
     if has("--make-dist") {
         let path = |flag: &str| after(flag).map(|p| std::path::absolute(p).unwrap_or_else(|_| p.into()));
