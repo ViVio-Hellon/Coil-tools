@@ -1830,7 +1830,7 @@ class Side:
 
     def rows(self, text: str) -> str:
         """`<行N>` を、いまの No.N の行の番号に。`<W>` を試験のフォルダに"""
-        text = text.replace("<W>", json.dumps(str(self.world))[1:-1]).replace("<アプリ>", json.dumps(str(self.root))[1:-1])
+        text = text.replace("<W>", json.dumps(str(self.world))[1:-1]).replace(json.dumps("<アプリ>")[1:-1], json.dumps(str(self.root))[1:-1])
         if json.dumps("<行")[1:-1] not in text:
             return text
         conn = sqlite3.connect(self.world / "details" / "packing_details.db")

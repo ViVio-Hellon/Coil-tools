@@ -10,7 +10,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use coil_biz::pyos::{inside, realpath};
+use coil_biz::pyos::{inside, realpath, tidy};
 use coil_biz::{log, log_distribution, pyjson};
 use serde_json::{json, Value};
 
@@ -119,10 +119,11 @@ fn settings_lines(module: &str, folder: &Path) -> Vec<String> {
 
 pub fn build(facts: &Value, root: &Path, order: &Order) -> Result<Made, String> {
     if let Some(exe) = order.exe.as_ref().filter(|e| !e.is_file()) {
-        return Err(format!("指定された exe がありません: {}", exe.display()));
+        return Err(format!("指定された exe がありません: {}", tidy(exe).display()));
     }
     let root = realpath(root);
     let out = order.out.clone().unwrap_or_else(|| facts["pena"]["default_out"].as_str().unwrap_or("").into());
+    let out = tidy(&out);                       // 打たれた `/` も、Windows では `\` で見せる
     if !out.is_absolute() {
         return Err(format!("作る場所はフルパスで指定してください: {}", out.display()));
     }
