@@ -2187,7 +2187,7 @@ def text(answer: dict) -> str:
     return json.dumps(answer, ensure_ascii=False, sort_keys=True)
 
 
-TICKING = re.compile(r'(\\"(?:remains|other_age)\\":)(\d+)')
+TICKING = re.compile(r'(\\"(?:remains|other_age)\\": ?)(\d+)')
 
 
 def same_clock(want: str, got: str) -> str:
