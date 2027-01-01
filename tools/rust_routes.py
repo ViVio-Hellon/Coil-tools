@@ -1073,6 +1073,7 @@ def pena_setting_steps() -> list:
         do("settings/save", {"values": values, "password": PW, "screenId": "pa"}, **kw)
 
     def look():
+        do("screen/claim", {"screenId": "pa"})              # 本物の画面は数秒おきに知らせる。20秒で外れるので、遅い計算機で片方だけ外れて見えないように
         for path in ("settings", "diag", "", "labels/calibration", "list", "all-size", "print-log"):
             out.append(get("ペ4", "/pena/" + path, live=True))
         do("settings/distribution/state")
@@ -1763,9 +1764,10 @@ class Side:
             text = re.sub(r'(\\*)"python\1":\1"[^"]*",\1"python_exe\1":\1"[^"]*",', "", text)
             text = re.sub(r"<tr><th>Python</th>.*?</tr>", "", text)
         text = re.sub(r"(<tr><th>OS</th><td>)[^<]*", r"\1<OS>", text)
-        root = str(self.root)
-        for form in (root.replace("\\", "\\\\"), root):
-            text = text.replace(form, "<アプリ>")
+        # 隣 = 配布用フォルダの既定の場所。2つの版を別の深さに置いても比べられるように
+        for root, mark in ((str(self.root), "<アプリ>"), (str(Path(self.root).parent), "<アプリの隣>")):
+            for form in (json.dumps(root)[1:-1], root.replace("\\", "\\\\"), root):
+                text = text.replace(form, mark)
         for form, mark in ((self.token, "<合言葉>"), (str(self.run.url or "").rstrip("/"), "<入口>")):
             text = text.replace(form, mark) if form else text               # 止まっている間は、どちらも空
         text = re.sub(r"\d{8}-\d{6}(?=\.csv)", "<時刻>", text)
