@@ -59,7 +59,7 @@ pub fn save(path: &Path, key: &str, value: J) -> Result<(), String> {
 }
 
 /// Python の `int(値)`。数にならなければ None
-fn int(value: &J) -> Option<i64> {
+pub fn int(value: &J) -> Option<i64> {
     match value {
         J::Bool(b) => Some(*b as i64),
         J::Number(n) => n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)),   // 大きすぎる数は端に止まる

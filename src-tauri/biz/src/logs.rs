@@ -218,6 +218,12 @@ impl Logs {
         Self { place, diagnostic, state: Mutex::new(state) }
     }
 
+    /// 書いている場所が分かっているとき(読むだけに使う)
+    pub fn at(place: Place, dir: PathBuf) -> Self {
+        let state = State { dir, problem: String::new(), file: None, recent: VecDeque::new() };
+        Self { place, diagnostic: false, state: Mutex::new(state) }
+    }
+
     /// `log::info` などの行を、ここへ流す
     pub fn install(self: &Arc<Self>) {
         let me = self.clone();

@@ -22,6 +22,7 @@ mod manual;
 mod material;
 mod pena;
 mod pena_master;
+pub mod shell;
 mod theme;
 
 use std::collections::HashMap;
@@ -70,6 +71,15 @@ impl Req<'_> {
             Ok(Value::Object(o)) => o,
             _ => Map::new(),
         }
+    }
+    /// 本文。まとまり(辞書)でない物が来たら、Python と同じく止まる(エラーの記録が残り 500 になる)
+    pub fn body(&self) -> Map<String, Value> {
+        if let Ok(v) = serde_json::from_slice::<Value>(self.body) {
+            if !v.is_object() && coil_biz::pena::truthy(&v) {
+                panic!("AttributeError: 送られた物の形が違います");
+            }
+        }
+        self.json()
     }
     pub fn fact(&self, name: &str) -> &str {
         self.facts[name].as_str().unwrap_or("")
@@ -148,9 +158,52 @@ fn always(_: &Req) -> bool {
 }
 
 /// 切り替えた区切り(Python に「持ち主は Rust」と知らせる)
-pub const PARTS: &[&str] = &["統1", "明1", "明2", "明3", "明4", "明5", "ペ1", "ペ3", "ペ4", "資2", "資3", "資4"];
+pub const PARTS: &[&str] = &["統1", "明1", "明2", "明3", "明4", "明5", "ペ1", "ペ3", "ペ4", "資2", "資3", "資4", "統2", "統3"];
 
-static TABLE: [Route; 50] = [
+/// 道が1つだけの行
+macro_rules! at {
+    ($part:literal, GET $f:expr, $guard:ident, $path:literal) => {
+        Route { part: $part, get: Some($f), post: None, guard: Guard::$guard, path: |p| p == $path, when: always }
+    };
+    ($part:literal, POST $f:expr, $guard:ident, $path:literal) => {
+        Route { part: $part, get: None, post: Some($f), guard: Guard::$guard, path: |p| p == $path, when: always }
+    };
+}
+
+static TABLE: [Route; 80] = [
+    // 統2(統合画面・終わり方・ログ)と統3(管理者以外停止)は、画面の数と未保存の入力を共に使うので一緒に切り替える
+    Route { part: "統2", get: Some(shell::pages::index), post: None, guard: Guard::Open, path: |p| p == "/", when: shell::pages::can_open },
+    at!("統2", GET shell::pages::favicon, Open, "/favicon.ico"),
+    at!("統2", GET shell::pages::health, Open, "/api/health"),
+    at!("統2", GET shell::pages::health, Open, "/details/api/health"),
+    at!("統2", GET shell::pages::health, Open, "/material/api/health"),
+    at!("統2", POST shell::pages::alive, Open, "/api/alive"),
+    at!("統2", GET shell::pages::details_entry, Open, "/details/"),
+    at!("統2", GET shell::pages::material_entry, Open, "/material/"),
+    at!("統2", GET shell::pages::close_ask, Open, "/api/close-ask"),
+    at!("統2", POST shell::pages::close_answer, Open, "/api/close-answer"),
+    at!("統2", POST shell::pages::control_stop, Open, "/api/control/stop"),
+    at!("統2", POST shell::pages::shutdown, Open, "/api/shutdown"),
+    at!("統2", POST shell::pages::module_shutdown, Open, "/details/api/shutdown"),
+    at!("統2", POST shell::pages::module_shutdown, Open, "/material/api/shutdown"),
+    at!("統2", GET shell::logs::page, Open, "/log"),
+    at!("統2", POST shell::logs::client_log, Open, "/api/client-log"),
+    at!("統2", GET shell::logs::log_status, Open, "/api/log/status"),
+    at!("統2", POST shell::logs::settings, Open, "/api/log/settings"),
+    at!("統2", GET shell::logs::distribution_state, Open, "/api/log/distribution"),
+    at!("統2", POST shell::logs::distribution_action, Open, "/api/log/distribution"),
+    at!("統2", GET shell::logs::incidents, Open, "/api/log/incidents"),
+    at!("統2", GET shell::logs::recent, Open, "/api/log/recent"),
+    Route { part: "統2", get: None, post: Some(shell::pages::details_alive), guard: Guard::Open, path: |p| p == "/details/api/alive", when: |r| ours(&r.facts, "明4") },
+    Route { part: "統2", get: None, post: Some(shell::pages::material_alive), guard: Guard::Open, path: |p| p == "/material/api/alive", when: |r| ours(&r.facts, "資2") },
+    Route { part: "統2", get: Some(shell::logs::incident), post: None, guard: Guard::Open,
+            path: |p| p.strip_prefix("/api/log/incidents/").is_some_and(|i| !i.is_empty() && !i.contains('/')), when: always },
+    at!("統3", GET shell::pages::remote_state, Open, "/api/remote-stop/state"),
+    at!("統3", POST shell::pages::remote_report, Open, "/api/remote-stop/report"),
+    at!("統3", POST shell::pages::remote_notes_seen, Open, "/api/remote-stop/notes-seen"),
+    at!("統3", GET shell::pages::remote_overview, Open, "/api/remote-stop/overview"),
+    Route { part: "統3", get: None, post: Some(shell::pages::remote_change), guard: Guard::Open,
+            path: |p| ["issue", "extend", "clear"].iter().any(|w| p.strip_prefix("/api/remote-stop/") == Some(w)), when: always },
     Route { part: "統1", get: Some(manual::page), post: None, guard: Guard::Open, path: manual::is_path, when: always },
     Route { part: "統1", get: Some(theme::state), post: Some(theme::save), guard: Guard::Open, path: |p| p == "/api/theme", when: always },
     Route { part: "明1", get: Some(docs::page), post: None, guard: Guard::Open, path: docs::is_path, when: always },
@@ -256,6 +309,7 @@ pub fn install(bridge: &Arc<Bridge>) {
         "details.refresh" => details_import::refresh(&weak),
         "pena.boot" => pena::boot(&weak),
         "pena.start" => pena_master::start(&weak),
+        "shell.watch" | "shell.start" => shell::on_kick(&weak, what),
         what if what.starts_with("material.") => material::on_kick(&weak, what),
         _ => {
             if let Some(gap) = what.strip_prefix("details.wake:") {
@@ -291,6 +345,22 @@ pub fn before_python(bridge: &Arc<Bridge>, via: Via, method: &str, path: &str, q
         headers.push((HOLDS.into(), if holds { "1" } else { "0" }.into()));
         return None;
     }
+    if path == "/pena/api/shutdown" && method == "POST" && shell::here(&facts) {
+        // ペナラベルを Python に戻した形。開いている画面と打ちかけの入力を知っているのは Rust だけなので、先に関門を通す
+        let req = Req { bridge, via, post: true, path, facts, args: query::parse(query), headers, body };
+        if !req.same_origin() || !req.token_ok() {
+            return None;
+        }
+        let started = Instant::now();
+        logs::set_request(&request_mark());
+        let refused = shell::gate(&req, &req.json()).map(|mut reply| {
+            finish(&req.path, &mut reply);
+            trail(method, &req, query, &reply, started);
+            reply
+        });
+        logs::set_request("");
+        return refused;
+    }
     if !path.starts_with("/details/api/") || path == "/details/api/health" || !ours(&facts, "明4") {
         return None;
     }
@@ -318,6 +388,13 @@ pub fn before_python(bridge: &Arc<Bridge>, via: Via, method: &str, path: &str, q
         headers.push((HOLDS.into(), if holds { "1" } else { "0" }.into()));
     }
     None
+}
+
+/// Python が答えた心拍を、画面を数える側(統2)にも知らせる
+pub fn after_python(bridge: &Arc<Bridge>, via: Via, method: &str, path: &str, query: &str, headers: &[(String, String)], body: &[u8], reply: &mut Reply) {
+    if let (Some(facts), Some(path)) = (bridge.facts().filter(|f| shell::here(f)), percent_decode(path)) {
+        shell::pages::after_python(&Req { bridge, via, post: method == "POST", path, facts, args: query::parse(query), headers, body }, reply);
+    }
 }
 
 /// Rust に切り替えた機能なら答える。まだなら None(Python へ)
@@ -368,12 +445,38 @@ fn header_of<'a>(reply: &'a Reply, name: &str) -> &'a str {
 fn run(handler: Handler, req: &Req) -> Reply {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handler(req))).unwrap_or_else(|why| {
         let why = why.downcast_ref::<String>().cloned().or_else(|| why.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
-        let title = format!("{} {}: {why}", if req.post { "POST" } else { "GET" }, req.path);
-        let said = req.bridge.ask_owner("incident", &json!({"title": title})).unwrap_or(Value::Null);
+        let facts = incident_facts(req);
+        let title = format!("{} {} {}: {why}", facts["機能"].as_str().unwrap_or(""), if req.post { "POST" } else { "GET" }, req.path);
+        let said = req.bridge.ask_owner("incident", &json!({"title": title, "facts": facts})).unwrap_or(Value::Null);
         let (id, message) = (&said["error_id"], said["message"].as_str().unwrap_or("処理中にエラーが起きました。"));
         json_reply(500, &json!({"ok": false, "reason": "internal_error", "message": message,
                                 "error": {"code": "internal_error", "message": message}, "error_id": id}))
     })
+}
+
+/// エラーの記録に残す、要求の事実(どの画面から・何を・どの値で。元: `incidents.request_facts`。合言葉は書く側が隠す)
+fn incident_facts(req: &Req) -> Value {
+    let part = req.path.split('/').nth(1).unwrap_or("");
+    let label = match part {
+        "details" => "梱包明細",
+        "pena" => "ペナラベル",
+        "material" => "資材計算",
+        _ => "統合画面",
+    };
+    let query = req.args.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&");
+    let url = format!("{}?{query}", req.path);
+    let screen = Some(req.header("x-tool-screen")).filter(|s| !s.is_empty()).unwrap_or(req.arg("screen"));
+    let mut out = json!({"要求": format!("{} {}", if req.post { "POST" } else { "GET" }, incidents::mask_url(url.trim_end_matches('?'))),
+                         "要求の印": logs::request(), "機能": label, "画面の名乗り": screen, "開いていた画面": incidents::mask_url(req.header("referer")),
+                         "ブラウザ": req.header("user-agent").chars().take(200).collect::<String>()});
+    let sent: Value = serde_json::from_slice(req.body).unwrap_or(Value::Null);
+    if !sent.is_null() && sent != json!({}) && sent != "" {
+        out["送られた値"] = sent;
+    }
+    if let Value::Object(o) = &mut out {
+        o.retain(|_, v| v != "");
+    }
+    out
 }
 
 fn guard(req: &Req, kind: Guard) -> Option<Reply> {
@@ -422,7 +525,8 @@ fn trail(method: &str, req: &Req, query: &str, reply: &Reply, started: Instant) 
     let full = format!("{}?{query}", req.path);
     let url = incidents::mask_url(full.trim_end_matches('?'));
     // 画面の名乗りは何度も来るので、細かいログのときだけ
-    let level = if req.path.contains("/api/screen/") { log::Level::Debug } else { log::Level::Info };
+    let quiet = req.path.contains("/api/screen/") || ["/api/health", "/api/alive", "/api/progress", "/api/client-log"].iter().any(|t| req.path.ends_with(t));
+    let level = if quiet { log::Level::Debug } else { log::Level::Info };
     if req.path.starts_with("/pena/") {
         let level = if pena::is_quiet(&req.path) { log::Level::Debug } else { log::Level::Info };
         log::write("modules.packing_pena_label.server", level, &format!("127.0.0.1 \"{method} {url}\" {}", reply.status));

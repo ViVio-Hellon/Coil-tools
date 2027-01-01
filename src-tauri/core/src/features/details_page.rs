@@ -20,7 +20,7 @@ use crate::config;
 const BASE: &str = "/details";
 
 /// Flask の `tojson`(並びは名前順・ASCII だけ・HTML の中に置ける形)
-fn to_json(value: V) -> Result<V, minijinja::Error> {
+pub fn to_json(value: V) -> Result<V, minijinja::Error> {
     let value: Value = serde_json::to_value(value)
         .map_err(|e| minijinja::Error::new(minijinja::ErrorKind::BadSerialization, e.to_string()))?;
     let mut out = String::new();

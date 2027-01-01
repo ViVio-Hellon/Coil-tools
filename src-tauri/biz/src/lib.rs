@@ -62,3 +62,5 @@ pub mod work_record;
 pub mod material;
 // ペ2〜 ペナラベル
 pub mod pena;
+// 統合画面の裏側(統2・統3)
+pub mod shell;

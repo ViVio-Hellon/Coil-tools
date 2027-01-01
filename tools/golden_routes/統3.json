@@ -1,0 +1,156 @@
+[
+[
+"GET /api/remote-stop/state",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"notes": [],
+"ok": true,
+"request": null
+}
+}
+],
+[
+"GET /api/remote-stop/state?page=p1",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"notes": [],
+"ok": true,
+"request": null
+}
+}
+],
+[
+"POST /api/remote-stop/report",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"ok": true,
+"request": null
+}
+}
+],
+[
+"POST /api/remote-stop/report {'page': 'p1', 'labels': ['入力'], 'fields': [{'label': '外径', 'value': '1'}]}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"ok": true,
+"request": null
+}
+}
+],
+[
+"POST /api/remote-stop/report {'page': 5, 'labels': 'x', 'fields': {}}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"ok": true,
+"request": null
+}
+}
+],
+[
+"POST /api/remote-stop/notes-seen",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"notes": [],
+"ok": true
+}
+}
+],
+[
+"POST /api/remote-stop/notes-seen {'notes': ['無い知らせ']}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"notes": [],
+"ok": true
+}
+}
+],
+[
+"POST /api/remote-stop/notes-seen {'notes': 'x'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"notes": [],
+"ok": true
+}
+}
+]
+]

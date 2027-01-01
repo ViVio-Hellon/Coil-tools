@@ -22,7 +22,7 @@ use axum::Router;
 use serde_json::json;
 use tower::ServiceExt;
 
-use crate::bridge::{Bridge, Phase};
+use crate::bridge::{Bridge, Phase, Reply};
 use crate::{config, control, features, pages};
 
 /// 画面が、Python の受け付け開始を待つ上限。過ぎたら「起動しています」を出して読み直してもらう
@@ -275,7 +275,12 @@ fn relay_blocking(shared: &Shared, parts: &axum::http::request::Parts, body: &[u
     let method = parts.method.as_str();
     let ours = features::answer(bridge, shared.via, method, path, query, &headers, body)
         .or_else(|| features::before_python(bridge, shared.via, method, path, query, &mut headers, body));
-    let reply = match ours.map_or_else(|| bridge.call(method, path, query, headers, body), Ok) {
+    let python = || -> Result<Reply, String> {
+        let mut reply = bridge.call(method, path, query, headers.clone(), body)?;
+        features::after_python(bridge, shared.via, method, path, query, &headers, body, &mut reply);
+        Ok(reply)
+    };
+    let reply = match ours.map_or_else(python, Ok) {
         Ok(reply) => reply,
         Err(reason) => return down(&reason),
     };

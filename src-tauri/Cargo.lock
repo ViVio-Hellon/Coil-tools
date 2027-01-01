@@ -533,7 +533,7 @@ dependencies = [
 
 [[package]]
 name = "coil-biz"
-version = "1.4.5"
+version = "1.4.6"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -551,7 +551,7 @@ dependencies = [
 
 [[package]]
 name = "coil-core"
-version = "1.4.5"
+version = "1.4.6"
 dependencies = [
  "axum",
  "chrono",
@@ -569,7 +569,7 @@ dependencies = [
 
 [[package]]
 name = "coil-packing-tools-desktop"
-version = "1.4.5"
+version = "1.4.6"
 dependencies = [
  "coil-core",
  "tauri",

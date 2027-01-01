@@ -1756,10 +1756,193 @@ def pena_workflow(rng, many):
     return {"base": base, "slips": slips, "csv": csv_text, "runs": runs}
 
 
+def shell_end(rng, many):
+    """統2 の終わりの判断: 誰も見ていないか・保存していない入力・閉じてよいかの問い・管理者以外停止・控え。時計は手で進める。"""
+    import re
+    from unittest import mock
+
+    from common import close_ask, control_state, idle_exit, remote_stop, stop_keep
+    pick, now = rng.choice, [1000.0]
+    clock = mock.patch("time.monotonic", lambda: now[0])
+    clients = ["", "外枠-1", "shell-a", "印刷 b/c", "x" * 70, "shell-a"]
+    steps_of = (lambda n, make: [make() for _ in range(n * (4 if many else 1))])
+    hidden = lambda: pick([None, False, False, True])                                            # noqa: E731
+    go = lambda: pick([0.5, 2.0, 2.0, 2.0, 5.0, 8.5, 20.0, 76.0, 121.0, 181.0, 700.0, 43201.0])   # noqa: E731
+
+    few = lambda v: [v[0], len(v[1]), v[1][-2:]]                                                  # noqa: E731  値は数と終わりの2つだけ(見本を小さく)
+
+    # ---- 誰も見ていないか
+    idle = []
+    for _ in range(60 if many else 12):
+        now[0], wall, rows = 1000.0, 50000.0, []
+        watch = idle_exit._watch = idle_exit.IdleWatch(lambda: None, lambda: False)
+        with clock:
+            for act in steps_of(40, lambda: ["tick", pick([2.0] * 6 + [1.0, 9.0, 16.0, 17.5, 90.0]), pick([0, 0, 0, 0, 14.0, 300.0])] if rng.random() < 0.6 else
+                                ["signal", pick(clients), rng.random() < 0.25, hidden(), pick(["", "", "", *clients])]):
+                if act[0] == "tick":
+                    now[0], wall = now[0] + act[1], wall + act[1] + act[2]
+                    got = [watch.check_wake(wall=wall, mono=now[0]), watch.overdue()]
+                else:
+                    idle_exit.signal(client=act[1], leaving=act[2], hidden=act[3], replaces=act[4])
+                    got = None
+                rows.append([enc(act), enc(got)])
+        idle.append(rows)
+    idle_exit._watch = None
+    # 覚える数の上限と、静かに待ち続ける場面(表3分・裏12時間)
+    now[0], rows = 1000.0, []
+    watch = idle_exit._watch = idle_exit.IdleWatch(lambda: None, lambda: False, tick_sec=2.0)
+    with clock:
+        for act in ([["signal", f"s{i}", False, i % 2 == 0, ""] for i in range(70)] + [["tick", 2.0, 0]] * 100
+                    + [["signal", f"s{i}", True, None, ""] for i in range(70)] + [["tick", 2.0, 0]] * 8):
+            if act[0] == "tick":
+                now[0] += 2.0
+                got = [watch.check_wake(wall=now[0], mono=now[0]), watch.overdue()]
+            else:
+                now[0] += 0.01
+                got = idle_exit.signal(client=act[1], leaving=act[2], hidden=act[3], replaces=act[4]) and None
+            rows.append([enc(act), enc(got)])
+    idle.append(rows)
+    idle_exit._watch = None
+
+    # ---- 保存していない入力
+    labels = [None, None, [], ["計算の入力"], ["計算の入力", 5, "計算の入力"], ["重量1", "重量2"], [None, True, "あ" * 210], ["欄"] * 51]
+    fields = [None, [], [{"screen": "梱包明細", "label": "重量1", "value": 12.5}], ["x", {"label": None, "value": "い" * 400}], [{}] * 201]
+    pages = []
+    for _ in range(60 if many else 12):
+        now[0], wall, rows = 1000.0, 50000.0, []
+        with mock.patch.multiple(control_state, _pages={}, _closed={}, _ever=False, _last_tick=None), clock:
+            for act in steps_of(25, lambda: ["sleep", pick([2.0, 10.0, 15.0, 400.0]), pick([0, 0, 20.0])] if rng.random() < 0.25 else
+                                ["page", go(), pick(clients), hidden(), rng.random() < 0.2, pick(["", "", "shell-a"]), pick(labels), pick(fields)]):
+                now[0] += act[1]
+                wall += act[1]
+                if act[0] == "sleep":
+                    wall += act[2]
+                    got = control_state.skip_sleep(wall, now[0])
+                else:
+                    control_state.page(act[2], hidden=act[3], leaving=act[4], replaces=act[5], labels=act[6], fields=act[7])
+                    got = None
+                rows.append([enc(act), enc([got, control_state.unsaved(), control_state.unsaved(live_only=False), few(control_state.values()),
+                                            control_state.live_pages(), control_state._ever])])
+        pages.append(rows)
+
+    # ---- 閉じてよいかの問い
+    asks = []
+    for _ in range(60 if many else 12):
+        now[0], rows, it = 1000.0, [], close_ask.CloseAsk()
+        with clock:
+            for act in steps_of(30, lambda: [pick(["seen", "seen", "gone", "ask", "ask", "answer", "answer", "answer", "done"]), go(), pick(clients),
+                                             pick([0, 0, 0, 1]), pick(["ok", "ok", "refused", "asking"])]):
+                what, sec, client, off, state = act
+                now[0] += sec / 4
+                got = {"seen": lambda: it.seen(client), "gone": lambda: it.gone(client), "ask": it.ask, "done": it.done,
+                       "answer": lambda: it.answer(client, it._seq + off, state)}[what]()
+                live = it.live()
+                rows.append([enc(act), enc([got, live, it.pending(client), it.verdict(live), it.verdict(["shell-a", "無い画面"])])])
+        asks.append(rows)
+
+    # ---- 管理者以外停止(受ける側)
+    def said(value):
+        text = json.dumps(value, ensure_ascii=False)
+        return json.loads(re.sub(r"\d\d:\d\d", "<時>", re.sub(r"\d\d/\d\d \d\d:\d\d", "<いつ>", text)))
+    far = 4102444800.0                                                                            # 2100年。期限は来ない
+    orders_ = [{"active": True, "id": i, "by_pc": pc, "by_login": "u1", "reason": why, "created_at": far - 3600, "grace_sec": g, "expires_at": far}
+               for i, pc, why, g in (("A", "PC-管理", "更新のため", 300), ("B", "pc-line1", "", 300), ("C", None, None, "60"), ("D", "PC-管理", "停電", 0), ("E", "PC-管理", "x", "bad"))]
+    orders_ += [{**orders_[0], "active": False}, {**orders_[0], "created_at": 1000000000.0, "expires_at": 1000003600.0}, None, "{壊れている", [1]]
+    remote = []
+    for n in range(40 if many else 12):
+        share, rows, at = Path(tempfile.mkdtemp(dir=_WORK)), [], [5000.0]
+        now[0], jobs, kept, stops = 1000.0, [], [], []
+        quick = mock.patch.multiple(remote_stop, master_dir=lambda s=share: s, READ_RETRY_SEC=(), _notes=[], _expired_ids=set(), _pages={}, _reports={},
+                                    _version=lambda: "9.9.9", identity=lambda: ("PC-LINE1", "u2"))
+        with quick, clock:
+            w = remote_stop.Watcher(lambda s=stops: s.append(1), remote_stop.screens_left, lambda: jobs, kind="browser", mode="rust",
+                                    before_force=lambda: kept, clock=lambda: at[0])
+            acts = steps_of(40, lambda: pick([["tick", pick([5.0, 5.0, 31.0, 61.0, 120.0, 300.0]), pick([[], [], [], ["資材計算: 取り込み"]]), pick([[], ["画面の入力"]])]] * 5
+                                             + [["seen", pick(clients)], ["gone", pick(clients)], ["order", rng.randrange(len(orders_))], ["notes_seen"],
+                                                ["report", pick(clients), pick(labels[2:]), pick(fields[1:])], ["report", "shell-a", [], []]]))
+            for act in [["order", n % 5], *acts, ["leave"]]:
+                got = None
+                if act[0] == "tick":
+                    at[0], now[0], jobs, kept = at[0] + act[1], now[0] + act[1], act[2], act[3]
+                    before = len(stops)
+                    w.tick()
+                    got = len(stops) > before
+                elif act[0] == "order":
+                    path, data = remote_stop.request_path(), orders_[act[1]]
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.unlink(missing_ok=True)
+                    if data is not None:
+                        path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
+                        if isinstance(data, dict) and data["expires_at"] < far:
+                            os.utime(path, (1000000000, 1000000000))
+                elif act[0] == "notes_seen":
+                    remote_stop.notes_seen(remote_stop.notes())
+                elif act[0] == "leave":
+                    w.leave()
+                else:
+                    {"seen": remote_stop.page_seen, "gone": remote_stop.page_gone, "report": remote_stop.report}[act[0]](*act[1:])
+                band = w.screen_state()
+                if band:
+                    band.update(deadline_ms=0, now_ms=0)
+                mine = json.loads(w.presence_path().read_text(encoding="utf-8")) if w.presence_path().exists() else None
+                if mine:
+                    mine.update(pid=0, started_at=0, beat_at=0 if act[0] == "leave" else mine["beat_at"])
+                rows.append([enc(act), enc(said([got, band, remote_stop.screens_left(), few(remote_stop.screen_values()), remote_stop.notes(), mine]))])
+        remote.append(rows)
+
+    # ---- 控え(強制で止める前に書き、次の起動で知らせる)
+    work = {"LOT": " NAB123 ", "order": {"受注番号": "J-1"}, "flags": ["b", "a"]}
+    keeps, put = [], {"done": ("を戻しました(まだチェックリストへ積んでいません)。資材計算の画面で確かめてください。要らなければ「はじめから」で消してください。", True),
+                      "busy": ("の控えがありますが、いま別の作業があるので戻しませんでした(次の起動でもう一度ためします)。", False),
+                      "notyet": ("の控えがありますが、まだ戻せていません(次の起動でもう一度ためします)。", False),
+                      "broken": ("を戻せませんでした(控えが読めません)。", True)}
+    for i in range(300 if many else 60):
+        names = pick([[], [], ["計算の入力"], ["計算の入力", remote_stop.WAITING_SCREEN], [remote_stop.WAITING_SCREEN]])
+        values = pick([[], [], [{"screen": "梱包明細", "label": "重量1", "value": "12.5"}], [{"screen": "", "label": " ", "value": ""}] * 33])
+        material = pick([None, None, work, {"LOT": "L2", "order": None}, {"LOT": "", "order": {"受注番号": "J-9"}}, "読めない"])
+        how = pick(list(put))
+        place = Path(tempfile.mkdtemp(dir=_WORK))
+
+        def state(m=material):
+            if m == "読めない":
+                raise ValueError("x")
+            return m if m and m["LOT"].strip() else None
+        with mock.patch.multiple(stop_keep, keep_dir=lambda p=place: p, _material_state=state, _shown={},
+                                 _restore_material=lambda d, when, h=how: (f"{when} に管理者の停止で保存できなかった{stop_keep._material_label(d)}{put[h][0]}", put[h][1])), \
+                mock.patch.object(remote_stop, "screen_values", lambda: (names, values)), mock.patch.object(control_state, "values", lambda: ([], [])):
+            saved = stop_keep.save()
+            if i % 10 == 0:
+                (place / "控え-00000000-000000.json").write_text(pick(["{壊れ", "[1]", '{"saved_at": "x", "screens": [1, null], "fields": ["y", {"value": 3}]}', "{}"]), encoding="utf-8")
+            start = tree(place)
+            notes = stop_keep.restore()
+            after = tree(place)
+            stop_keep.acknowledge(["ほかの知らせ", *notes])
+            keeps.append([enc([names, values, material, how, {k: v for k, v in start.items() if "00000000-000000" in k}]),
+                          [enc(saved), *(_keep_marks(x) for x in (start, notes, after, tree(place)))]])
+    # ---- アクセス権限(お願いを出せる端末か)
+    who = [None, "", " ", "u1", "U1 ", "ｕ１", "pc-1", "PC-1", "ＰＣ-1", "ほか", 1, 1.0, "Straße"]
+    marks = ["Administrator", "administrator", "ＡＤＭＩＮＩＳＴＲＡＴＯＲ", "Administrator、L-1", "L-1／Administrator", "L-1;Administrator2", "", None, "L-1\u3000Administrator", "a|Administrator\n", 1]
+    rights = []
+    for _ in range(20000 if many else 300):
+        row = {"ログインID": pick(who), "PC名": pick(who), "権限": pick(marks), "有効": pick([1, 1, "1", "有効", True, 0, 0.0, 0.5, None, "", "0", "No", "ＯＦＦ", "無効", "いいえ", "False "])}
+        rights.append([enc(row), [remote_stop.rule_matches(row, pc := pick(["PC-1", "pc-1", ""]), login := pick(["u1", "U1", "", "STRASSE"])), remote_stop.has_administrator([row["権限"]])], pc, login])
+    return {"rights": rights, "idle": idle, "pages": pages, "asks": asks, "orders": orders_, "remote": remote, "keeps": keeps}
+
+
+def _keep_marks(value):
+    """控えの名前と時刻は、書いた時で変わる。"""
+    import re
+    text = json.dumps(value, ensure_ascii=False)
+    text = re.sub(r"控え-(?!0{8})\d{8}-\d{6}", "控え-<時刻>", text)
+    text = re.sub(r'((?:saved|restored)_at\\": )[\d.]+', r"\1 0", text)
+    return json.loads(re.sub(r"\d\d/\d\d \d\d:\d\d", "<いつ>", text))
+
+
 PARTS = {"土1_丸め.json": rounding, "土2_取り込み元.json": sources, "土3_手元.json": local_store, "土4_ログ.json": logs, "土5_設定.json": settings,
          "資1_員数.json": material, "資1_受注.json": orders, "ペ2_ラベル.json": pena_labels,
          "ペ1_マスタ.json": pena_master,
-         "ペ3_状態.json": pena_state, "ペ3_引き当て.json": pena_lookup, "ペ3_全サイズ.json": pena_all_size, "ペ3_流れ.json": pena_workflow, "ペ4_設定.json": pena_settings}
+         "ペ3_状態.json": pena_state, "ペ3_引き当て.json": pena_lookup, "ペ3_全サイズ.json": pena_all_size, "ペ3_流れ.json": pena_workflow, "ペ4_設定.json": pena_settings,
+         "統2_終わり.json": shell_end}
 
 
 def text_of(data) -> str:

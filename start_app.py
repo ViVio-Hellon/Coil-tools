@@ -735,19 +735,26 @@ def _initialize(srv, *, watch_idle: bool = True) -> None:
     (失敗は待機画面に出す)。背景の取り込みをいつまで待つかは `run_initializers`。
     """
     import app as app_module
-    from common import control_state, idle_exit
+    from common import control_state, idle_exit, rust_link
 
     # 画面が居なくなったら終わる(基盤仕様書 2.8)。**見張りはプロセスに1つ。**
     # 3機能の画面と統合画面の外枠が、同じ見張りへ心拍を送る。
     # 処理中(資材計算の取り込み)は落とさない。スリープから戻ったら、
     # 梱包明細の画面の空きの猶予も数え直す
-    if watch_idle:
+    by_rust = rust_link.owns("統2")
+    if by_rust:                                   # 画面を数えるのも、終わらせるのも外枠(Rust)
+        control_state.hand_over()
+        rust_link.kick("shell.watch")
+    elif watch_idle:
         # 3機能すべての後始末を呼ぶ(以前は並びの先頭だけ。統合 1.2.26)
         idle_exit.install(srv.stop, app_module.busy, on_wake=app_module.on_wake,
                           held=control_state.held)
 
     run_initializers(srv, app_module.all_modules())
-    _watch_remote_stop(srv, kind="browser" if watch_idle else "desktop")
+    if by_rust:                                   # 停止の控えを戻し、管理者以外停止のお願いを見張る
+        rust_link.kick("shell.start")
+    else:
+        _watch_remote_stop(srv, kind="browser" if watch_idle else "desktop")
     # 15 分おきに参照パスと手元の写しを比べ、変わっていれば写し直す(統合 1.2.77・現場の指示)
     try:
         from common import auto_refresh

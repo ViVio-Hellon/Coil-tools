@@ -206,7 +206,8 @@ def skip_sleep(wall: Optional[float] = None, mono: Optional[float] = None) -> bo
 
 def start(report: Callable[[list, bool], None]) -> threading.Event:
     """変わるたびに `report(残っているもの, 管理者以外停止中か)` を呼ぶ。返した Event を立てると止まる。"""
-    halt = threading.Event()
+    global _halt
+    halt = _halt = threading.Event()
 
     def loop() -> None:
         last: Any = None
@@ -225,6 +226,15 @@ def start(report: Callable[[list, bool], None]) -> threading.Event:
 
     threading.Thread(target=loop, name="control-state", daemon=True).start()
     return halt
+
+
+_halt: Optional[threading.Event] = None
+
+
+def hand_over() -> None:
+    """見張りを外枠(Rust)に渡す。ここから先、残っているものを知らせるのは Rust だけ。"""
+    if _halt is not None:
+        _halt.set()
 
 
 def reset() -> None:

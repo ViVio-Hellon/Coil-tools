@@ -24,7 +24,7 @@ use serde_json::json;
 use crate::bridge::{self, Bridge, Event, Phase, Shell};
 use crate::control::{self, Answer};
 use crate::router::{self, Shared, Via};
-use crate::{config, instance, logs, process, web};
+use crate::{config, features, instance, logs, process, web};
 
 /// 同じものを2つ起こしたとき、動いている方の準備を待つ上限(取り込みを待つ 150 秒より長く)
 const REUSE_WAIT: Duration = Duration::from_secs(180);
@@ -204,24 +204,27 @@ fn begin(mode: &'static str, port: u16, diagnostic: bool) -> Arc<Bridge> {
     bridge
 }
 
-/// 止めてよいか。**決めるのは Python**(`common/control_state.py`)
-fn may_stop(bridge: &Bridge, force: bool) -> Answer {
+/// 止めてよいか。決めるのは `features::shell`(起動の途中と、設定で戻したときは Python の `common/control_state.py`)
+fn may_stop(bridge: &Arc<Bridge>, force: bool) -> Answer {
     let go = || Answer::new(0, "終了します");
     if bridge.phase() != Phase::Started {
         return go(); // まだ始まっていない・もう居ない。失うものが無い
     }
-    match bridge.ask("/api/control/stop", &json!({"force": force}), JUDGE_WAIT) {
-        Ok(v) => {
-            let code = v["code"].as_i64().unwrap_or(1) as i32;
-            if code == 0 && v["pages"].as_u64().unwrap_or(0) > 0 {
+    let said = features::shell::judge(bridge, force, JUDGE_WAIT).unwrap_or_else(|| {
+        let v = bridge.ask("/api/control/stop", &json!({"force": force}), JUDGE_WAIT)?;
+        Ok((Answer::new(v["code"].as_i64().unwrap_or(1) as i32, v["message"].as_str().unwrap_or("")), v["pages"].as_u64().unwrap_or(0) as usize))
+    });
+    match said {
+        Ok((answer, pages)) => {
+            if answer.code == 0 && pages > 0 {
                 // 開いている画面が「終了しました」に替わるのを少し待つ(画面は毎秒たずねている)
                 thread::sleep(Duration::from_millis(1300));
             }
-            Answer::new(code, v["message"].as_str().unwrap_or(""))
+            answer
         }
         Err(e) if e == "HTTP 503" => go(), // 本体を組み立てている途中(待機画面が答えている)
         Err(e) => {
-            logs::info(&format!("止めてよいかを Python に訊けませんでした: {e}"));
+            logs::info(&format!("止めてよいかを確かめられませんでした: {e}"));
             if !force {
                 Answer::new(1, "処理が答えないので、止めてよいか確かめられません。少し待ってからもう一度止めてください")
             } else if control::admin_stop() {
@@ -235,11 +238,19 @@ fn may_stop(bridge: &Bridge, force: bool) -> Answer {
 
 /// Python の知らせを受ける。`lost` は、動いていた Python が居なくなったときの画面の出し方
 fn listen(mode: &'static str, bridge: &Arc<Bridge>, lost: impl Fn() + Send + Sync + 'static) {
+    let ready = Arc::downgrade(bridge);
     bridge.set_on_event(move |event| match event {
         Event::Stage(text) => control::set_stage(&text),
         Event::Ready => {
-            control::console_line("使えるようになりました");
-            control::set_prepared();
+            // 残っているものを Python に聞くことがある。ここは Python の声を受け取る糸なので、待つのは別の糸で
+            let ready = ready.clone();
+            thread::spawn(move || {
+                if let Some(b) = ready.upgrade() {
+                    features::shell::before_ready(&b);
+                }
+                control::console_line("使えるようになりました");
+                control::set_prepared();
+            });
         }
         Event::Left(left, admin_stop) => control::set_left(left, admin_stop),
         Event::Failed(f) => {
@@ -325,6 +336,7 @@ fn run_browser(diagnostic: bool) -> i32 {
         logs::info(&format!("待ち受けが止まりました: {e}"));
     }
     rt.shutdown_timeout(Duration::from_millis(500));
+    features::shell::leave();
     bridge.shutdown(Duration::from_secs(8));
     control::finish();
     control::exit_code()
@@ -354,6 +366,7 @@ pub fn start_python(bridge: &Arc<Bridge>, lost: impl Fn() + Send + Sync + 'stati
 
 /// 窓の側から呼ぶ: 終わるときの片付け
 pub fn close(bridge: &Bridge) -> i32 {
+    features::shell::leave();
     // 標準入力を閉じて Python に終わってもらう。終わらなければ止める
     bridge.shutdown(Duration::from_secs(8));
     control::finish();

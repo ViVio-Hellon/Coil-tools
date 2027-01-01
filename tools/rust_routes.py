@@ -181,7 +181,7 @@ def steps() -> list:
 
     out += [get("明1", browse, before=broken), post("明1", export, {"table": "品"}),
             get("明1", browse, before=lambda w: (w / "details" / "user_config.json").write_text("{壊れ", encoding="utf-8"))]
-    return out + history_steps(setting) + import_steps() + work_steps() + setting_steps(setting) + pena_steps() + pena_screen_steps() + pena_setting_steps() + material_steps()
+    return out + history_steps(setting) + import_steps() + work_steps() + setting_steps(setting) + pena_steps() + pena_screen_steps() + pena_setting_steps() + material_steps() + shell_steps()
 
 
 # ------------------------------------------------------------------ 明2 履歴・記録
@@ -514,7 +514,7 @@ def work_steps() -> list:
     do("screen/claim", {"screen": SCREEN})
     out.append(get("明5", "/details/api/settings", live=True))
     for body in ({"screen": SCREEN, "state": "hidden", "reason": "hidden"}, {"screen": "2枚目"}, {"screen": SCREEN, "state": "visible"}, {}):
-        do("alive", body, live=True, ours=False)
+        do("alive", body, live=True)
     view("/details/meisai", before=lots, live=True)
     do("clear-lot")
     # ロットを開く前
@@ -1034,6 +1034,8 @@ def pena_screen_steps() -> list:
     view("settings")
     out.append(post("ペ3", top + "reload-materials", {}, live=True, before=lambda w: move(off(w), here(w))))
     do("calc-tare", cur(selectedOb=1))
+    do("calc-tare", cur(selectedOb="x"), before=no_incidents)       # 止まった処理の記録に、機能・要求が残る
+    out.append(get("統2", "/api/log/incidents", live=True))
     return out
 
 
@@ -1225,8 +1227,8 @@ def material_steps() -> list:
         out.append(get("資3", "/material/report/checklist", headers=headers, live=True))
     do("screen/release", {"screen": "other"}, live=True)
     for body in ({"screen": APP_SCREEN}, {"screen": APP_SCREEN, "hidden": True}, {"screen": APP_SCREEN, "hidden": False}, {"screen": "other"}, {}):
-        out.append(post("資2", api + "alive", body, live=True, ours=False))
-    out += [get("資2", p, live=True, ours=False) for p in ("/material/", "/material/無い", api + "無い", "/material/calc/")]
+        out.append(post("資2", api + "alive", body, live=True))
+    out += [get("資2", p, live=True, ours=p == "/material/") for p in ("/material/", "/material/無い", api + "無い", "/material/calc/")]
     out += [Step("資2", "GET", api + p, live=True, ours=False) for p in ("calc/lot", "checklist/add")]
     pages()
 
@@ -1457,11 +1459,148 @@ def material_steps() -> list:
     master("auth", {"password": "新しいのA1"})
     master("password", {"current": "新しいのA1", "new": PW, "confirm": PW})
     do("calc/clear", live=True)
-    do("alive", {"screen": APP_SCREEN, "closing": True}, live=True, ours=False)
+    do("alive", {"screen": APP_SCREEN, "closing": True}, live=True)
     see("screen", query={"screen": APP_SCREEN}, live=True)
     do("screen/claim", {"screen": "other"}, live=True)
     pages()
     return out
+
+
+def shell_steps() -> list:
+    """統2・統3: 統合画面・心拍・止めてよいか・ログの画面・管理者以外停止(断りまで。出すのは `two_pcs`)"""
+    out: list = []
+
+    def see(path, part="統2", **kw):
+        out.append(get(part, path, **kw))
+
+    def do(path, body=None, part="統2", **kw):
+        out.append(post(part, path, {} if body is None else body, **kw))
+    here = lambda *names: (lambda w: w.joinpath(*names))                                    # noqa: E731
+    for path in ("/", "/log", "/api/health", "/details/api/health", "/material/api/health", "/material/"):
+        see(path, live=True, before=no_incidents)
+    see("/", query={"go": 1}, live=True)
+    see("/log", query={"embed": 1}, live=True)
+    for path in ("/favicon.ico", "/details/", "/api/shutdown", "/api/control/stop", "/api/alive", "/api/log/settings", "/api/remote-stop/issue"):
+        see(path, ours=path in ("/favicon.ico", "/details/"))
+    # 心拍
+    for body in ({}, {"client": "shell-1", "state": "visible", "reason": "timer"}, {"client": "shell-1", "state": "hidden", "reason": "hidden"},
+                 {"client": "印刷", "state": "visible", "reason": "foreground"}, {"client": "印刷", "leaving": True, "reason": "x" * 30}, {"state": 1, "client": None},
+                 {"client": "routes", "state": "hidden", "unsaved": "x", "fields": 3}, "x", 0):
+        do("/api/alive", body, live=True)
+    do("/api/alive", {}, headers=CROSS)
+    do("/api/alive", {}, headers=NO, live=True)
+    for body in ({"screen": SCREEN, "state": "visible", "reason": "foreground"}, {"screen": "other", "state": "hidden", "reason": "hidden"}, {},
+                 {"screen": "other", "leaving": True}):
+        do("/details/api/alive", body, live=True)
+    for body in ({"screen": "other", "hidden": False}, {"screen": "無い", "hidden": True}, {}, {"screen": "無い", "closing": True}):
+        do("/material/api/alive", body, live=True)
+    # 止めてよいか
+    for headers in (NO, BAD, CROSS):
+        for path in ("/api/control/stop", "/api/shutdown", "/details/api/shutdown", "/material/api/shutdown", "/pena/api/shutdown", "/api/close-answer",
+                     "/api/log/settings", "/api/log/distribution", "/api/client-log", "/api/remote-stop/issue", "/api/remote-stop/report"):
+            do(path, {"force": True}, headers=headers)
+        for path in ("/api/close-ask", "/api/log/status", "/api/log/incidents", "/api/log/incidents/E1", "/api/log/distribution", "/api/remote-stop/state",
+                     "/api/remote-stop/overview"):
+            see(path, headers=headers, live=headers is CROSS)
+    see("/api/log/recent", headers=NO)
+    typed = {"client": "routes", "state": "hidden", "unsaved": ["計算の入力", "計算の入力", 5, ""], "fields": [{"screen": "計算", "label": "外径", "value": "980"}, "x"]}
+    do("/api/alive", typed, live=True)
+    do("/api/control/stop")
+    do("/api/control/stop", {"force": 0})
+    do("/api/alive", {"client": "routes", "state": "hidden", "unsaved": [], "fields": []}, live=True)
+    # 画面が開いているのに、だれも返事をしない
+    see("/api/close-ask", query={"page": "p1"})
+    for path in ("/api/shutdown", "/details/api/shutdown", "/pena/api/shutdown", "/material/api/shutdown"):
+        do(path)
+        see("/api/close-ask", query={"page": "p1"}, live=True)
+    for body in ({"page": "p1", "seq": 1, "state": "working"}, {"page": "p1", "seq": "x", "state": "ok"}, {"page": "p1", "state": "はい"}, {"page": None, "seq": None, "state": "refused"},
+                 {"page": "p9", "seq": 99, "state": "ok"}, {"page": "p1", "seq": 1.5, "state": "refused"}):
+        do("/api/close-answer", body)
+    do("/api/alive", {"client": "shell-1", "page": "p1", "leaving": True}, live=True)
+    do("/api/control/stop")                                                                  # 止めてよい(止めるのは外枠)
+    see("/api/close-ask", query={"page": "p2"})
+    do("/api/alive", {"client": "shell-2", "page": "p2", "leaving": True}, live=True)
+    # 管理者以外停止(出していないとき)
+    for query in ({}, {"page": "p1"}):
+        see("/api/remote-stop/state", "統3", query=query)
+    for body in ({}, {"page": "p1", "labels": ["入力"], "fields": [{"label": "外径", "value": "1"}]}, {"page": 5, "labels": "x", "fields": {}}):
+        do("/api/remote-stop/report", body, "統3")
+    for body in ({}, {"notes": ["無い知らせ"]}, {"notes": "x"}):
+        do("/api/remote-stop/notes-seen", body, "統3")
+    see("/api/remote-stop/overview", "統3", live=True)
+    for what in ("issue", "extend", "clear"):
+        for body in ({}, {"password": "違う", "reason": "更新"}, {"password": None}, {"password": PW}):
+            do(f"/api/remote-stop/{what}", body, "統3", live=True)                           # 断りの文に PC 名が入る
+    do("/api/remote-stop/無い", {}, "統3", ours=False)
+    # ログの画面
+    see("/api/log/status", live=True)
+    see("/api/log/distribution", live=True)
+    for action in ("check", "save"):
+        for folder in ("<W>/ログ2", "<アプリ>/中", "<W>/ファイル/下", "x" * 401, " ", None, 0, 12):
+            do("/api/log/settings", {"action": action, "log_dir": folder}, live=True, before=lambda w: here("ファイル")(w).write_text("x"))
+    see("/api/log/status", live=True)
+    for days in (30, "90", "１２０", " 45 ", 13, 3651, "三十", 99.9, True, "", None, 180):
+        do("/api/log/settings", {"log_dir": "<W>/ログ3", "keep_days": days}, live=True)
+        see("/api/log/status", live=True)
+    for body in ({"action": "無い"}, {"action": "export"}, {"action": "remove", "password": "違う"}, {"action": "reapply", "password": PW}, {"action": "export", "password": PW},
+                 {"action": "export", "password": PW}):
+        do("/api/log/distribution", body, live=True)
+    do("/api/log/settings", {"action": "reset", "log_dir": "x"}, live=True)
+    see("/api/log/distribution", live=True)
+    do("/api/log/distribution", {"action": "reapply", "password": PW}, live=True)
+    dist = here("dist", "common", "設定.json")
+    out.append(get("統2", "/api/log/distribution", live=True, before=lambda w: broken_dist(w)))
+    do("/api/log/distribution", {"action": "reapply", "password": PW}, live=True)
+    do("/api/log/distribution", {"action": "remove", "password": PW}, live=True)
+    do("/api/log/distribution", {"action": "remove", "password": PW}, live=True)
+    see("/api/log/distribution", live=True)
+    do("/api/log/settings", {"action": "reset"}, live=True)
+    # この PC の設定が読めない(壊れている)
+    keep: dict = {}
+
+    def spoil(w):
+        path = w / "local" / "settings.json"
+        keep[w] = path.read_bytes()
+        path.write_text("{壊れ", encoding="utf-8")
+    out.append(post("統2", "/api/log/settings", {"log_dir": "<W>/ログ3"}, live=True, before=spoil))
+    do("/api/theme", {"theme": "dark"}, live=True)
+    see("/", live=True)
+    out.append(get("統2", "/api/log/status", live=True, before=lambda w: (w / "local" / "settings.json").write_bytes(keep.pop(w))))
+    # 画面のエラー
+    error = {"kind": "error", "module": "material", "message": "x is not defined", "source": "http://127.0.0.1/static/js/a.js?t=abc&v=1", "line": 3, "col": 9,
+             "page": "/material/calc?t=abc", "action": "計算", "stack": "Error\n  at a.js:3"}
+    see("/api/log/incidents", live=True, before=no_incidents)
+    later = lambda w: time.sleep(1.02 - time.time() % 1)                                      # noqa: E731  一覧は秒の順。同じ秒の中の順は乱数
+    for body in (error, error, {**error, "module": "x", "source": ""}, {}, {"kind": "offline", "page": "/pena/?token=abc", "count": 4, "message": "届かない"}, {"kind": "offline"}, [1]):
+        do("/api/client-log", body, live=True, before=later)
+    do("/api/client-log", {**error, "stack": "あ" * 9000}, live=True, before=later)
+    see("/api/log/incidents", live=True)
+    for eid in ("E1", "E20200101-000000-AAAA", "..", "<番号>"):
+        see(f"/api/log/incidents/{eid}", live=True)
+    for query in ({"only": "problems", "limit": 50}, {"only": "problems", "limit": "x"}):
+        out.append(get("統2", "/api/log/recent", query=query, live=True, before=lambda w: today_log(w)))
+    for _ in range(62):
+        do("/api/client-log", {"kind": "offline", "page": "/"}, live=True)
+    return out
+
+
+def broken_dist(world) -> None:
+    for path in world.rglob("common/設定.json"):
+        path.write_text("{", encoding="utf-8")
+
+
+def no_incidents(world) -> None:
+    """前の区切りで起こしたエラーの記録を片付ける(同じ秒の中の順は乱数なので、混ざると比べられない)"""
+    for folder in [p for p in world.rglob("incidents") if p.is_dir()]:
+        shutil.rmtree(folder)
+
+
+def today_log(world) -> None:
+    """今日のログを、作り物だけにする(ふだんの行は2つの側で順番も時間も違う)"""
+    for path in (world / "logs").rglob("*.log"):
+        lines = [f"2020/01/01 00:00:{i % 60:02d} | 試験 | {level} | {i} /x?t=abc" for i in range(80) for level in ("INFO", "WARNING", "ERROR")]
+        path.with_suffix(".本物").write_bytes(path.read_bytes())
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def dump_safe(path) -> str:
@@ -1561,7 +1700,8 @@ class Side:
         root = str(ROOT)
         for form in (root.replace("\\", "\\\\"), root):
             text = text.replace(form, "<アプリ>")
-        text = text.replace(self.token, "<合言葉>").replace(str(self.run.url).rstrip("/"), "<入口>")
+        for form, mark in ((self.token, "<合言葉>"), (str(self.run.url or "").rstrip("/"), "<入口>")):
+            text = text.replace(form, mark) if form else text               # 止まっている間は、どちらも空
         text = re.sub(r"\d{8}-\d{6}(?=\.csv)", "<時刻>", text)
         # 今日の時刻(作り物の行は過去の日付なので残る)
         text = re.sub(TODAY(), "<いま>", text)
@@ -1573,13 +1713,16 @@ class Side:
         text = re.sub(r'("elapsed":)[\d.]+', r"\1<秒>", text)
         text = re.sub(r"pbkdf2\$\d+\$[\w+/=]+\$[\w+/=]+", "<撹拌>", text)
         # JSON の読み取りの理由は、言語ごとの部品の英語の文(意味は同じ)
-        text = re.sub(r"Expecting [\w ]+: line \d+ column \d+ \(char \d+\)|key must be a string at line \d+ column \d+", "<JSON の理由>", text)
+        text = re.sub(r"Expecting [\w ]+: line \d+ column \d+ \(char \d+\)|key must be a string at line \d+ column \d+|EOF while parsing [\w ]+ at line \d+ column \d+", "<JSON の理由>", text)
         # いま書いたファイルの更新時刻(作り物の時刻は決まった値なので残る)
         text = re.sub(r"(?<=\d:)(?:179|18\d|19\d)\d{16}(?=\|)", "<時刻>", text)
         text = re.sub(r"時計確認_\w+", "<時計>", text)
         text = re.sub(rf"(?<!\d){urllib.parse.urlsplit(self.run.url).port}(?!\d)", "<ポート>", text)
-        text = re.sub(r'("uptimeSec":)[\d.]+', r"\1<秒>", text)
+        text = re.sub(r'("uptime(?:Sec|_sec)?":)[\d.]+', r"\1<秒>", text)
         text = re.sub(r'("heldSince":")\d\d:\d\d:\d\d', r"\1<いま>", text)
+        text = re.sub(r"AttributeError: [^\"\\]*(?:\\u\w{4}[^\"\\]*)*", "AttributeError: <理由>", text)
+        text = re.sub(r'("when":")20\d\d/\d\d/\d\d \d\d:\d\d:\d\d', r"\1<いま>", text)
+        text = re.sub(r'("beat":")\d\d:\d\d:\d\d', r"\1<いま>", text)
         text = re.sub(r"(・確かめた )\d\d:\d\d(?!:)", r"\1<いま>", text)
         text = re.sub(r"(>稼働 )\d+時間\d+分\d+秒", r"\1<長さ>", text)
         text = re.sub(r"((?:経過|最終応答) |<th>状態DB 無操作</th><td>)[\d.]+ 秒", r"\1<長さ> 秒", text)
@@ -1757,7 +1900,7 @@ def together_material() -> list:
 
 
 def material_kept() -> list:
-    """作業の途中で強制に止める → 次に起こすと、作業がそのまま戻る(資2。作業の持ち主は Rust、控えを書くのは Python)"""
+    """作業の途中で強制に止める → 次に起こすと、作業がそのまま戻る(資2。作業も控えも Rust。統2 を戻した形では、控えを書くのは Python)"""
     said: list = []
     side = Side("Rust", {})
     lots = material_tables()["仕掛引当"][1]
@@ -1794,6 +1937,175 @@ def material_kept() -> list:
         side.run.proc.wait(timeout=60)
         shutil.rmtree(side.world, ignore_errors=True)
     return said
+
+
+def up(side) -> None:
+    side.run = exe_shell.Running(side.env, side.world)
+    if side.run.wait_for("ready", "error").get("event") != "ready":
+        raise RuntimeError(f"{side.label} を起動できません: {side.run.events}")
+    side.token = exe_shell.page_token(side.run.url)
+
+
+def put_away(*sides) -> None:
+    for side in sides:
+        if side.run is not None:
+            exe_shell.call(side.env, side.world, "--stop", "--force")
+            side.run.proc.wait(timeout=60)
+        shutil.rmtree(side.world, ignore_errors=True)
+
+
+def ending() -> list:
+    """外から止める頼み → 画面に確かめる → 断る・時間切れのあとで閉じてよい。2つの形で同じか(統2)"""
+    told: dict = {}
+
+    def play(side):
+        said = told[side.label] = []
+
+        def answer(state, wait_first=0.0):
+            """頼みが来るのを待って、画面の返事を送る"""
+            end, seq = time.monotonic() + 20, 0
+            while not seq and time.monotonic() < end:
+                seq = json.loads(side.send(get("統2", "/api/close-ask", query={"page": "p"}))["body"])["seq"]
+                time.sleep(0.05)
+            time.sleep(wait_first)
+            said.append((state, side.send(post("統2", "/api/close-answer", {"page": "p", "seq": seq, "state": state}))["body"]))
+        try:
+            up(side)
+            side.send(post("統2", "/api/alive", {"client": "shell-1", "page": "p", "state": "visible"}))
+            for path in ("/api/shutdown", "/material/api/shutdown"):
+                hand = threading.Thread(target=answer, args=("refused",))
+                hand.start()
+                got = side.send(post("統2", path, {}))
+                hand.join()
+                said.append((path, got["status"], got["body"]))
+            side.send(post("統2", "/api/alive", {"client": "shell-1", "page": "p", "state": "visible", "unsaved": ["入力"]}))
+            said.append(("--stop", exe_shell.call(side.env, side.world, "--stop")[0]))                                       # 打ちかけがあるので 3
+            side.send(post("統2", "/api/alive", {"client": "shell-1", "page": "p", "state": "visible", "unsaved": []}))
+            hand = threading.Thread(target=answer, args=("working",))
+            hand.start()
+            got = side.send(post("統2", "/api/shutdown", {}))                                # 確かめている間に、待つのをあきらめる
+            hand.join()
+            said.append(("asking", got["status"], got["body"]))
+            answer("ok")                                                                     # あとから「閉じてよい」→ 自分で止まる
+            said.append(("終わり", side.run.proc.wait(timeout=60)))
+        except Exception as exc:                        # noqa: BLE001
+            said.append(f"{type(exc).__name__}: {exc}")
+        finally:
+            put_away(side)
+    sides = [Side("Python", {"python_features": ["all"]}), Side("Rust", {})]
+    threads = [threading.Thread(target=play, args=(s,)) for s in sides]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    wrong = [] if told["Python"] == told["Rust"] else [f"答えが違う\n      Python: {told['Python']}\n      Rust:   {told['Rust']}"]
+    if ("終わり", 0) not in told["Rust"] or ("--stop", 3) not in told["Rust"]:
+        wrong.append(f"終わり方が違う: {told['Rust']}")
+    return wrong
+
+
+def two_pcs() -> list:
+    """管理者以外停止(統3): 1台がお願いを出すと、もう1台が止まり、解除するまで起動しない。Python の版と混ざっていても同じか"""
+    ALL = {"python_features": ["all"]}
+    told: dict = {}
+
+    def play(name, admin_set, other_set):
+        said = told[name] = []
+        admin, other = Side("管理者", admin_set), Side("ほか", other_set)
+        conn = sqlite3.connect(admin.world / MASTER_FILE)
+        with conn:
+            conn.execute('CREATE TABLE "アクセス権限" ("ログインID" TEXT, "PC名" TEXT, "権限" TEXT, "有効" INTEGER)')
+            conn.execute("INSERT INTO アクセス権限 VALUES ('', 'PC-ADMIN', 'L-1、Administrator', -1)")
+        conn.close()
+        other.env["COIL_TOOL_MASTER_DB_DIR"] = admin.env["COIL_TOOL_MASTER_DB_DIR"]
+        admin.env.update(COMPUTERNAME="PC-ADMIN", USERNAME="kanri")
+        other.env.update(COMPUTERNAME="PC-B", USERNAME="genba")
+
+        def plain(text):
+            text = re.sub(r"[0-9a-f]{32}", "<番号>", other.normal(admin.normal(text)))
+            text = re.sub(r"-\d{8}-\d{6}(?=\.json)", "-<時刻>", text)
+            text = re.sub(r"\d{2}/\d{2} \d{2}:\d{2}|\d{2}:\d{2}(:\d{2})?", "<時刻>", text)
+            return re.sub(r'("[\w_]*(?:left|at|until|sec|_ago|_ms|pid|remaining)[\w_]*":)[\d.]+', r"\1<数>", text)
+
+        def tell(side, what, answer):
+            said.append((side.label, what, answer["status"], plain(answer["body"])))
+
+        def ask(side, what, **body):
+            tell(side, what, side.send(post("統3", f"/api/remote-stop/{what}", body)))
+
+        def overview(what, until=lambda o: True):
+            end = time.monotonic() + 90
+            while True:
+                got = admin.send(get("統3", "/api/remote-stop/overview"))
+                if until(json.loads(got["body"])) or time.monotonic() > end:
+                    return tell(admin, what, got)
+                time.sleep(0.5)
+        try:
+            up(admin)
+            up(other)
+            ask(other, "issue", password=PW)                                                 # Administrator でない
+            overview("2台とも動いている", lambda o: len(o["pcs"]) == 2)
+            ask(admin, "clear", password=PW)
+            ask(admin, "issue", password=PW, reason="更新のため")
+            ask(admin, "issue", password=PW)
+            end = time.monotonic() + 20
+            while not json.loads(other.send(get("統3", "/api/remote-stop/state", query={"page": "p"}))["body"])["request"] and time.monotonic() < end:
+                time.sleep(0.2)
+            tell(other, "帯", other.send(get("統3", "/api/remote-stop/state", query={"page": "p"})))
+            ask(other, "report", page="p", labels=["計算の入力"], fields=[{"screen": "計算", "label": "外径", "value": "980"}])
+            code, text = exe_shell.call(other.env, other.world, "--stop")[:2]
+            said.append(("ほか", "--stop", code, plain(str(text))))
+            time.sleep(6)                                                                    # 打ちかけが残っている間は待つ
+            tell(other, "帯2", other.send(get("統3", "/api/remote-stop/state", query={"page": "p"})))
+            said.append(("ほか", "まだ動いている", other.run.proc.poll()))
+            ask(other, "report", page="p", labels=[], fields=[])
+            said.append(("ほか", "終わり", other.run.proc.wait(timeout=90)))
+            overview("止まりました")
+            other.run = exe_shell.Running(other.env, other.world)                            # お願いが出ている間は起動しない
+            got = other.run.wait_for("ready", "error")
+            said.append(("ほか", "起動", got.get("event"), got.get("code")))
+            exe_shell.call(other.env, other.world, "--stop", "--force")
+            other.run.proc.wait(timeout=90)
+            ask(admin, "extend", password=PW)
+            ask(admin, "clear", password="違う")
+            ask(admin, "clear", password=PW)
+            up(other)
+            overview("解除のあと")
+            # 強制で止めるとき、打ちかけは控えに残り、次の起動で知らせる
+            ask(admin, "issue", password=PW)
+            time.sleep(7)
+            ask(other, "report", page="p", labels=["計算の入力"], fields=[{"screen": "計算", "label": "外径", "value": "980"}])
+            said.append(("ほか", "--stop --force", exe_shell.call(other.env, other.world, "--stop", "--force")[0]))
+            said.append(("ほか", "終わり", other.run.proc.wait(timeout=60)))
+            ask(admin, "clear", password=PW)
+            up(other)
+            end = time.monotonic() + 20
+            while not json.loads(other.send(get("統3", "/api/remote-stop/state"))["body"])["notes"] and time.monotonic() < end:
+                time.sleep(0.2)
+            got = other.send(get("統3", "/api/remote-stop/state"))
+            tell(other, "知らせ", got)
+            ask(other, "notes-seen", notes=json.loads(got["body"])["notes"])
+            kept = [p for p in other.world.rglob("停止控え/**/*.json")]
+            said.append(("ほか", "控え", [p.parent.name for p in kept]))
+        except Exception as exc:                        # noqa: BLE001
+            said.append(f"{type(exc).__name__}: {exc}")
+        finally:
+            put_away(admin, other)
+    plays = [("Python だけ", ALL, ALL), ("Rust だけ", {}, {}), ("管理者だけ Rust", {}, ALL), ("ほかだけ Rust", ALL, {})]
+    for pair in (plays[:2], plays[2:]):
+        threads = [threading.Thread(target=play, args=p) for p in pair]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+    want, wrong = told["Python だけ"], []
+    for name, got in told.items():
+        if got != want:
+            at = next((i for i, (a, b) in enumerate(zip(want, got)) if a != b), min(len(want), len(got)))
+            wrong.append(f"{name}: {at}番目\n      Python: {want[at:at + 1]}\n      こちら: {got[at:at + 1]}")
+    if [x for x in want if isinstance(x, str)] or ("ほか", "起動", "error", "data_unavailable") not in want or len(want) < 25:
+        wrong.append(f"筋書きどおりに動いていない: {want}")
+    return wrong
 
 
 def together() -> list:
@@ -1879,7 +2191,7 @@ def main() -> int:
     parser.add_argument("--keep", default="", help="Rust の側でも Python に戻しておく区切り(カンマ区切り。混ざった形の確かめ)")
     parser.add_argument("--show", type=int, default=20, help="違いを何件まで出すか")
     args = parser.parse_args()
-    only = {"": None, "資": ("資2", "資3", "資4")}.get(args.only, (args.only,))        # 資材計算は3つで1つの流れ
+    only = {"": None, "資": ("資2", "資3", "資4"), "統2": ("統2", "統3")}.get(args.only, (args.only,))        # 資材計算は3つで1つの流れ
     plan = [s for s in steps() if only is None or s.part in only or s.part == "準備"]
     sides = [Side("Python", {"python_features": ["all"]}), Side("Rust", {"python_features": args.keep.split(",")} if args.keep else {})]
     threads = [threading.Thread(target=side.go, args=(plan,)) for side in sides]
@@ -1921,7 +2233,7 @@ def main() -> int:
             bad = "\n     ".join([f"{n}: {first_difference(text(a), text(b))}" for (n, a), (_, b) in zip(old, rows) if a != b][:5]) or "件数が違う"
             print(f"  NG {part} 置いてある見本と Python の答えが違う(計算や画面を直したなら --write): {bad}")
             wrong += 1
-    if args.only in ("", "明2", "明3", "明4", "明5", "ペ1", "ペ3", "ペ4", "資"):
+    if args.only in ("", "明2", "明3", "明4", "明5", "ペ1", "ペ3", "ペ4", "資", "統2"):
         if python.dump != rust.dump:
             wrong += 1
             print("  NG 共有・手元の履歴の中身が違う: " + first_difference(python.dump, rust.dump))
@@ -1944,6 +2256,13 @@ def main() -> int:
         for why in together_material():
             wrong += 1
             print(f"  NG 2台が同時に梱包資材マスタを直す: {why}")
+    if args.only in ("", "統2") and not args.keep:
+        for why in ending():
+            wrong += 1
+            print(f"  NG 外から止める頼み: {why}")
+        for why in two_pcs():
+            wrong += 1
+            print(f"  NG 管理者以外停止(2台): {why}")
     a, b = log_shape(python.log), log_shape(rust.log)
     if a != b:
         wrong += 1

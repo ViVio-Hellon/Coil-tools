@@ -14,7 +14,7 @@ use coil_biz::pena::{html_escape, master_admin};
 use coil_biz::pynum::{digit, strip};
 use serde_json::{json, Map, Value};
 
-use super::{details_import, details_settings, html_reply, json_reply, material, ours, Reply, Req};
+use super::{details_import, details_settings, html_reply, json_reply, material, ours, shell, Reply, Req};
 use crate::bridge::Bridge;
 
 const LOG: &str = "modules.packing_pena_label.server";
@@ -64,6 +64,11 @@ impl Outside for Owner {
         self.ask("pena.dist_build", &json!({"out": of("out"), "withSettings": body.get("withSettings").unwrap_or(&json!(true)), "force": of("force"), "zip": of("zip")}))
     }
     fn stop(&self) -> bool {
+        if self.0.upgrade().and_then(|b| b.facts()).is_some_and(|f| shell::here(&f)) {
+            log::info(LOG, "停止要求を受け付けました。サーバーを停止します。");
+            shell::stop_from_module();
+            return true;
+        }
         self.ask("pena.stop", &json!({})).is_ok_and(|v| v["ok"] == true)
     }
 }
@@ -156,8 +161,9 @@ pub fn body_of(req: &Req) -> Result<Map<String, Value>, Reply> {
 }
 /// エラーの記録を作って、番号を返す
 fn incident(req: &Req, why: &str) -> String {
-    let title = format!("{} {}", if req.post { "POST" } else { "GET" }, req.path);
-    let said = req.bridge.ask_owner("pena.incident", &json!({"path": title, "why": why})).unwrap_or(Value::Null);
+    let title = format!("{} {}", if req.post { "POST" } else { "GET" }, req.path.trim_start_matches("/pena"));
+    let kind = if why.starts_with("invalid literal") { "ValueError: " } else { "" };      // 一覧に出る文を Python と同じに
+    let said = req.bridge.ask_owner("pena.incident", &json!({"path": title, "why": format!("{kind}{why}"), "facts": super::incident_facts(req)})).unwrap_or(Value::Null);
     said["error_id"].as_str().unwrap_or("").into()
 }
 pub fn failed(req: &Req, why: &str) -> Reply {
@@ -170,10 +176,24 @@ pub fn api(req: &Req) -> Reply {
         Ok(b) => b,
         Err(no) => return no,
     };
+    if api_name(&req.path) == Some("shutdown") {
+        if let Some(no) = stop_refused(req, &body) {
+            return no;
+        }
+    }
     match pena(req.bridge, &req.facts).and_then(|p| p.api(api_name(&req.path).unwrap_or(""), &body)) {
         Ok((status, body)) => json_reply(status, &body),
         Err(why) => failed(req, &why),
     }
+}
+
+/// 止める前の関門(処理中 → 開いている画面に確かめる)。どの機能の停止口も同じ
+fn stop_refused(req: &Req, body: &Map<String, Value>) -> Option<Reply> {
+    if shell::here(&req.facts) {
+        return shell::gate(req, body);
+    }
+    let said = req.bridge.ask_owner("shell.refusal", &json!({"body": body, "path": req.path})).unwrap_or_default();
+    said["status"].as_u64().map(|status| json_reply(status as u16, &said["body"]))
 }
 
 /// 口でない道への POST

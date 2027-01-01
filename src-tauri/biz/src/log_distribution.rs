@@ -211,6 +211,26 @@ impl Distribution {
         })
     }
 
+    /// 画面に出す、いまの様子。`shown` は置き場所の見せ方
+    pub fn summary(&self, shown: &str) -> Map<String, J> {
+        let (bundle, problem) = match self.load() {
+            Ok(b) => (b, String::new()),
+            Err(why) => (None, why),
+        };
+        let current = ls::load(&self.settings);
+        let items: Vec<J> = ITEMS.iter().map(|(key, name)| {
+            let value = current.get(*key).filter(|v| is_set(Some(v)));
+            json!({"key": key, "label": name, "set": value.is_some(), "value": value.map_or("（既定のまま）".into(), |v| show(key, v))})
+        }).collect();
+        let exists = bundle.is_some();
+        let b = bundle.unwrap_or_default();
+        let contents: Vec<J> = b.settings.iter().map(|(k, v)| json!({"label": label(k), "value": show(k, v)})).collect();
+        let out = json!({"exists": exists, "problem": problem, "skipped": b.skipped, "path": self.dir.display().to_string(), "where": shown, "items": items,
+                         "applied_at": current.get(KEY_APPLIED).and_then(|a| a.get("at")).cloned().unwrap_or(json!("")), "contents": contents,
+                         "created_at": b.created_at, "created_on": b.created_on});
+        if let J::Object(o) = out { o } else { Map::new() }
+    }
+
     /// この PC のいまの設定を書き出す(前の中身は置き換える)
     pub fn export(&self) -> Outcome {
         let current = ls::load(&self.settings);

@@ -123,6 +123,19 @@ impl Material {
     fn work(&self) -> MutexGuard<'_, Work> {
         self.work.lock().unwrap_or_else(|e| e.into_inner())
     }
+    /// いまの作業(強制で止めるときの控え)
+    pub fn work_now(&self) -> J {
+        self.work().state.to_json()
+    }
+    /// 控えから作業を戻す。いま別の作業があれば戻さない
+    pub fn put_back(&self, state: &J) -> bool {
+        let mut work = self.work();
+        let free = strip(&work.state.LOT).is_empty();
+        if free {
+            work.state = CalcState::from_json(state);
+        }
+        free
+    }
     /// 前に止めたときの控えから、作業を戻す
     pub fn restore(&self, state: &J) {
         self.work().state = CalcState::from_json(state);

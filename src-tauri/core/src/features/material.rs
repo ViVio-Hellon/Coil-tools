@@ -4,7 +4,7 @@
 //! 3つの区切りは一緒に切り替え、一緒に戻す。まだ Python に聞くのは、ログの場所と、管理者パスワード(明5 を戻したとき)だけ
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, Weak};
 use std::time::Duration;
 
@@ -21,7 +21,7 @@ use minijinja::value::{Kwargs, Value as V};
 use minijinja::{context, Environment};
 use serde_json::{json, Map, Value};
 
-use super::{details_import, details_page, details_settings, html, html_reply, json_reply, ours, pena, static_of, Reply, Req};
+use super::{details_import, details_page, details_settings, html, html_reply, json_reply, ours, pena, shell, static_of, Reply, Req};
 use crate::bridge::Bridge;
 
 const BASE: &str = "/material";
@@ -101,7 +101,7 @@ impl Outside for Owner {
     fn state_changed(&self, state: &Value) {
         // 頼みは並んで処理されるので、番号で新しいほうだけを残してもらう
         static NEXT: AtomicU64 = AtomicU64::new(1);
-        if let Some((b, _)) = self.live() {
+        if let Some((b, _)) = self.live().filter(|(_, f)| !shell::here(f)) {
             b.tell_owner("material.state", &json!({"no": NEXT.fetch_add(1, Ordering::SeqCst), "state": state}));
         }
     }
@@ -138,10 +138,36 @@ pub fn results(bridge: &Arc<Bridge>, facts: &Value) -> ((PathBuf, String), Optio
     ((p.konpo_dir, p.konpo_file), second)
 }
 
+/// 共有の梱包資材マスタ (フォルダ, ファイル)
+pub fn master_place(bridge: &Arc<Bridge>, facts: &Value) -> (PathBuf, Option<PathBuf>) {
+    let m = material(bridge, facts);
+    let p = m.sync.cfg.places();
+    let db = p.find_master(&m.sync.cfg.known.master_db);
+    (p.master_dir, db)
+}
+/// 走っている処理の名前
+pub fn running(bridge: &Arc<Bridge>, facts: &Value) -> Option<String> {
+    material(bridge, facts).sync.jobs.running_label()
+}
+/// 起動時の取り込みがまだ続いているか
+pub fn booting() -> bool {
+    BOOTING.load(Ordering::SeqCst)
+}
+static BOOTING: AtomicBool = AtomicBool::new(false);
+pub fn work_now(bridge: &Arc<Bridge>, facts: &Value) -> Value {
+    material(bridge, facts).work_now()
+}
+pub fn put_back(bridge: &Arc<Bridge>, facts: &Value, state: &Value) -> bool {
+    material(bridge, facts).put_back(state)
+}
+
 // ------------------------------------------------------------------ 裏の仕事(起動・15分おき)
 /// 頼まれた仕事を別スレッドで行う。**失敗しても、終わったことは必ず知らせる**(起動が待っている)
 pub fn on_kick(bridge: &Weak<Bridge>, what: &str) {
     let (bridge, what) = (bridge.clone(), what.to_string());
+    if what == "material.boot" {
+        BOOTING.store(true, Ordering::SeqCst);
+    }
     let started = std::thread::Builder::new().name("material-work".into()).spawn(move || {
         let Some(bridge) = bridge.upgrade() else { return };
         let facts = bridge.facts().unwrap_or_default();
@@ -159,6 +185,9 @@ pub fn on_kick(bridge: &Weak<Bridge>, what: &str) {
         });
         if std::panic::catch_unwind(work).is_err() {
             log::warn(LAUNCHER, &format!("資材計算の裏の仕事が途中で止まりました: {what}"));
+        }
+        if what == "material.boot" {
+            BOOTING.store(false, Ordering::SeqCst);
         }
         let _ = bridge.ask_owner("done", &json!({"what": what}));
     });
@@ -200,7 +229,7 @@ pub fn guard(req: &Req) -> Option<Reply> {
     if path.starts_with("api/") && !req.bridge.is_ready() {
         return refuse(503, "starting", "起動しています");
     }
-    if req.post && !material(req.bridge, &req.facts).door.owns(req.header("x-app-screen")) {
+    if req.post && path != "api/shutdown" && !material(req.bridge, &req.facts).door.owns(req.header("x-app-screen")) {
         return refuse(409, "screen_taken", "この画面は使われていません。別の画面で開いているので、そちらを使うか、この画面を開き直してください");
     }
     None

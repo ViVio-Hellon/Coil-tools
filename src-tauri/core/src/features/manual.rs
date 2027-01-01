@@ -42,7 +42,7 @@ pub fn write_escaped(out: &mut Output, state: &State, value: &V) -> Result<(), m
 }
 
 /// `templates/` を読む。書き方の違いは2つだけ(minijinja の import は、いつも with context)
-fn environment() -> Environment<'static> {
+pub fn environment() -> Environment<'static> {
     let mut env = Environment::new();
     env.set_loader(|name| {
         let path = config::app_root().join("templates").join(name);

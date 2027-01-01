@@ -51,6 +51,9 @@ def kept() -> List[str]:
     # この PC の設定を共に使う。どれかを戻すなら3つとも戻す
     if {"資2", "資3", "資4"} & set(out):
         out += [part for part in ("資2", "資3", "資4") if part not in out]
+    # 統合画面・終わり方・ログ(統2)と管理者以外停止(統3)は、開いている画面と打ちかけの入力を共に使う
+    if {"統2", "統3"} & set(out):
+        out += [part for part in ("統2", "統3") if part not in out]
     return out
 
 
@@ -61,6 +64,9 @@ def owns(part: str) -> bool:
     back = _facts_kept if _facts_kept is not None else kept()
     return part not in back and "all" not in back
 
+
+#: 組み立てた本体(戻した形で、Python の断りの文をそのまま作るとき)
+_app = None
 
 #: 外枠に教えた「戻している区切り」。起動のあとに設定が変わっても、持ち主は途中で入れ替えない
 _facts_kept: Optional[List[str]] = None
@@ -98,8 +104,8 @@ def facts(app) -> dict:
     from modules.packing_details.meisai import distribution
 
     from . import app_config, dist_settings, local_settings
-    global _facts_kept
-    _facts_kept = kept()
+    global _facts_kept, _app
+    _facts_kept, _app = kept(), app
     real = app_config.real_location
     return {
         "python_features": _facts_kept,
@@ -131,6 +137,44 @@ def facts(app) -> dict:
         },
         "pena": _pena_facts(app),
         "material": _material_facts(app),
+        "shell": _shell_facts(app),
+    }
+
+
+def _shell_facts(app) -> dict:
+    """統合画面・起動の確かめ・ログの画面・管理者以外停止が使う、変わらない値。"""
+    import sys
+
+    from modules.packing_details.app import module_conf as details_conf
+    from modules.packing_details.meisai import app_config as details_app
+    from modules.packing_details.meisai import config as details_paths
+    from modules.packing_material_calculation.app import module_conf as material_conf
+
+    from . import app_config, log_distribution, dist_settings, logging_utils, remote_stop, shell
+    c, d, m, real = app.config, details_conf(), material_conf(), app_config.real_location
+    pc, login = remote_stop.identity()
+    return {
+        "pc": pc, "login": login, "mode": str(c["MODE"]), "started_at": c["STARTED_AT"],
+        "version_label": app_config.version_label(), "health_poll_ms": app_config.health_poll_seconds() * 1000,
+        "modules": c["MODULES"], "keep_dir": real(app_config.local_dir("data") / "停止控え"),
+        "health": {
+            "app_id": c["APP_ID"], "display_name": c["DISPLAY_NAME"], "version": c["VERSION"], "versions": c["VERSIONS"],
+            "version_set": c["VERSION_SET"], "version_problem": app_config.version_problem(), "app_root": str(app_config.APP_ROOT),
+            "mode": c["MODE"], "port": c["PORT"], "pid": shell.pid(), "job": None,
+            "modules": [{k: x[k] for k in ("key", "label", "display_name", "version", "ported_from", "home")} for x in c["MODULES"]],
+        },
+        "health_details": {
+            "app_id": d["APP_ID"], "display_name": d["DISPLAY_NAME"], "version": d["VERSION"], "mode": d["MODE"],
+            "app_root": str(app_config.APP_ROOT), "module_root": str(details_app.APP_ROOT), "python": platform.python_version(),
+            "python_exe": sys.executable, "version_problem": details_app.version_problem(), "db_path_problem": details_paths.db_path_problem(),
+            "port": c["PORT"], "pid": shell.pid(), "job": None,
+        },
+        "health_material": {"ok": True, "app_id": m["APP_ID"], "display_name": m["DISPLAY_NAME"], "version": m["VERSION"], "mode": m["MODE"]},
+        "log": {
+            "app_root": str(app_config.APP_ROOT), "local_logs": real(app_config.local_dir("logs")), "env_dir": os.environ.get(logging_utils.ENV_LOG_DIR, ""),
+            "pc_name": logging_utils.pc_name(), "tool_id": logging_utils.tool_id(), "node": platform.node(),
+            "dist_dir": str(log_distribution.DIR), "dist_shown": dist_settings.where(log_distribution.DIR),
+        },
     }
 
 
@@ -352,7 +396,7 @@ def _pena_incident(body: dict) -> dict:
     from . import incidents
     eid = incidents.new_id()
     incidents.record("server", f"ペナラベル {body.get('path')}: {body.get('why')}"[:300],
-                     shown=f"処理に失敗しました(エラー番号 {eid})", eid=eid)
+                     shown=f"処理に失敗しました(エラー番号 {eid})", eid=eid, facts=body.get("facts") or {})
     return {"error_id": eid}
 
 
@@ -370,8 +414,69 @@ def _details_boot_import_done(_body: dict) -> dict:
     return {}
 
 
+def _shell_busy(_body: dict) -> dict:
+    """途中で止めると困る処理の名前(資材計算を Python に戻したときだけ)。"""
+    import app as app_module
+    return {"busy": app_module._busy_labels()}
+
+
+def _shell_importing(_body: dict) -> dict:
+    import app as app_module
+    return {"labels": app_module.importing_labels()}
+
+
+def _shell_wake(body: dict) -> dict:
+    """スリープから戻った(梱包明細を Python に戻したときだけ)。"""
+    import app as app_module
+    app_module.on_wake(float(body["gap"]))
+    return {}
+
+
+def _shell_put_material(body: dict) -> dict:
+    """停止の控えから資材計算の作業を戻す(資材計算を Python に戻したときだけ)。"""
+    from modules.packing_material_calculation.app import session
+
+    from . import stop_keep
+    if str(getattr(session.get(), "LOT", "") or "").strip():
+        return {"done": "busy"}
+    try:
+        session.keep(stop_keep.build_material_state(body["state"]))
+    except (TypeError, ValueError) as exc:
+        logging.getLogger("coil_packing_tools.stop_keep").warning("資材計算の作業の控えを戻せませんでした: %s", exc)
+        return {"done": "broken"}
+    return {"done": "done"}
+
+
+def _shell_refusal(body: dict) -> dict:
+    """機能の停止口を断るなら、その返事(統2 を Python に戻したときだけ)。"""
+    import app as app_module
+    with _app.test_request_context(str(body["path"]), method="POST"):
+        refused = app_module._shutdown_refusal(body.get("body") or {})
+        return {} if refused is None else {"status": refused[1], "body": refused[0].get_json()}
+
+
+def _log_status(_body: dict) -> dict:
+    """いまのログの様子。`real_dir` は、外枠から見た実際の置き場所。"""
+    from . import app_config, logging_utils
+    return {**logging_utils.status(), "real_dir": app_config.real_location(logging_utils.log_dir())}
+
+
+def _log_apply(_body: dict) -> dict:
+    """設定を読み直して、ログを書く場所を切り替える。"""
+    from . import logging_utils
+    logging_utils.apply_settings()
+    return _log_status({})
+
+
+def _incident_screen(body: dict) -> dict:
+    """画面(ブラウザ)で起きたエラーの記録を作る。"""
+    from . import incidents
+    return {"error_id": incidents.record("screen", str(body["title"]), shown="画面でエラーが起きました(記録しました)",
+                                         facts=body["facts"], dedup_key=str(body["key"]))}
+
+
 def _save_setting(body: dict) -> dict:
-    """統合アプリの設定を1つ書く(ログの設定もこのファイルに書くので、持ち主は Python のまま。土4 で Rust へ)。"""
+    """統合アプリの設定を1つ書く(ログの設定もこのファイルに書くので、持ち主は Python。統2 を戻したときだけ)。"""
     from . import local_settings
     try:
         local_settings.save(str(body["key"]), body.get("value"))
@@ -387,7 +492,7 @@ def _incident(body: dict) -> dict:
     from . import incidents
     eid = incidents.new_id()
     message = app_module.server_error_message(eid)
-    incidents.record("server", str(body.get("title", ""))[:300], shown=message, eid=eid)
+    incidents.record("server", str(body.get("title", ""))[:300], shown=message, eid=eid, facts=body.get("facts") or {})
     return {"error_id": eid, "message": message}
 
 
@@ -417,6 +522,14 @@ ASKS: Dict[str, Callable[[dict], Any]] = {
     "material.kept_state": _material_kept_state,
     "material.password": _material_password,
     "save_setting": _save_setting,
+    "shell.busy": _shell_busy,
+    "shell.importing": _shell_importing,
+    "shell.wake": _shell_wake,
+    "shell.put_material": _shell_put_material,
+    "shell.refusal": _shell_refusal,
+    "log.status": _log_status,
+    "log.apply": _log_apply,
+    "incident.screen": _incident_screen,
 }
 
 

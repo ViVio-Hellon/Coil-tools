@@ -26,6 +26,8 @@ use serde_json::{json, Value};
 
 /// 標準エラーの末尾を何行覚えておくか(起動に失敗したとき画面に出す)
 const STDERR_LINES: usize = 60;
+/// Python の声を受け取る糸の名前
+const READER: &str = "python-stdout";
 
 /// 1件の応答を待つ上限。取り込みなどの長い処理は背景で走るので、
 /// 1件がこれほど掛かることは無い。止まったまま待たせきりにしないための上限
@@ -99,6 +101,15 @@ struct State {
 
 type Pending = Arc<Mutex<HashMap<u64, mpsc::Sender<Reply>>>>;
 
+/// 準備の何をしているか(待機画面・`/api/health` に出す)
+#[derive(Clone, Default)]
+pub struct Stage {
+    pub text: String,
+    pub key: String,
+    /// 準備でつまずいた理由(空なら無事)
+    pub error: String,
+}
+
 pub struct Bridge {
     root: PathBuf,
     token: String,
@@ -115,6 +126,8 @@ pub struct Bridge {
     closing: AtomicBool,
     /// 起動の準備(取り込み・配布設定)が済んだ
     ready: AtomicBool,
+    /// 準備の様子(`/api/health`)
+    stage: Mutex<Stage>,
     statics: Mutex<StaticMap>,
     /// Rust に切り替えた機能が使う、変わらない値(`common/rust_link.facts`)
     facts: Mutex<Option<Arc<Value>>>,
@@ -142,6 +155,7 @@ impl Bridge {
             shell,
             closing: AtomicBool::new(false),
             ready: AtomicBool::new(false),
+            stage: Mutex::new(Stage { text: "アプリを準備中".into(), key: "prepare".into(), error: String::new() }),
             statics: Mutex::new(Vec::new()),
             facts: Mutex::new(None),
             on_kick: Mutex::new(None),
@@ -184,6 +198,15 @@ impl Bridge {
 
     pub fn is_ready(&self) -> bool {
         self.ready.load(Ordering::SeqCst)
+    }
+
+    pub fn stage(&self) -> Stage {
+        self.stage.lock().unwrap().clone()
+    }
+
+    /// 窓(desktop)かブラウザ版(browser)か
+    pub fn kind(&self) -> &'static str {
+        self.shell.kind
     }
 
     /// 静的ファイルの置き場所(まだ教わっていなければ空 = Python に任せる)
@@ -364,7 +387,7 @@ impl Bridge {
         // 標準出力: 応答と知らせを読む
         let me = self.clone();
         thread::Builder::new()
-            .name("python-stdout".into())
+            .name(READER.into())
             .spawn(move || me.read_loop(stdout))?;
         Ok(())
     }
@@ -458,8 +481,26 @@ impl Bridge {
                     self.tell(Event::Failed(failure)); // 理由の画面は Python が出し続ける
                 }
             }
-            "stage" => self.tell(Event::Stage(head["text"].as_str().unwrap_or("").to_string())),
+            "stage" => {
+                let text = head["text"].as_str().unwrap_or("").to_string();
+                {
+                    let mut stage = self.stage.lock().unwrap();
+                    stage.text = text.clone();
+                    stage.key = head["key"].as_str().unwrap_or("prepare").into();
+                }
+                self.tell(Event::Stage(text));
+            }
+            "trouble" => {
+                let mut stage = self.stage.lock().unwrap();
+                stage.error = head["message"].as_str().unwrap_or("").into();
+                stage.text = "起動に失敗しました".into();
+            }
             "ready" => {
+                {
+                    let mut stage = self.stage.lock().unwrap();
+                    stage.text = head["text"].as_str().unwrap_or("起動完了").into();
+                    stage.key = "done".into();
+                }
                 self.ready.store(true, Ordering::SeqCst);
                 self.tell(Event::Ready);
             }
@@ -567,6 +608,9 @@ impl Bridge {
     }
 
     fn exchange(&self, id: u64, head: &Value, body: &[u8], limit: Duration) -> Result<Reply, String> {
+        if thread::current().name() == Some(READER) {
+            return Err("Python の声を受け取る糸からは聞けません(返事を読めず、止まってしまう)".into());
+        }
         let (sender, receiver) = mpsc::channel();
         self.pending.lock().unwrap().insert(id, sender);
         if let Err(why) = self.send(head, body) {

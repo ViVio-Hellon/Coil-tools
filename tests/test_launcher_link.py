@@ -198,7 +198,7 @@ class ProcessManagerTest(unittest.TestCase):
     """stop.bat(process_manager.py)の戻り値 0 / 3 / 1(止めなかったは 3。統合 1.2.64・ランチャー 1.8.9)。"""
 
     def setUp(self):
-        info = mock.Mock(port=8740, token="t", pid=12345, app_root="")
+        info = mock.Mock(port=8740, token="t", pid=2 ** 22 + 1, app_root="")      # 居ないはずの番号(Linux は上限の外、Windows は4の倍数だけ)
         for target, value in (("read_lock", info), ("probe_health", {"app_id": "x"}),
                               ("is_our_app", True), ("remove_lock", None),
                               ("desktop_running", False)):

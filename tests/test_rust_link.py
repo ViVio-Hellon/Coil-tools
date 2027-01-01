@@ -13,7 +13,7 @@ class Owner(unittest.TestCase):
         self.told = []
         for p in (mock.patch.object(rust_link, "_tell", lambda ev, **kw: self.told.append((ev, kw))),
                   mock.patch.object(rust_link, "_facts_kept", None),
-                  mock.patch.dict(os.environ, {"COIL_PACKING_TOOLS_RUST_PARTS": "統1,明1,明2,明3,明4,明5,ペ1,ペ3,ペ4,資2,資3,資4"}),
+                  mock.patch.dict(os.environ, {"COIL_PACKING_TOOLS_RUST_PARTS": "統1,明1,明2,明3,明4,明5,ペ1,ペ3,ペ4,資2,資3,資4,統2,統3"}),
                   mock.patch.object(local_settings, "get", return_value=None),
                   mock.patch.object(app_config, "load", return_value={})):
             p.start()
@@ -137,6 +137,53 @@ class Owner(unittest.TestCase):
             auto_refresh.refresh_material()
             python.assert_not_called()
         self.assertEqual([kw["what"] for _ev, kw in self.told], ["material.refresh"])
+
+    def test_終わり方と管理者以外停止は_一緒に戻す(self):
+        for back in ("統2", "統3"):
+            with mock.patch.object(local_settings, "get", return_value=[back]):
+                self.assertEqual(sorted(rust_link.kept()), ["統2", "統3"])
+
+    def test_画面の生き死にとお願いを見張るのは1つだけ(self):
+        import start_app
+        from common import control_state, idle_exit
+        srv = mock.Mock()
+        with mock.patch.object(start_app, "run_initializers"), mock.patch.object(start_app, "_watch_remote_stop") as stop, \
+                mock.patch.object(idle_exit, "install") as idle, mock.patch.object(control_state, "hand_over") as over:
+            start_app._initialize(srv)
+            idle.assert_not_called()
+            stop.assert_not_called()
+            over.assert_called_once()
+            self.assertEqual([kw["what"] for ev, kw in self.told if ev == "kick"][:2], ["shell.watch", "shell.start"])
+            self.told.clear()
+            with mock.patch.object(local_settings, "get", return_value=["統2"]):
+                start_app._initialize(srv)
+            idle.assert_called_once()
+            stop.assert_called_once()
+            over.assert_called_once()
+            self.assertFalse([kw for ev, kw in self.told if kw.get("what", "").startswith("shell.")])
+
+    def test_様子を知らせるのは_渡したあとはPythonではない(self):
+        from common import control_state
+        said = []
+        halt = control_state.start(lambda *a: said.append(a))
+        control_state.hand_over()
+        self.assertTrue(halt.is_set())
+
+    def test_停止の控えから戻すのは_いま作業が無いときだけ(self):
+        from modules.packing_material_calculation.app import session
+        from modules.packing_material_calculation.coil_tool.models import CalcState
+        empty, busy = CalcState(), CalcState()
+        busy.LOT = "NAB123"
+        for now, state, want in ((busy, {"LOT": "L2"}, "busy"), (empty, {"LOT": "L2", "知らない欄": 1}, "done"), (empty, {"LOT": "L2", "flags": 5}, "broken")):
+            with self.subTest(want), mock.patch.object(session, "get", return_value=now), mock.patch.object(session, "keep") as keep:
+                got = rust_link.ASKS["shell.put_material"]({"state": state})["done"]
+                self.assertEqual((got, keep.called), (want, want == "done"))
+
+    def test_Rustの処理が止まった記録に_何を送ったかが残る(self):
+        from common import incidents
+        with mock.patch.object(incidents, "record") as record:
+            rust_link.ASKS["incident"]({"title": "統合画面 POST /x: だめ", "facts": {"要求": "POST /x", "送られた値": {"a": 1}}})
+        self.assertEqual(record.call_args.kwargs["facts"]["送られた値"], {"a": 1})
 
 
 if __name__ == "__main__":

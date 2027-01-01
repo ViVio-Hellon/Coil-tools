@@ -1,0 +1,1378 @@
+[
+[
+"GET /favicon.ico",
+{
+"status": 204,
+"headers": {
+"content-type": "image/x-icon",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": ""
+}
+],
+[
+"GET /details/",
+{
+"status": 302,
+"headers": {
+"content-type": "text/html; charset=utf-8",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer",
+"location": "/details/meisai"
+},
+"body": "<!doctype html>\n<html lang=en>\n<title>Redirecting...</title>\n<h1>Redirecting...</h1>\n<p>You should be redirected automatically to the target URL: <a href=\"/details/meisai\">/details/meisai</a>. If not, click the link.\n"
+}
+],
+[
+"POST /api/alive {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"POST /api/control/stop {'force': True} {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/shutdown {'force': True} {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 401,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面は無効になりました"
+}
+}
+}
+],
+[
+"POST /details/api/shutdown {'force': True} {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 401,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面は無効になりました。アプリを開き直してください"
+}
+}
+}
+],
+[
+"POST /material/api/shutdown {'force': True} {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"message": "この画面を開き直してください",
+"ok": false,
+"reason": "bad_token"
+}
+}
+],
+[
+"POST /pena/api/shutdown {'force': True} {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"message": "この画面を開き直してください",
+"ok": false,
+"reason": "bad_token"
+}
+}
+],
+[
+"POST /api/close-answer {'force': True} {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/log/settings {'force': True} {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/log/distribution {'force': True} {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/client-log {'force': True} {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/remote-stop/issue {'force': True} {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/remote-stop/report {'force': True} {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"GET /api/close-ask {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"GET /api/log/status {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"GET /api/log/incidents {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"GET /api/log/incidents/E1 {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"GET /api/log/distribution {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"GET /api/remote-stop/state {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"GET /api/remote-stop/overview {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/control/stop {'force': True} {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/shutdown {'force': True} {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 401,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面は無効になりました"
+}
+}
+}
+],
+[
+"POST /details/api/shutdown {'force': True} {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 401,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面は無効になりました。アプリを開き直してください"
+}
+}
+}
+],
+[
+"POST /material/api/shutdown {'force': True} {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"message": "この画面を開き直してください",
+"ok": false,
+"reason": "bad_token"
+}
+}
+],
+[
+"POST /pena/api/shutdown {'force': True} {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"message": "この画面を開き直してください",
+"ok": false,
+"reason": "bad_token"
+}
+}
+],
+[
+"POST /api/close-answer {'force': True} {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/log/settings {'force': True} {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/log/distribution {'force': True} {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/client-log {'force': True} {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/remote-stop/issue {'force': True} {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/remote-stop/report {'force': True} {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"GET /api/close-ask {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"GET /api/log/status {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"GET /api/log/incidents {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"GET /api/log/incidents/E1 {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"GET /api/log/distribution {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"GET /api/remote-stop/state {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"GET /api/remote-stop/overview {'X-Tool-Token': 'e98195e38186'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/control/stop {'force': True} {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"POST /api/shutdown {'force': True} {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"POST /details/api/shutdown {'force': True} {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"POST /material/api/shutdown {'force': True} {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"POST /pena/api/shutdown {'force': True} {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"POST /api/close-answer {'force': True} {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"POST /api/log/settings {'force': True} {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"POST /api/log/distribution {'force': True} {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"POST /api/client-log {'force': True} {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"POST /api/remote-stop/issue {'force': True} {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"POST /api/remote-stop/report {'force': True} {'Sec-Fetch-Site': 'cross-site'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "cross_origin",
+"message": "別のページからは利用できません"
+}
+}
+}
+],
+[
+"GET /api/log/recent {'X-Tool-Token': '', 'X-Tool-Screen': 'e3818fe38289e381b9e3828be794bbe99da2'}",
+{
+"status": 403,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_token",
+"message": "この画面を開き直してください"
+}
+}
+}
+],
+[
+"POST /api/control/stop",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"code": 3,
+"message": "保存していない入力があります: 計算の入力、計算の入力、5、",
+"ok": true,
+"pages": 3
+}
+}
+],
+[
+"POST /api/control/stop {'force': 0}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"code": 3,
+"message": "保存していない入力があります: 計算の入力、計算の入力、5、",
+"ok": true,
+"pages": 3
+}
+}
+],
+[
+"GET /api/close-ask?page=p1",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"ok": true,
+"seq": 0,
+"stopping": false
+}
+}
+],
+[
+"POST /api/shutdown",
+{
+"status": 409,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"message": "開いているコイル梱包ツールの画面に、保存していない入力を確かめてから閉じるよう頼みました。確かめが済めば自分で終わります(画面に確認が出ていれば答えてください)",
+"ok": false,
+"reason": "asking",
+"running": [
+"開いているコイル梱包ツールの画面に、保存していない入力を確かめてから閉じるよう頼みました。確かめが済めば自分で終わります(画面に確認が出ていれば答えてください)"
+],
+"stopped": false
+}
+}
+],
+[
+"POST /details/api/shutdown",
+{
+"status": 409,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"message": "開いているコイル梱包ツールの画面に、保存していない入力を確かめてから閉じるよう頼みました。確かめが済めば自分で終わります(画面に確認が出ていれば答えてください)",
+"ok": false,
+"reason": "asking",
+"running": [
+"開いているコイル梱包ツールの画面に、保存していない入力を確かめてから閉じるよう頼みました。確かめが済めば自分で終わります(画面に確認が出ていれば答えてください)"
+],
+"stopped": false
+}
+}
+],
+[
+"POST /pena/api/shutdown",
+{
+"status": 409,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"message": "開いているコイル梱包ツールの画面に、保存していない入力を確かめてから閉じるよう頼みました。確かめが済めば自分で終わります(画面に確認が出ていれば答えてください)",
+"ok": false,
+"reason": "asking",
+"running": [
+"開いているコイル梱包ツールの画面に、保存していない入力を確かめてから閉じるよう頼みました。確かめが済めば自分で終わります(画面に確認が出ていれば答えてください)"
+],
+"stopped": false
+}
+}
+],
+[
+"POST /material/api/shutdown",
+{
+"status": 409,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"message": "開いているコイル梱包ツールの画面に、保存していない入力を確かめてから閉じるよう頼みました。確かめが済めば自分で終わります(画面に確認が出ていれば答えてください)",
+"ok": false,
+"reason": "asking",
+"running": [
+"開いているコイル梱包ツールの画面に、保存していない入力を確かめてから閉じるよう頼みました。確かめが済めば自分で終わります(画面に確認が出ていれば答えてください)"
+],
+"stopped": false
+}
+}
+],
+[
+"POST /api/close-answer {'page': 'p1', 'seq': 1, 'state': 'working'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"ok": true,
+"stopping": false
+}
+}
+],
+[
+"POST /api/close-answer {'page': 'p1', 'seq': 'x', 'state': 'ok'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"message": "頼みは取り下げられていました",
+"ok": true,
+"stopping": false
+}
+}
+],
+[
+"POST /api/close-answer {'page': 'p1', 'state': 'はい'}",
+{
+"status": 400,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"error": {
+"code": "bad_state",
+"message": "返事が読めません"
+}
+}
+}
+],
+[
+"POST /api/close-answer {'page': None, 'seq': None, 'state': 'refused'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"message": "頼みは取り下げられていました",
+"ok": true,
+"stopping": false
+}
+}
+],
+[
+"POST /api/close-answer {'page': 'p9', 'seq': 99, 'state': 'ok'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"message": "頼みは取り下げられていました",
+"ok": true,
+"stopping": false
+}
+}
+],
+[
+"POST /api/close-answer {'page': 'p1', 'seq': 1.5, 'state': 'refused'}",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"ok": true,
+"stopping": false
+}
+}
+],
+[
+"POST /api/control/stop",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"code": 0,
+"message": "終了します",
+"ok": true,
+"pages": 2
+}
+}
+],
+[
+"GET /api/close-ask?page=p2",
+{
+"status": 200,
+"headers": {
+"content-type": "application/json",
+"cache-control": "no-store",
+"pragma": "no-cache",
+"expires": "0",
+"x-content-type-options": "nosniff",
+"x-frame-options": "SAMEORIGIN",
+"referrer-policy": "no-referrer"
+},
+"body": {
+"ok": true,
+"seq": 1,
+"stopping": true
+}
+}
+]
+]

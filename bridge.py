@@ -242,15 +242,21 @@ def make_server_class():
 
         def mark_stage(self, stage: str, key: str = "prepare") -> None:
             super().mark_stage(stage, key)
-            self.tell("stage", text=stage)
+            self.tell("stage", text=stage, key=key)
+
+        def mark_error(self, message: str) -> None:
+            super().mark_error(message)
+            self.tell("trouble", message=message)
 
         def mark_ready(self, ready: bool = True, *, stage: str = "起動完了") -> None:
             super().mark_ready(ready, stage=stage)
             if ready and self.app is not None and not self._told_ready:
                 self._told_ready = True
                 # 残っているものを先に(ready を受けてすぐ --status を呼ばれても食い違わない)
-                self.tell("state", left=control_state.left(), admin_stop=control_state.admin_stop())
-                self.tell("ready")
+                # 持ち主が Rust なら、外枠が自分で確かめる
+                if not rust_link.owns("統2"):
+                    self.tell("state", left=control_state.left(), admin_stop=control_state.admin_stop())
+                self.tell("ready", text=stage)
 
         def mark_failed(self, message: str, *, code: str = "internal") -> None:
             super().mark_failed(message, code=code)

@@ -64,6 +64,8 @@ jobs:
         run: |
           python tools/rust_routes.py --only ペ1 --keep ペ3
           python tools/rust_routes.py --only 資 --keep 明5
+          python tools/rust_routes.py --only 統2 --keep 資2,明2,ペ3
+          python tools/rust_routes.py --only 資 --keep 統2
 
       - name: 起動から停止までの確かめ(smoke_shell)
         run: python tools/smoke_shell.py
