@@ -4,6 +4,7 @@
 //! - 書くのは共有に置いた鍵の中で1台ずつ。**書けなければ断る**(手元だけ変えない)
 //! - マスタのほうが直されていたら、控えの JSON を裏で合わせる
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -162,17 +163,18 @@ impl Details {
 
     /// マスタのほうが直されていたら、控えを合わせる。画面を待たせないよう裏で・同じ値では2度しない
     fn mirror_later(&self, jfolder: &Path, found: &Found) {
-        static DONE: Mutex<Option<(PathBuf, String)>> = Mutex::new(None);
         let Some(value) = found.master.value.clone().filter(|_| found.json_problem.is_empty()) else { return };
         if found.json.as_ref().and_then(|j| j.get("qa_mark")).and_then(J::as_str) == Some(&value) {
             return;
         }
         let key = (jfolder.to_path_buf(), value.clone());
+        static DONE: Mutex<Option<(PathBuf, String)>> = Mutex::new(None);
         let mut done = hold(&DONE);
         if done.as_ref() == Some(&key) {
             return;
         }
         *done = Some(key);
+        hold(&NEWEST).insert(jfolder.to_path_buf(), value.clone());
         let (folder, who, seen) = (jfolder.to_path_buf(), self.who(), self.json_was_seen(&self.shared_dir(), jfolder));
         let _ = std::thread::Builder::new().name("shared-mirror".into()).spawn(move || {
             match sync_mirror(&folder, &value, &who, seen) {
@@ -234,9 +236,15 @@ impl Details {
     }
 }
 
+/// 控えのフォルダごとの、合わせ始めた値のいちばん新しいもの
+static NEWEST: Mutex<BTreeMap<PathBuf, String>> = Mutex::new(BTreeMap::new());
+
 /// 控えの右上の文字をマスタに合わせる。戻り値は書いたか
 fn sync_mirror(folder: &Path, value: &str, who: &str, seen: bool) -> Result<bool, String> {
     let _mine = lock(folder, LOCK, who)?;
+    if hold(&NEWEST).get(folder).is_some_and(|v| v != value) {
+        return Ok(false);                       // もっと新しい値の合わせ直しが始まっている。あとから古い値を書き戻さない
+    }
     let path = folder.join(FILE_NAME);
     let current = shared::read_json(&path)?;
     if current.is_none() && seen {
