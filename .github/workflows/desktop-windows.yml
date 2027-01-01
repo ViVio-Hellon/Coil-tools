@@ -150,6 +150,7 @@ jobs:
           $exe = (Get-ChildItem trial -Recurse -Filter *.exe | Select-Object -First 1).FullName
           node tools/carry.js check --exe $exe --data C:\carry --shots shots ${{ matrix.args }}
           exit $LASTEXITCODE
+      # 確認の道具は英字の名前の exe を探す。一式の exe は日本語の名前なので、写しを作って名前を変える
       - name: 標準出力がパイプと bat で取れる(契約 2・8)
         if: success() || failure()
         shell: powershell
@@ -157,7 +158,10 @@ jobs:
           COIL_PACKING_TOOLS_QUIET: "1"
           COIL_PACKING_TOOLS_LOCAL_DIR: ${{ runner.temp }}\contract
         run: |
-          $dir = (Get-ChildItem trial -Recurse -Filter *.exe | Select-Object -First 1).DirectoryName
+          $exe = Get-ChildItem trial -Recurse -Filter *.exe | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'probe'
+          Copy-Item $exe.DirectoryName $dir -Recurse
+          Rename-Item (Join-Path $dir $exe.Name) 'CoilPackingTools.exe'
           powershell -NoProfile -ExecutionPolicy Bypass -File contract/stdout_probe.ps1 -Dir $dir
           exit $LASTEXITCODE
       - name: 連携契約 v1 の確認(-Strict)

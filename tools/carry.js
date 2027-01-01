@@ -147,6 +147,8 @@ async function readAll(run) {
   await say("POST", "/details/api/screen/claim", { screen: "carry" });
   await say("POST", "/pena/api/screen/claim", { screenId: "carry", force: true });
   await say("POST", "/material/api/screen/claim", { screen: "carry", takeover: true });
+  // 起動のときの取り込み直しが終わってから読む(途中の答えと、途中で止めた取り込みの時刻を比べない)
+  check("起動のときの取り込みが終わる", await until(async () => (await say("GET", "/material/api/ribbon")).text.includes('"importing":false'), 90));
   const out = {};
   for (const [name, method, where, body] of READS) {
     const got = await say(method, where, body);
