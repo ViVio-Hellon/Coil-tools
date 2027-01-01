@@ -45,40 +45,15 @@
 
 <!-- AUTO:GIT START (圧縮のたびに hook が書き換える。手で書かない) -->
 ## 自動記録(最後の圧縮の直前)
-- 日時: 2027-01-01 04:19:54 / 圧縮: auto / ブランチ: claude/pensive-keller-gkodmu
+- 日時: 2027-01-01 04:49:36 / 圧縮: auto / ブランチ: claude/pensive-keller-gkodmu
 
 未コミットの変更:
 ```
-M .github/workflows/desktop-windows.yml
- M .github/workflows/e2e-linux.yml
- M src-tauri/biz/src/distribution.rs
- M src-tauri/biz/src/incidents.rs
- M src-tauri/biz/src/local_settings.rs
- M src-tauri/biz/src/log_distribution.rs
- M src-tauri/biz/src/logs.rs
- M src-tauri/biz/src/material/distribution.rs
- M src-tauri/biz/src/material/jobs.rs
- M src-tauri/biz/src/material/settings.rs
- M src-tauri/biz/src/pena/config.rs
- M src-tauri/biz/src/pena/distribution.rs
- M src-tauri/biz/src/pena/store.rs
- M src-tauri/biz/src/pyos.rs
- M src-tauri/biz/src/shared_lock.rs
- M src-tauri/biz/src/shared_settings.rs
- M src-tauri/biz/src/shared_store.rs
- M src-tauri/biz/src/shell/remote_stop.rs
- M src-tauri/biz/src/shell/stop_keep.rs
- M src-tauri/biz/src/slip_history.rs
- M src-tauri/biz/src/source_copy.rs
- M src-tauri/biz/src/source_db.rs
- M src-tauri/biz/src/user_settings.rs
- M src-tauri/core/src/features/details_settings.rs
- M tools/rust_routes.py
-?? src-tauri/biz/tests/os_words.rs
-?? "tools/trial/\346\211\213\351\240\206.md"
+M .claude/SESSION_STATE.md
 ```
 直近のコミット:
 ```
+237a04e 直し: Windows でファイルを扱えないときの理由の文を、全部の機能で Python と同じにする。Actions を独立したジョブに分け、全部合格したときだけ現場で試す zip(手順.md 入り)を作る
 c926d23 直し: Windows で資材計算の帳票の改行と、記録の保存先の理由の文を Python と同じにする。並べ比べの残り秒のずれと、共有が切れる試験の競り合いを無くす
 da29206 1.4.6 統2・統3・土4 を Rust へ切り替え(統合画面・自動終了・止めてよいかの判断・打ちかけの控え・ログの画面・管理者以外停止)。画面とボタンの道は全部 Rust が答える。設定で Python に戻せる
 e87c298 直し: Windows の書き込み先の確かめと理由の文を Python と同じにする。並べ比べの時刻の変わり目のずれを無くす
@@ -86,6 +61,5 @@ ca43b49 1.4.5 資2・資3・資4 を Rust へ切り替え(資材計算の全部:
 029d5e9 直し: Windows でフォルダを作れないときの理由の文を Python と同じにする(明5 の書き出し先・記録の保存先)
 abcc458 1.4.4 ペ3・ペ4 を Rust へ切り替え(ペナラベルの画面・計算・ラベル・印刷・設定)。ペナラベルは全部 Rust が答える。設定で Python に戻せる
 81439c6 試験の直し: Windows がファイルを離す前に名前を変えて断られる件を、少し待って繰り返す
-139c8a7 1.4.3 ペ1 を Rust へ切り替え(ペナラベルの資材重量のマスタ管理)。計算とラベルの部品(ペ2)も作った。設定で Python に戻せる
 ```
 <!-- AUTO:GIT END -->
