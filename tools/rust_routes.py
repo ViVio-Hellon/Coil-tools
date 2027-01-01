@@ -1074,7 +1074,8 @@ def pena_setting_steps() -> list:
 
     def look():
         do("screen/claim", {"screenId": "pa"})              # 本物の画面は数秒おきに知らせる。20秒で外れるので、遅い計算機で片方だけ外れて見えないように
-        for path in ("settings", "diag", "", "labels/calibration", "list", "all-size", "print-log"):
+        # 印刷履歴 → 診断: 状態DB は使わないと数秒で閉じる。診断の直前に使い、閉じる境目で見ないようにする
+        for path in ("settings", "print-log", "diag", "", "labels/calibration", "list", "all-size"):
             out.append(get("ペ4", "/pena/" + path, live=True))
         do("settings/distribution/state")
     do("screen/claim", {"screenId": "pa"})
