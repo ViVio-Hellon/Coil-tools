@@ -248,7 +248,7 @@ fn write_one(path: &Path, text: &str, header: &str) -> String {
 /// 1件足す。戻り値は知らせる文(全部書けたら空)。フォルダを作れなければ Err
 pub fn append(folder: &Path, prefix: &str, entry: &Map<String, J>, format: Format, version_key: &str,
               labels: Labels<'_>, when: NaiveDateTime) -> io::Result<String> {
-    std::fs::create_dir_all(folder)?;
+    crate::pyos::makedirs(folder)?;
     let mut problems = Vec::new();
     for name in file_names(prefix, &when.format("%Y-%m").to_string(), format) {
         let (text, header) = if name.ends_with(".csv") {

@@ -96,6 +96,15 @@ fn 途中で切れたら_変えたと言わず_控えも消さない() {
     assert_eq!(control(&t.0)["admin_password"], kept["admin_password"]);
     // 共有ごと切れた: 断る。写しで照合・表示は続く
     a.shared();
+    // 正(マスタ)と違っていた控えは、裏で合わせ直す。終わるのを待つ(鍵を持っている間に共有を動かすと、鍵が残る)
+    let lock = share.join(format!("{FILE_NAME}.lock"));
+    for _ in 0..100 {
+        if control(&t.0)["qa_mark"] == "切れた間" && !lock.exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    assert!(control(&t.0)["qa_mark"] == "切れた間" && !lock.exists(), "控えが正に合う");
     renamed(t.0.join("サーバ"), &away);
     let no = a.change_qa("届かない", "ことばは").unwrap_err();
     assert_eq!(no.reason, SHARED);

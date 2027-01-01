@@ -75,6 +75,15 @@ pub fn make_dirs(path: &Path) -> Result<(), String> {
     }
     go(path).map_err(|(e, at)| if cfg!(windows) { win_error(&e, at) } else { os_error(&e, at) })
 }
+/// Python の `os.makedirs(path, exist_ok=True)`。途中がファイルのとき、最後のフォルダを作ろうとして断られた理由を返す
+/// (`create_dir_all` は途中のファイルのほうの理由を返すので、Windows で画面の文が変わる)
+pub fn makedirs(path: &Path) -> io::Result<()> {
+    if let Some(head) = path.parent().filter(|p| !p.as_os_str().is_empty() && !p.exists()) {
+        makedirs(head).or_else(|e| if e.kind() == io::ErrorKind::AlreadyExists { Ok(()) } else { Err(e) })?;
+    }
+    std::fs::create_dir(path).or_else(|e| if path.is_dir() { Ok(()) } else { Err(e) })
+}
+
 /// Windows の口(フォルダを作る・消す・名前を変える)が断ったときの `str(OSError)`
 fn win_error(e: &io::Error, path: &Path) -> String {
     format!("[WinError {}] {}: '{}'", e.raw_os_error().unwrap_or(5), system_text(e), path.display().to_string().replace('\\', "\\\\"))

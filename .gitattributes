@@ -25,4 +25,5 @@
 modules/packing_pena_label/docs/VBA元ソース/元のまま/** -text -diff
 src-tauri/core/src/features/docs.css text eol=lf
 src-tauri/biz/src/report/* text eol=lf
+src-tauri/biz/src/material/report/* text eol=lf
 src-tauri/biz/src/*.sql text eol=lf

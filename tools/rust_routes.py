@@ -2162,6 +2162,20 @@ def text(answer: dict) -> str:
     return json.dumps(answer, ensure_ascii=False, sort_keys=True)
 
 
+TICKING = re.compile(r'(\\"(?:remains|other_age)\\":)(\d+)')
+
+
+def same_clock(want: str, got: str) -> str:
+    """残り・経過の秒は、2つの側で測る時刻が少し違う。**10秒以内の差だけ**そろえる(0 と 0 でない、は違いのまま)"""
+    theirs = iter(TICKING.findall(want))
+
+    def fix(m):
+        name, n = next(theirs, ("", ""))
+        near = name == m[1] and abs(int(n) - int(m[2])) <= 10 and (name.startswith('\\"other') or bool(int(n)) == bool(int(m[2])))
+        return name + n if near else m[0]
+    return TICKING.sub(fix, got)
+
+
 def pinned(answer: dict) -> dict:
     """見本に置く形。JSON は中身に開き、道の区切りを / にそろえる(Linux と Windows で同じ見本を使う)。"""
     def same(value):
@@ -2189,7 +2203,7 @@ def main() -> int:
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--only", default="")
     parser.add_argument("--keep", default="", help="Rust の側でも Python に戻しておく区切り(カンマ区切り。混ざった形の確かめ)")
-    parser.add_argument("--show", type=int, default=20, help="違いを何件まで出すか")
+    parser.add_argument("--show", type=int, default=80, help="違いを何件まで出すか")
     args = parser.parse_args()
     only = {"": None, "資": ("資2", "資3", "資4"), "統2": ("統2", "統3")}.get(args.only, (args.only,))        # 資材計算は3つで1つの流れ
     plan = [s for s in steps() if only is None or s.part in only or s.part == "準備"]
@@ -2216,8 +2230,8 @@ def main() -> int:
             problems.append("Python に戻したのに Rust が答えた")
         if by_ours != step.ours and not args.keep:
             problems.append("Rust が答えていない" if step.ours else "まだ Python のはずが Rust が答えた")
-        if step.part != "準備" and text(want) != text(got):
-            problems.append("Rust が違う: " + first_difference(text(want), text(got)))
+        if step.part != "準備" and text(want) != same_clock(text(want), text(got)):
+            problems.append("Rust が違う: " + first_difference(text(want), same_clock(text(want), text(got))))
         if problems:
             wrong += 1
             if wrong <= args.show:
